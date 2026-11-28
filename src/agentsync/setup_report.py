@@ -4033,6 +4033,7 @@ def compute_outcome(
     late_stops: Sequence[_SyncStop] = (),
     not_live: Sequence[str] | None = None,
     not_read: Sequence[tuple[str, str]] = (),
+    held_paths: Sequence[str] = (),
 ) -> Outcome:
     """Computed from what the person saw and did, never from the agent's own friction lines. Judged on the
     attempt's install runs (``--list-folders`` runs are not install runs):
@@ -4169,8 +4170,10 @@ def compute_outcome(
         # report). Review of C3636: the run's own kept=0 added=0 reaches this branch whatever today's config
         # says, so the held words need today's config read and holding held folders (``not_live`` a
         # non-empty list); a config with a live folder, one that could not be read, or one with no folder
-        # but the inbox reads NO_LIVE_FOLDER_WHY, as a bare run does, never a claim sources.toml contradicts
-        no_live = NO_LIVE_HELD_WHY if last.named_source_local and not_live else NO_LIVE_FOLDER_WHY
+        # but the inbox reads NO_LIVE_FOLDER_WHY, as a bare run does, never a claim sources.toml contradicts.
+        # Review 7: and only when every folder the run named is one of those held folders (``held_paths``),
+        # never a folder sources.toml does not hold
+        no_live = NO_LIVE_HELD_WHY if not_live and _every_named_held(last, held_paths) else NO_LIVE_FOLDER_WHY
         return Outcome("worked with help", None, ("install.sh exit 0", no_live, *held), version)
     if (
         last is not None
@@ -14785,6 +14788,38 @@ def _not_live_folders(r: _Run) -> list[str] | None:
     return [f"{s.id} ({s.state.value})" for s in config.sources if s.kind is not SourceKind.INBOX]
 
 
+def _every_named_held(run: InstallRun, held_paths: Sequence[str]) -> bool:
+    """Whether ``run`` named ``--source-local`` folders and each one is one of ``held_paths``, today's paused
+    or retired folders as sources.toml stores them (B13 round 49 C3666 with C3628, ruling 241's review 7):
+    each named folder read as add-source stores a typed one (:func:`~agentsync.paths.expand`, then
+    :func:`~agentsync.config.canonical_source_root`, so ``~/`` and a trailing slash are that folder) and
+    compared by agentsync's own same-folder rule (:func:`_same_folder`). A folder that cannot be read so, or
+    a run whose folder words are not known, is no held folder."""
+    from agentsync.config import canonical_source_root  # noqa: PLC0415 - one reader, the outcome's
+
+    named = run.source_local_paths
+    if not named or not held_paths:
+        return False
+    for raw in named:
+        try:
+            root = canonical_source_root(expand(raw))
+        except (AccountHomeError, OSError, ValueError):
+            return False
+        if not any(_same_folder(Path(held), root) for held in held_paths):
+            return False
+    return True
+
+
+def _outcome_held_paths(r: _Run, *, latest: bool = True) -> tuple[str, ...]:
+    """:func:`compute_outcome`'s ``held_paths``: the path of each folder :func:`_not_live_folders` names, as
+    sources.toml stores it, for the latest attempt and only when that list is given; else none (B13 round 49
+    C3666 with C3628, ruling 241's review 7)."""
+    config = r.config
+    if config is None or _outcome_not_live(r, latest=latest) is None:
+        return ()
+    return tuple(str(s.path) for s in config.sources if s.kind is not SourceKind.INBOX and s.path is not None)
+
+
 def _outcome_not_live(r: _Run, *, latest: bool = True) -> list[str] | None:
     """:func:`compute_outcome`'s ``not_live`` for an attempt: today's held folders (:func:`_not_live_folders`)
     for the latest attempt, the only one today's sources.toml applies to, else None. The one copy the
@@ -14828,6 +14863,7 @@ def _attempt_outcome(r: _Run, index: int) -> Outcome:
         earlier=not latest,  # B13 round 27 P123
         late_stops=[s for s, _e in _late_stops(r, index)] if latest else (),  # B13 round 27 P101
         not_live=_outcome_not_live(r, latest=latest),  # B13 round 47 C3209; round 48 C3437: one helper
+        held_paths=_outcome_held_paths(r, latest=latest),  # B13 round 49 C3666's review 7
         not_read=_unread_logs(r),  # B13 round 48 C3403
     )
     rerun = _rerun_note(fr, index)
@@ -19922,6 +19958,7 @@ def _summary(r: _Run, *, header: list[str]) -> list[str]:
         late_stops=[s for s, _e in late_stops],  # B13 round 27 P101
         not_live=_outcome_not_live(r),  # B13 round 48 C3437 with C3496 and C3512: the latest attempt's
         not_read=_unread_logs(r),  # B13 round 48 C3403
+        held_paths=_outcome_held_paths(r),  # B13 round 49 C3666's review 7
     )
     run_type = compute_run_type(runs, home_path())
     r.outcome, r.run_type = outcome, run_type
@@ -21296,7 +21333,11 @@ def _issue_link(r: _Run, red: Redactor) -> str:
         outcome = _attempt_outcome(r, len(fr.attempts) - 1)
     else:
         outcome = compute_outcome(
-            att, _latest_runs(r), not_live=_outcome_not_live(r), not_read=_unread_logs(r)
+            att,
+            _latest_runs(r),
+            not_live=_outcome_not_live(r),
+            not_read=_unread_logs(r),
+            held_paths=_outcome_held_paths(r),
         )
     return build_issue_url(
         outcome=outcome.form_label,

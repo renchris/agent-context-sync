@@ -5694,6 +5694,8 @@ def compute_outcome(attempt: Attempt | None, runs: Sequence[InstallRun], *,
                     doctor_fails: Sequence[str] = ()) -> Outcome: ...  # doctor_fails: unexpected FAIL names
 # Amended 2026-11-27, §16.295 C3403: compute_outcome takes not_read: Sequence[tuple[str, str]] = (), each
 # (log, why) a log the report did not read, so an unknown outcome names it, never "no install log"
+# Amended 2026-11-28, §16.301 C3666: compute_outcome takes held_paths: Sequence[str] = (), today's held folders'
+# paths; a --source-local run's held reason needs each folder it named among them
 def compute_run_type(runs: Sequence[InstallRun], home: str) -> str: ...
 def home_path() -> str: ...
 def is_sandbox_home(home: str) -> bool: ...
@@ -49021,8 +49023,9 @@ failed none, a bare run and two `--source-local` runs, each with held, empty and
 `test_a_source_local_last_run_over_a_paused_folder_reads_worked_with_help_twice_c3508`.
 Amended 2026-11-28, §16.301 C3666: a `--source-local` last run's reason is `NO_LIVE_HELD_WHY`, `install.sh ended 0
 with no folder synced (each folder it was given is paused or retired in sources.toml)`, which claims nothing of where
-its NEXT sends the agent, when today's sources.toml was read and lists held folders (else `NO_LIVE_FOLDER_WHY`); a
-bare run keeps `NO_LIVE_FOLDER_WHY`, and the Items list matches either (ruling 241).
+its NEXT sends the agent, when today's sources.toml was read and lists held folders and every folder the run named
+is one of them (else `NO_LIVE_FOLDER_WHY`); a bare run keeps `NO_LIVE_FOLDER_WHY`, and the Items list matches either
+(ruling 241).
 
 **Step 3's question is credited from the run's own record first** (C3438 with C3467 and C3503; ruling 227;
 `agentsync.install_log`, `agentsync.setup_report`). The expected-turns line credited step 3's folder question to a
@@ -50976,7 +50979,7 @@ attempt line, the issue link and step 3's question together), with the live-fold
 C3437 tests moved to a count-less log and `kept=0 added=0` over a live folder added to them.
 
 **A `--source-local` run over held folders claims nothing of its NEXT** (C3666 with C3628, C3628's words; ruling
-241; `agentsync.install_log`, `agentsync.setup_report`; dated line at §16.295 C3508). Since C3508 a last run that
+241; `agentsync.install_log`, `agentsync.setup_report`; dated lines at §16.295 C3508 and §16.14). Since C3508 a last run that
 named `--source-local` and came back with every folder paused or retired took `NO_LIVE_FOLDER_WHY`, `install.sh
 ended 0 with no folder synced (its NEXT: sends the agent back to the folder question)`, where v45 sends the agent to
 step 3's report and says the no-folder NEXT does not send it back, so an attempt that did what its prompt says read
@@ -50985,20 +50988,30 @@ folder it was given is paused or retired in sources.toml)`, the fact alone, true
 keyed on none, but only when today's sources.toml was read and lists held folders (`not_live` a non-empty list):
 since C3636 the run's own `kept=0 added=0` reaches the branch whatever today's config says, so over a config with a
 live folder, one that could not be read, or one holding only the inbox, such a run reads `NO_LIVE_FOLDER_WHY` as a
-bare run does, never a claim the config contradicts (review of C3636). A bare run keeps `NO_LIVE_FOLDER_WHY`, and the
-outcome kind, the step 1 deviation branch and the `--no-folder` routes are unchanged. `InstallRun.named_source_local` reads the run kind as `chose_no_folder` reads
-`--no-folder`: the shell words of `args=` (`_q_words` when shlex refuses), `--source-local X` or `--source-local=X`,
-the value after each of `_VALUE_OPTIONS` skipped, never a substring. The Items list matches either reason
-(`NO_LIVE_WHYS`) and prints the one the outcome gives, so C3512's item never drops to `none`. setup-feedback.md
-names both reasons with their constants. Tests: `test_setup_report.py`'s
+bare run does, never a claim the config contradicts (review of C3636). Nor when the run named a folder those held
+folders do not include (review 7: the reason read only `not_live`, so a run that named `~/Project-Alpha` over a
+config holding only a paused Project-Beta claimed each folder it was given was held):
+`InstallRun.source_local_paths` gives each value after `--source-local` or in `--source-local=`, as written (none
+when shlex refuses `args=`), each is read as add-source stores a typed folder (`expand`, then
+`canonical_source_root`, so `~/` and a trailing slash name that folder) and must be one of `compute_outcome`'s
+`held_paths` by `_same_folder`; `_outcome_held_paths` gives the held folders' stored paths for the latest attempt,
+beside `_outcome_not_live`, to the attempt line, the Summary and the issue link's fallback alike. A bare run keeps
+`NO_LIVE_FOLDER_WHY`, and the outcome kind, the step 1 deviation branch and the `--no-folder` routes are unchanged.
+`InstallRun.named_source_local` reads the run kind as `chose_no_folder` reads `--no-folder`: the shell words of
+`args=` (`_q_words` when shlex refuses), `--source-local X` or `--source-local=X`, the value after each of
+`_VALUE_OPTIONS` skipped, never a substring. The Items list matches either reason (`NO_LIVE_WHYS`) and prints the
+one the outcome gives, so C3512's item never drops to `none`. setup-feedback.md names both reasons with their
+constants. Tests: `test_setup_report.py`'s
 `test_a_source_local_run_over_held_folders_claims_nothing_of_its_next_c3666_c3628` (two-word, `=` and beside-`--cwd`
 forms; a bare run, a `--cwd` folder named like the option, the option's word as `--launcher`'s value and an escaped
 blank; an inbox-only `not_live` reads the bare reason),
 `test_a_source_local_run_reads_the_held_reason_only_over_a_held_config_c3666_c3628` (a paused folder; a config with
 a live folder today, under a run that named it and under one that named it and a paused one; an unreadable config;
-through the Summary and the Items list), the C3508 tests'
-`--source-local` route and a v45 `--source-local` row in the C3512 Summary, attempt line,
-issue link and Items test; `test_deploy_pack.py` holds the guide's words.
+through the Summary and the Items list), the C3508 tests' `--source-local` route and a v45 `--source-local` row in
+the C3512 Summary, attempt line, issue link and Items test, and
+`test_the_held_reason_needs_every_folder_the_run_named_held_c3666_c3628` (a folder sources.toml does not hold, alone
+and beside a held one, read the bare reason; `--source-local=`, `~/`, a trailing slash and two held folders read the
+held one; through the Summary and the Items list); `test_deploy_pack.py` holds the guide's words.
 
 **NOT_LIVE_CLAUSE's docstring says a held path reads home-relative under the home** (C3607; ruling 241;
 `agentsync.setup_report`; dated line at §16.291 C3332). The docstring still said each local folder's ` at <path>`

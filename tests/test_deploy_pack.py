@@ -10912,11 +10912,13 @@ under §16.290's C3203 paragraph (SOURCE_LOCAL_KEPT's rows) (B13 round 48 ruling
 _ROUND_49_RA_PARAGRAPH_AMENDS = (
     ("16.26", "is all `_scrub_item_paths` has", "§16.301 C3646"),
     ("16.28", "**Repeat conversions.** One row for each of the last five runs", "§16.301 C3638"),
+    ("16.14", "def compute_outcome(attempt: Attempt | None, runs: Sequence[InstallRun], *,", "§16.301 C3666"),
 )
 """Round 49 lane RA's dated lines no one claim holds alone: C3646's at §16.26's setup-report paragraph, which
 names no item (a failed fetch's name is cut whole, with or without a claimed suffix; B13 round 49 ruling
 232), and C3638's at §16.28's Repeat conversions paragraph (the converter-cache line counts serves, from every
-run record; ruling 243)."""
+run record; ruling 243), and C3666's at §16.14's compute_outcome signature (``held_paths``, review 7 of ruling
+241)."""
 _ROUND_45_RB_PARAGRAPH_AMENDS = (
     (
         "16.116",

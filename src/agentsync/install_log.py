@@ -238,6 +238,28 @@ class InstallRun:
         return False
 
     @property
+    def source_local_paths(self) -> tuple[str, ...]:
+        """Each folder this run's start line names after ``--source-local`` (``--source-local X`` or
+        ``--source-local=X``), as written, in order, read from the shell's words of ``args=`` as
+        :attr:`named_source_local` reads them; empty when :func:`shlex.split` refuses ``args=``, whose
+        folder words are then not known (B13 round 49 C3666 with C3628, ruling 241's review 7: the held reason
+        compares every folder the run named with sources.toml's held ones)."""
+        try:
+            words = shlex.split(self.args)
+        except ValueError:
+            return ()
+        out: list[str] = []
+        it = iter(words)
+        for word in it:
+            if word.startswith("--source-local="):
+                out.append(word.removeprefix("--source-local="))
+            elif word in _VALUE_OPTIONS:
+                value = next(it, None)
+                if word == "--source-local" and value is not None:
+                    out.append(value)
+        return tuple(out)
+
+    @property
     def no_folder_first_run(self) -> bool:
         """Whether this is the run v40 prescribes before the folder answer (B13 round 44 C2605's predicate): a
         bare step 2 that made the config (``config result=done note=created...``), skipped its first sync for

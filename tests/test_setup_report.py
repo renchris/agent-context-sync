@@ -31907,7 +31907,8 @@ def test_any_last_run_without_no_folder_that_ended_0_with_no_live_folder_worked_
     logged, kind = _C3508_ROUTES[route]
     runs = setup_report.read_install_runs(_write(tmp_path / "install.log", logged))
     [att] = setup_report.parse_friction("Attempt: 2026-11-25T09:59:00Z\nPrompt: v44\n").attempts
-    outcome = setup_report.compute_outcome(att, runs, not_live=not_live)
+    held_paths = ("/c/Project Alpha",) if not_live else ()  # review 7: today's held folder, the one it named
+    outcome = setup_report.compute_outcome(att, runs, not_live=not_live, held_paths=held_paths)
     assert outcome.kind == kind, (route, outcome)
     held_why, bare_why = setup_report.NO_LIVE_HELD_WHY, setup_report.NO_LIVE_FOLDER_WHY
     why = held_why if route.startswith("source-local") and not_live else bare_why  # review of C3636
@@ -31978,7 +31979,8 @@ def test_a_source_local_run_over_held_folders_claims_nothing_of_its_next_c3666_c
     runs = setup_report.read_install_runs(_write(tmp_path / "install.log", logged))
     assert runs[-1].named_source_local is named, (case, runs[-1].args)
     [att] = setup_report.parse_friction("Attempt: 2026-11-25T09:59:00Z\nPrompt: v45\n").attempts
-    outcome = setup_report.compute_outcome(att, runs, not_live=not_live)
+    held_paths = ("/c/Project Alpha", "/c/Kestrel") if not_live else ()  # review 7: each folder it named
+    outcome = setup_report.compute_outcome(att, runs, not_live=not_live, held_paths=held_paths)
     held = named and bool(not_live)  # review of C3636: an inbox-only config lists no held folder
     want = setup_report.NO_LIVE_HELD_WHY if held else setup_report.NO_LIVE_FOLDER_WHY
     assert outcome.kind == "worked with help" and outcome.why[:2] == ("install.sh exit 0", want), outcome
@@ -32103,10 +32105,11 @@ def test_a_source_local_run_reads_the_held_reason_only_over_a_held_config_c3666_
     """B13 round 49 C3666 with C3628 (ruling 241), review of C3636: the run's own kept=0 added=0 takes the
     no-live branch whatever today's config says, and NO_LIVE_HELD_WHY claimed "each folder it was given is
     paused or retired in sources.toml" beside a sources.toml with a live folder, or one that could not be
-    read. The held words need today's config read and listing held folders, every folder the run named
-    held there (``not_live`` is a list only when no folder but the inbox is live, so a run that named one
-    held folder and one live one reads the bare reason too); else the Summary and the Items list read
-    NO_LIVE_FOLDER_WHY, as a bare run does."""
+    read. The held words need today's config read and listing held folders (``not_live`` is a list only
+    when no folder but the inbox is live, so a run that named one held folder and one live one reads the
+    bare reason too); else the Summary and the Items list read NO_LIVE_FOLDER_WHY, as a bare run does. That
+    every folder the run named is one of the held ones is review 7's own check
+    (test_the_held_reason_needs_every_folder_the_run_named_held_c3666_c3628)."""
     cfg, home = fake_mac["config"], Path.home()
     if config == "held":
         _held_config(cfg, "paused")
@@ -32133,6 +32136,53 @@ def test_a_source_local_run_reads_the_held_reason_only_over_a_held_config_c3666_
     head = summary.strip().splitlines()[0]
     want = setup_report.NO_LIVE_HELD_WHY if config == "held" else setup_report.NO_LIVE_FOLDER_WHY
     other = setup_report.NO_LIVE_FOLDER_WHY if config == "held" else setup_report.NO_LIVE_HELD_WHY
+    assert head.startswith(f"- **outcome: worked with help** (computed: install.sh exit 0; {want}"), head
+    assert other not in text, text
+    items = summary.split("Items that were not one command (attempt 3):", 1)[1].split("\n\n", 2)[1]
+    assert items.splitlines()[0].startswith(f"- install.sh · step 2 · {want}"), items
+
+
+_C3666_NAMED = {  # what the run named after --source-local, then whether the held reason holds
+    "not-in-config": ("--source-local '{home}/Project-Alpha'", False),  # config holds only project-beta
+    "one-not-held": ("--source-local '{home}/Project-Alpha' --source-local '{home}/Zephyr'", False),
+    "equals": ("'--source-local={home}/Project-Alpha'", True),
+    "tilde": ("--source-local '~/Project-Alpha'", True),
+    "trailing-slash": ("--source-local '{home}/Project-Alpha/'", True),
+    "both-held": ("--source-local '{home}/Project-Alpha' --source-local '{home}/Project-Beta'", True),
+}
+
+
+@pytest.mark.usefixtures("clean_doctor")
+@pytest.mark.parametrize("case", list(_C3666_NAMED))
+def test_the_held_reason_needs_every_folder_the_run_named_held_c3666_c3628(
+    fake_mac: dict[str, Path], tmp_path: Path, case: str
+) -> None:
+    """B13 round 49 C3666 with C3628 (ruling 241's review 7): the held reason checked only that today's
+    sources.toml held no live folder, never the folders the run named, so a run that named Project-Alpha
+    over a config holding only a paused Project-Beta read "(each folder it was given is paused or retired
+    in sources.toml)". Each named folder, as add-source stores a typed one (``~/``, a trailing slash,
+    ``--source-local=``), must be one of the held folders; one that is not gives NO_LIVE_FOLDER_WHY."""
+    cfg, home = fake_mac["config"], Path.home()
+    if case == "not-in-config":
+        cfg.write_text(
+            default_config_text()
+            + inbox_source_table("inbox", home / "agent-context" / "inbox")
+            + local_source_table("project-beta", home / "Project-Beta").replace(
+                'kind = "local"', 'kind = "local"\nstate = "paused"'
+            ),
+            encoding="utf-8",
+        )
+    else:
+        _held_config(cfg, "paused")
+    args, held = _C3666_NAMED[case]
+    logged = _N14.replace("args=", f"args={args.format(home=home)}")
+    (fake_mac["setup"] / "install.log").write_text(logged, encoding="utf-8")
+    write_friction(fake_mac, _C3512_ATTEMPTS.replace("Prompt: v44", "Prompt: v45"))
+    _rc, text, _ = report(tmp_path, cfg)
+    summary = section(text, "Summary")
+    head = summary.strip().splitlines()[0]
+    want = setup_report.NO_LIVE_HELD_WHY if held else setup_report.NO_LIVE_FOLDER_WHY
+    other = setup_report.NO_LIVE_FOLDER_WHY if held else setup_report.NO_LIVE_HELD_WHY
     assert head.startswith(f"- **outcome: worked with help** (computed: install.sh exit 0; {want}"), head
     assert other not in text, text
     items = summary.split("Items that were not one command (attempt 3):", 1)[1].split("\n\n", 2)[1]
