@@ -21919,6 +21919,102 @@ def test_the_persons_doctor_buckets_read_disk_bounded_c3529_c3513(
     assert len(asked) == first, asked
 
 
+@pytest.mark.parametrize("case", ["gone-2", "gone-1", "signed-out"])
+def test_the_on_disk_reads_of_the_gone_and_sign_in_buckets_are_bounded_c3677(
+    fake_mac: dict[str, Path], monkeypatch: pytest.MonkeyPatch, case: str
+) -> None:
+    """B13 round 49 C3677: _gone_folder_fails and _sign_in_stop_fails read each CloudStorage source's path
+    with ``_on_disk`` on the report's thread after C3513's bounded prefetch, so a live cloud root whose stat
+    a share held kept _sort_doctor (and the Folders line's _gone_clause) waiting as long as the stall. Each
+    path is read in _sort_doctor's one ``_DISK_READ_S`` wait and cached: the sort and the clause return
+    within that wait plus 2 s, the held source's FAILs stay unexpected, a known-gone one is still bucketed
+    when step 1 counted it (``gone-2``), a held one counts as possibly missing in the gone guard (``gone-1``:
+    one gone, one held, one counted, so neither is filed), and a second sort reads no path again."""
+    import signal  # noqa: PLC0415 - as the C3513 test above imports it
+
+    cfg = fake_mac["config"]
+    config = load_config(cfg)
+    one = next(s.id for s in config.sources if s.path == fake_mac["one"])
+    two = next(s.id for s in config.sources if s.path == fake_mac["two"])
+    if case == "signed-out":
+        provider = Path.home() / "Library" / "CloudStorage" / f"OneDrive-{ORG}"
+        shutil.rmtree(provider)
+        provider.mkdir()
+        (provider / ".849C9593-D756-4E56-8D6E-42412F2A707B").write_text("", encoding="utf-8")
+        set_up_log(
+            fake_mac, listed=" synced=2", list_step="failed note=not-signed-in apps=onedrive missing=1"
+        )
+    else:
+        fake_mac["one"].rename(fake_mac["one"].with_name("Client Beta"))
+        install = ("--confirm-install-agent", "done note=exists kept=2 added=0")
+        set_up_log(fake_mac, install, listed=f" synced=2 gone={case[-1]}", list_step="done note=listed-6")
+    runs = setup_report.read_install_runs(fake_mac["setup"] / "install.log")
+    held = threading.Event()
+    stalled = str(fake_mac["two"])
+    asked: list[str] = []
+
+    def holding(real: Callable[..., os.stat_result]) -> Callable[..., os.stat_result]:
+        def call(path: Any, *args: Any, **kwargs: Any) -> os.stat_result:
+            if isinstance(path, (str, os.PathLike)) and os.fspath(path) == stalled:
+                asked.append(os.fspath(path))
+                held.wait(60)
+            return real(path, *args, **kwargs)
+
+        return call
+
+    r = setup_report._Run(cfg, setup_report.ReportHooks(), 12.0)
+    r.friction = setup_report.parse_friction(V11_HAPPY.replace("Prompt: v11", "Prompt: v21"))
+    r.facts.doctor = Counter({"FAIL": 4})
+    r.facts.doctor_problems = [
+        ("FAIL", f"source.{one}.listable", f"{fake_mac['one']} does not exist (fix: sign in)"),
+        ("FAIL", f"source.{one}.volume", f"volume UUID not checked: {fake_mac['one']} does not exist"),
+        ("FAIL", f"source.{two}.listable", f"{fake_mac['two']} does not exist (fix: sign in)"),
+        ("FAIL", f"source.{two}.volume", f"volume UUID not checked: {fake_mac['two']} does not exist"),
+    ]
+    monkeypatch.setattr(os, "lstat", holding(os.lstat))
+    monkeypatch.setattr(os, "stat", holding(os.stat))
+
+    class Hung(BaseException):
+        """Past every ``except Exception`` and ``except OSError`` around a read (TimeoutError is one)."""
+
+    def hung(_signum: int, _frame: object) -> None:
+        raise Hung("the sort waited on a held on-disk read")
+
+    old = signal.signal(signal.SIGALRM, hung)
+    signal.alarm(20)
+    try:
+        t0 = time.monotonic()
+        sort = setup_report._sort_doctor(r, runs)
+        took = time.monotonic() - t0
+        first = len(asked)
+        t1 = time.monotonic()
+        clause = setup_report._gone_clause(r, runs)
+        r.doctor_sorted = None  # a later sort of the same report: answered from what was read
+        again = setup_report._sort_doctor(r, runs)
+        took_again = time.monotonic() - t1
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, old)
+        held.set()
+    assert took < setup_report._DISK_READ_S + 2, took
+    assert first >= 1 and len(asked) == first, asked
+    assert took_again < 1 and again.unexpected == sort.unexpected, (took_again, again)
+    held_fails = [f"source.{two}.listable FAIL", f"source.{two}.volume FAIL"]
+    one_fails = [f"source.{one}.listable FAIL", f"source.{one}.volume FAIL"]
+    if case == "gone-1":
+        assert sorted(sort.unexpected) == sorted(one_fails + held_fails), sort
+        assert clause == "", clause
+    else:
+        assert sorted(sort.unexpected) == sorted(held_fails), sort
+    if case == "gone-2":
+        assert clause == "step 1's list found 2 synced folders not on disk: see Doctor", clause
+    if case == "signed-out":
+        assert setup_report._sign_in_stop_fails(r, r.friction.latest, runs) == {
+            f"source.{one}.listable",
+            f"source.{one}.volume",
+        }
+
+
 def test_docs_repo_permissions_is_filed_only_when_it_names_the_docs_path_c3529(
     fake_mac: dict[str, Path],
 ) -> None:

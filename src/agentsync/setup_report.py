@@ -15218,17 +15218,20 @@ def _sign_in_stop_fails(r: _Run, att: Attempt | None, runs: Sequence[InstallRun]
     entries; never a SharePoint library beside its ``OneDrive-<org>``, one beside another folder of its app,
     or an unreadable one. The source's own path must not be on disk either, as install.sh's ``[ ! -e ]``.
     Each provider folder is read once per report, its listing bounded by the report's budget: one that does
-    not answer in time counts as signed in, as doctor counts it."""
+    not answer in time counts as signed in, as doctor counts it. B13 round 49 C3677: the source's own path is
+    read by :func:`_on_disk_answers`, bounded and cached, and only a known-gone one is bucketed; a held or
+    raising read leaves its FAILs unexpected."""
     if att is None or r.config is None or _sign_in_stop_item(att, runs, stopping_error(att, runs)) is None:
         return set()
     if _list_stopped(runs) != "not-signed-in":
         return set()
     from agentsync.ops import doctor  # noqa: PLC0415 - lazy: the report must import even if it is broken
 
+    answers = _on_disk_answers(r, runs)
     gone: set[str] = set()
     for src in r.config.sources:
         parts = _cloud_parts(src.path) if src.path is not None else None
-        if parts is None or src.path is None or _on_disk(expand(src.path)):
+        if parts is None or src.path is None or answers.get(_on_disk_key(src.path)) != _ON_DISK_GONE:
             continue
         provider = cloud_storage_root() / parts[0]
         if provider not in r.provider_states:
@@ -15334,6 +15337,46 @@ def _on_disk(path: Path) -> bool:
         return False
 
 
+_ON_DISK_THERE = frozenset({"there"})
+_ON_DISK_GONE = frozenset({"gone"})
+""":func:`_on_disk_reads`' two answers; an empty set is a read held past :data:`_DISK_READ_S` or one that
+raised: unknown, never on disk and never gone (B13 round 49 C3677)."""
+
+
+def _on_disk_key(path: Path) -> str:
+    """The ``r.disk_reads`` key of :func:`_on_disk_reads`' read of a source path as sources.toml stores it."""
+    return f"on_disk\0{path}"
+
+
+def _on_disk_reads(r: _Run, runs: Sequence[InstallRun]) -> dict[str, Callable[[], frozenset[str]]]:
+    """One read per CloudStorage source path :func:`_sign_in_stop_fails` or :func:`_gone_folder_fails` checks,
+    for :func:`_bounded_disk_reads` (B13 round 49 C3677): :func:`_on_disk` of the expanded path, which keeps
+    an OSError as not on disk, as install.sh's ``[ -e ]``, answered :data:`_ON_DISK_THERE` or
+    :data:`_ON_DISK_GONE`. None unless the attempt's last list logged ``gone=`` or stopped ``not-signed-in``,
+    so a report with neither reads no source path. A path on a share that stalls answers nothing in time:
+    unknown."""
+    c = r.config
+    if c is None or not (_count(_stopping_list(runs), "gone") or _list_stopped(runs) == "not-signed-in"):
+        return {}
+    reads: dict[str, Callable[[], frozenset[str]]] = {}
+    for src in c.sources:
+        if src.path is None or _cloud_parts(src.path) is None:
+            continue
+
+        def read(path: Path = src.path) -> frozenset[str]:
+            return _ON_DISK_THERE if _on_disk(expand(path)) else _ON_DISK_GONE
+
+        reads[_on_disk_key(src.path)] = read
+    return reads
+
+
+def _on_disk_answers(r: _Run, runs: Sequence[InstallRun]) -> dict[str, frozenset[str]]:
+    """:func:`_on_disk_reads`' answers, each read once per report: those :func:`_sort_doctor`'s one wait
+    prefetched come from ``r.disk_reads``, so the Folders line's "see Doctor" (:func:`_gone_clause`) and the
+    Doctor bucket take the same answer for each path (B13 round 49 C3677)."""
+    return _bounded_disk_reads(r, _on_disk_reads(r, runs))
+
+
 def _gone_folder_fails(r: _Run, runs: Sequence[InstallRun]) -> set[str]:
     """The doctor FAIL checks of the synced folders step 1's list found not on disk (its ``gone=N``, B13
     round 14 Q3, Q18, Q36: step 1's NEXT said step 2's status fails on them, and the Doctor line called them
@@ -15343,20 +15386,25 @@ def _gone_folder_fails(r: _Run, runs: Sequence[InstallRun]) -> set[str]:
     SharePoint library not synced. Empty when the attempt's last list logged no ``gone=`` (a sign-in stop
     logs none: :func:`_sign_in_stop_fails` has its FAILs, B13 round 15 S39), or when more such sources are
     missing than it counted: some went missing after step 1, and which cannot be told apart, so all stay
-    unexpected."""
+    unexpected. B13 round 49 C3677: each path is read by :func:`_on_disk_answers`, bounded and cached; only
+    a known-gone source is bucketed, and one whose read is held or raised counts as possibly missing in
+    that guard, never as on disk, which would undercount it."""
     listed = _stopping_list(runs)
     counted = _count(listed, "gone")
     if not counted or r.config is None:
         return set()
-    missing = [
-        src.id
-        for src in r.config.sources
-        if src.is_live
-        and src.path is not None
-        and _cloud_parts(src.path) is not None
-        and not _on_disk(expand(src.path))
-    ]
-    if len(missing) > counted:
+    answers = _on_disk_answers(r, runs)
+    missing: list[str] = []
+    unknown = 0
+    for src in r.config.sources:
+        if not src.is_live or src.path is None or _cloud_parts(src.path) is None:
+            continue
+        answer = answers.get(_on_disk_key(src.path), frozenset())
+        if answer == _ON_DISK_GONE:
+            missing.append(src.id)
+        elif answer != _ON_DISK_THERE:
+            unknown += 1
+    if len(missing) + unknown > counted:
         return set()
     return {f"source.{sid}.{check}" for sid in missing for check in ("listable", "volume")}
 
@@ -17157,7 +17205,7 @@ def _sort_doctor(r: _Run, runs: Sequence[InstallRun]) -> _DoctorSort:
     unexpected: list[str] = []
     fr = r.friction
     # the person's-bucket reads below, started together so one wait bounds them all (never the budget)
-    _bounded_disk_reads(r, {**_docs_repo_reads(r), **_source_root_reads(r)})
+    _bounded_disk_reads(r, {**_docs_repo_reads(r), **_source_root_reads(r), **_on_disk_reads(r, runs)})
     signed_out = _sign_in_stop_fails(r, fr.latest if fr is not None else None, runs)
     not_on_disk = _gone_folder_fails(r, runs) - signed_out
     source_root = _source_root_fails(r) - signed_out - not_on_disk  # B13 round 48 C3513

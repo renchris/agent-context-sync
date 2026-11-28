@@ -51160,6 +51160,25 @@ every assertion are unchanged. Test:
 `test_the_c3436_words_say_only_an_older_install_sh_wrote_a_tilde_name_log_c3606` (the comment's source and the
 docstring).
 
+**The gone and sign-in buckets read each folder bounded, once** (C3677; the round 49 rulings' report cluster;
+`agentsync.setup_report`; makes worse False). After C3513's bounded prefetch, `_gone_folder_fails` and
+`_sign_in_stop_fails` still read each CloudStorage source's path with `_on_disk` on the report's thread, so a live
+cloud root whose stat a share held (O47's hidden Allow prompt) kept `_sort_doctor`, and the Folders line's
+`_gone_clause`, waiting as long as the stall. `_on_disk_reads` makes one read per CloudStorage source path, keyed
+`on_disk<NUL><path>`, only when the attempt's last list logged `gone=` or stopped `not-signed-in`; each calls
+`_on_disk`, which keeps an OSError as not on disk as install.sh's `[ -e ]` does, and answers `there` or `gone`
+(never `path.exists()` handed to `_bounded_disk_reads`, whose `except Exception` would read an EACCES as an
+unknown). `_sort_doctor`'s one prefetch starts them beside the C3513 reads, so one `_DISK_READ_S` wait bounds them
+all, and `_on_disk_answers` gives both buckets and `_gone_clause` the cached answer, so "see Doctor" and the Doctor
+bucket agree. An empty answer (held past the wait, or raised) is unknown: `_sign_in_stop_fails` buckets only a
+known-gone source, and `_gone_folder_fails` files only known-gone ones and counts an unknown one as possibly missing
+in its guard (known gone plus unknown above the list's count files none), never as on disk, which would undercount
+it. Threads left in a held stat are daemon threads, as C3513's. Test:
+`test_the_on_disk_reads_of_the_gone_and_sign_in_buckets_are_bounded_c3677` (stat and lstat held on the live
+SharePoint-library root, under a 20 s alarm: `gone=2` files the renamed folder and leaves the held one unexpected,
+`gone=1` files neither, and a not-signed-in stop buckets the signed-out folder; the sort and the clause return within
+the wait plus 2 s, and a second sort reads no path again).
+
 ### 16.302 Round 49: the installer: every spelling a folder has had registered, a bare path inside a held folder refused, a status held only by the land gate lets the re-run sync, the logs read as the agentsync report reads them with no FIFO waited on, and C2060 waits on the operator's settings step (2026-11-28, wave B13 round 49 lane RB)
 
 Reserved for round 49 lane RB of B13.
