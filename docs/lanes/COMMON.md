@@ -2936,6 +2936,10 @@ finding with no command in backticks says to show the BLOCKING lines and go to t
 NEXT reads `(1 blocking finding, ...)` or `(<n> blocking findings, the BLOCKING lines above); the first: <path>: <fix>;
 then re-run: ...`, as loop's plural() counts (C3539). v45 lets the agent run the gate's chmod 600 and its checkout once
 per page (turn C3530, C3421; ruling 231).
+(2026-11-28) Ruling 239 amends this one: the gate's step names every blocking finding but a CYCLE one, in one chmod 600
+group and one checkout group with their owner marks, the first 20 and then `and N more`, and the sync only when every
+finding has a command, so the block keeps its findings list beside the first (round 49 C3713, lane B's bfae956e5,
+CONTRACTS §16.303).
 (224) The commit that lands carried changes counts and names them right, and a mirror page agentsync owns is put back,
 never deleted in silence (lane B; C3534 data integrity, C3411, C3443, C3445, C3536, C3540). Before the land gate, a
 mirror page deleted in the worktree that no change of the run accounts for (deletes, renames, notices, orphans,
@@ -3007,6 +3011,9 @@ related part in order, each part after the first under `### Part <n> (<type>)`, 
 once, to 1.1.5, for both, msg's composed versions following. Rows: two text/plain parts in mixed, plain and html
 alternatives rendered once, an alternative then a plain part, the C3268 part and a charset=utf-16 part with no control
 byte left, and git's numstat counting lines.
+(2026-11-28) Ruling 242 amends this one: eml's _EMITTER_VERSION moves again, to 1.1.6, and eml, msg and msg-mime read
+a page published below the re-read floor 1.1.5 again once, never a stub or a version that does not parse, so a page
+from before C3532 and C3533 takes their fixes (round 49 C3619, lane E's 5bf1520f8, CONTRACTS §16.304).
 (230) A contract or COMMON.md line that quotes another round's words takes a dated line beside it, and a §15 mirror
 moves word for word with its source (lanes D and E; ruling 186 stands; C3425 with C3412 and C3461, C3452 with C3462,
 C3417, C3431, C3520, C3479's root_probe line, C3453, C3454, C3418). The C3278 lines in Y43, A84 and §16.294 keep their

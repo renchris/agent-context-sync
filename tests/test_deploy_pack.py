@@ -1439,6 +1439,44 @@ def test_both_install_guides_give_a_first_run_behind_a_proxy_install_shs_50_minu
         ) in page, rel
 
 
+def test_rulings_223_and_229_take_round_49s_dated_lines_c3713_c3619() -> None:
+    """B13 round 49 (rulings 239 and 242, lane D's COMMON.md lines): ruling 223 said the gate's step named the
+    first blocking finding and ruling 229 moved eml once, to 1.1.5, with no re-read; lane B's bfae956e5
+    names every finding, grouped, the first 20, and lane E's 5bf1520f8 moves eml to 1.1.6 and reads a page
+    below 1.1.5 again once. Each ruling keeps its words and takes a dated line as its last line, held to the
+    code."""
+    from agentsync import loop  # noqa: PLC0415
+    from agentsync.convert import eml  # noqa: PLC0415
+
+    assert loop.LAND_GATE_SHOWN == 20
+    assert (eml._EMITTER_VERSION, eml._REREAD_BELOW) == ("1.1.6", "1.1.5")
+    lanes = " ".join(_page("docs/lanes/COMMON.md").split())
+    for head, kept, line, after in (
+        (
+            "(223) ",
+            "v45 lets the agent run the gate's chmod 600 and its checkout once per page",
+            "(2026-11-28) Ruling 239 amends this one: the gate's step names every blocking finding but a"
+            " CYCLE one, in one chmod 600 group and one checkout group with their owner marks, the first"
+            f" {loop.LAND_GATE_SHOWN} and then `and N more`, and the sync only when every finding has a"
+            " command, so the block keeps its findings list beside the first (round 49 C3713, lane B's"
+            " bfae956e5, CONTRACTS §16.303).",
+            "(224) ",
+        ),
+        (
+            "(229) ",
+            "eml's _EMITTER_VERSION moves once, to 1.1.5, for both",
+            f"(2026-11-28) Ruling 242 amends this one: eml's _EMITTER_VERSION moves again, to"
+            f" {eml._EMITTER_VERSION}, and eml, msg and msg-mime read a page published below the re-read"
+            f" floor {eml._REREAD_BELOW} again once, never a stub or a version that does not parse, so a page"
+            " from before C3532 and C3533 takes their fixes (round 49 C3619, lane E's 5bf1520f8, CONTRACTS"
+            " §16.304).",
+            "(230) ",
+        ),
+    ):
+        assert lanes.index(head) < lanes.index(kept) < lanes.index(line), head
+        assert lanes.index(line) + len(line) + 1 == lanes.index(after), head
+
+
 def test_c3450s_words_reach_the_manifest_stub_and_the_run_record_c3660() -> None:
     """B13 round 49 C3660 (ruling 243): §16.297's C3450 paragraph said the §16.28 run-record table gains a
     ``cache_served`` row and the ``Manifest.record_cache`` stub its keywords and bool, and neither was
