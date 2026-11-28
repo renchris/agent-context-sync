@@ -10858,6 +10858,22 @@ _ROUND_48_B_PARAGRAPH_AMENDS = (
 ``accounted`` refusal of a staged mirror deletion no change accounts for (ruling 224); C3536's two in §16.29's
 permission paragraphs, ``mirror/`` walked now; C3514's in §16.39's incomplete-inbox paragraph, the unreadable
 root's own note (ruling 225)."""
+_ROUND_49_B_PARAGRAPH_AMENDS = (
+    ("16.291", "**Step 2's nothing-to-draft NEXT names its own `--source-local` run**", "§16.303 C3722"),
+    ("16.292", "**A file at the docs repo's path is the person's** (C3238; ruling 211)", "§16.303 C3616"),
+    ("16.292", "**Status and sync honor the person's none** (C3241; ruling 213)", "§16.303 C3722"),
+    ("16.295", "**The failed-fetch warning keeps its words** (C3535;", "§16.303 C3634"),
+    ("16.297", "**One bounded read of the kept inbox** (C3414 with C3442; ruling 225)", "§16.303 C3690"),
+    ("16.297", "**The docs path's FAILs are the person's, by their first words", "§16.303 C3616"),
+    ("16.297", "**The docs path's FAILs are the person's, by their first words", "§16.303 C3702"),
+    ("16.297", "**status's skill rule yields to a completed none** (C3546; ruling 227)", "§16.303 C3724"),
+)
+"""Round 49 lane B's dated lines no claim holds: C3722's beside the C3206 and C3241 paragraphs (the
+add-source placeholder single-quoted with its fill-in rule), C3616's beside the two docs-path paragraphs (the
+not-checked text by state, [info]), C3634's beside lane RA's C3535 paragraph (the fetch warning's name
+quoted, ruling 232), C3690's beside the kept inbox's bounded read (one listing), C3702's beside ensure_repo's
+refusals (a file above the docs path) and C3724's beside the C3546 skill rule (a setup run that ended on no
+folder)."""
 _ROUND_48_RA_PARAGRAPH_AMENDS = (
     ("16.14", "def read_friction(path: Path) -> Friction | None: ...", "§16.295 C3404"),
     ("16.14", "def compute_outcome(attempt: Attempt | None, runs: Sequence[InstallRun], *,", "§16.295 C3403"),
@@ -11165,6 +11181,7 @@ def test_every_dated_line_from_round_11_on_is_held_by_a_test() -> None:
         *_ROUND_47_B_PARAGRAPH_AMENDS,
         *_ROUND_48_D_PARAGRAPH_AMENDS,
         *_ROUND_48_B_PARAGRAPH_AMENDS,
+        *_ROUND_49_B_PARAGRAPH_AMENDS,
         *_ROUND_48_RA_PARAGRAPH_AMENDS,
         *_ROUND_49_D_PARAGRAPH_AMENDS,
         *_ROUND_49_E_PARAGRAPH_AMENDS,

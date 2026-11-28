@@ -47976,6 +47976,8 @@ words; amends ruling 191's NEXT, dated line at §16.281). With EXIT_RC 0 and no 
 `test_install_oneshot.py::test_step_2s_nothing_to_draft_next_names_its_source_local_run_c3206` and
 `test_a_failed_step_2_never_names_the_source_local_run_for_nothing_to_draft_c3206`.
 Amended 2026-11-27, §16.296 C3544: the placeholder reads `--source-local '<folder>'`, single-quoted as step 2 gives it.
+Amended 2026-11-28, §16.303 C3722: loop.py's parenthetical, and install.sh's DRAFT_ADD_FROM byte for byte, reads
+``(`~/.local/bin/agentsync add-source '<folder>'`, the full path in single quotes, each ' in it written as '\'')``.
 
 **A cut folder list keeps every top folder** (C3336's installer half; ruling 216; dated lines under §16.29's list
 bullet and §16.300.18's options). Under the default cap every depth-1 row (each provider's top folders and each library) is
@@ -48266,6 +48268,10 @@ nothing above the docs path, given back as that link (`paths.dangling_link_above
 one at or above the path with a PublishError naming it; PERSONS_KINDS gains `a docs-repo path that is not a folder or
 cannot be created`; docs_repo.permissions and governance.time_machine read `not checked: the docs repo path is not a
 folder (see docs_repo.git)` (`doctor.DOCS_PATH_UNCHECKED`) on such a path, no walk and no sync fix.
+Amended 2026-11-28, §16.303 C3616: on such a path docs_repo.permissions and governance.time_machine give one [info]
+line in `doctor.docs_path_unchecked`'s words for the state, `not checked: the docs repo path is not a folder (see
+docs_repo.git)` only for `not_a_folder` and `not checked: the docs repo path does not exist and cannot be created (see
+docs_repo.git)` for `uncreatable`.
 
 **A corrupt heartbeat's warning names its path once** (C3216). `write_heartbeat`'s and the cycle's `_after` WARNING
 read `heartbeat <path> is corrupt (<path>: not valid JSON: ...)`, the path twice, since read_heartbeat's ValueError
@@ -48476,6 +48482,9 @@ file is never opened. Otherwise rule 2's words stay byte for byte. Tests:
 `test_rule_2_gives_the_persons_choice_only_after_a_completed_none_c3241` (11 rows: a completed none, rc 1, a failed
 step, a blocking status note, a bare run, a later `--source-local` or bare run, a later `--list-folders` run, a
 paused or retired source added by hand, no log) and `test_rule_2_reads_no_choice_from_an_install_log_that_is_no_file_c3241`.
+Amended 2026-11-28, §16.303 C3722: `loop.NO_FOLDER_CHOSEN_LOOP_NEXT`'s command reads `~/.local/bin/agentsync
+add-source '<folder>'` (the full path in single quotes, each ' in it written as '\'') for each, then
+`~/.local/bin/agentsync sync`.
 
 ### 16.293 Round 47: the converters: ruling 202's Office twins closed (UTF-32 text, a no-namespace `<Types>`, the container answers before the cache, xlsx's emitter 1.0.7) and one noun per family (2026-11-25, wave B13 round 47 lane E)
 
@@ -49103,6 +49112,8 @@ report has no twin: install.sh prints no err.log or install.out line and holds n
 `test_a_logger_named_like_a_document_keeps_its_time_and_level`,
 `test_recent_errors_never_carry_an_item_path_or_document_name` (`Big Bank`, `Merger` and `Globex` still absent) and
 `test_installer_output_log_lines_never_carry_a_nested_name` now expecting `fetch of <path> failed`.
+Amended 2026-11-28, §16.303 C3634: the cycle now logs `<source>: fetch of '<rel_path>' failed: <error>`, the name
+quoted (`%r`), so the report's quoted-span pass cuts it whole; the unquoted form above is an older build's line.
 
 ### 16.296 Round 48: the installer: the shell halves of ruling 217, no value printed that it could not register, step 1's escapes and marks, the single-quoted placeholder, a failed sync told apart from a blocked one, and C2060 waits on the operator (2026-11-27, wave B13 round 48 lane RB)
 
@@ -49472,6 +49483,9 @@ so the walk keeps `reading the root did not return within <N>s` and never names 
 Tests: tests/test_loop.py::test_one_status_waits_one_limit_for_a_held_kept_inbox_read_c3414;
 test_the_kept_inbox_probe_is_bounded_and_run_only_by_a_failed_root_read_c3311 forgets the kept timeout before each
 command it runs in one process.
+Amended 2026-11-28, §16.303 C3690: the bounded read also lists a folder entry once, so a kept inbox this account
+cannot list (the folder itself at mode 000) reads `unread: <strerror>`, `not read (<strerror>)` to every reader;
+`inbox_entry` stays lstat and stat only.
 
 **Status reads the kept entry only under a live inbox source** (C3415; ruling 225). status's loop line matches the kept folder first and reads the kept entry only when a live
 inbox source is on it. `loop.status_line`'s inbox part takes the one bounded read (`config.kept_inbox_read`), then,
@@ -49546,6 +49560,13 @@ folder again), `test_a_file_at_the_docs_path_is_the_persons_in_status_c3238`,
 `test_doctor_checks_no_sentinel_or_volume_under_a_kept_inbox_that_is_not_a_folder_c3313`,
 `test_the_inbox_sources_fix_over_a_non_folder_is_the_persons_move_aside_c2809` and the PERSONS_KINDS pins
 (`test_a_fail_whose_fix_is_the_persons_sends_the_agent_to_the_report`, the report's copy).
+Amended 2026-11-28, §16.303 C3616: `_check_permissions`' line is [info], not [ok], and both it and
+`cli._time_machine_checks` take `doctor.docs_path_unchecked`'s words for the state: `DOCS_PATH_UNCHECKED` for
+`not_a_folder` only, `DOCS_PATH_UNCREATABLE_UNCHECKED` (`not checked: the docs repo path does not exist and cannot be
+created (see docs_repo.git)`) for `uncreatable`.
+Amended 2026-11-28, §16.303 C3702: `gitops.ensure_repo` also refuses anything not a folder at any depth above the docs
+path, before any mkdir, with `<repo> does not exist and <path>, a path above it, is not a folder; the person moves it
+aside, keeping a copy, or sets [agentsync] docs_repo to another path`, where `mkdir` raised NotADirectoryError.
 
 **status's skill rule yields to a completed none** (C3546; ruling 227). No sync runs after the person's none, so
 the agentsync-docs skill is never written, and `loop.next_step` checked the skill first: a plain `status` on a
@@ -49557,6 +49578,9 @@ added the skill rule is back and the first sync writes the skill. install.sh's a
 skill NEXT are unchanged (install.sh's own run never sees its none completed while it runs; the report keeps
 status's choice NEXT as it is, C3241). Test: `tests/test_loop.py::test_a_completed_none_gives_the_choice_with_the_skill_not_written_c3546`
 (completed none and no log, skill not written; a doctor fix still first).
+Amended 2026-11-28, §16.303 C3724: the skill rule also yields when no live source but the inbox exists and
+install.log's newest install run ended `next=no-folder` (`loop._setup_ended_on_no_folder`), the log read once for both
+no-folder tests (`loop._newest_install_run`).
 
 **a converter-cache
 serve is counted from `from_cache`** (C3450; lead call 12; makes worse True for a manifest migration and for dropping the row). An Office name's container rejection (bytes not a ZIP at offset 0) shares the
@@ -50718,7 +50742,91 @@ Reserved for round 49 lane RB of B13.
 
 ### 16.303 Round 49: a mirror page put back from the copy the run owns, a blocked or failed run stored whole with every finding and its command, git's own error, the person's entries answered in one set of words, and a cache serve counted only across runs (2026-11-28, wave B13 round 49 lane B)
 
-Reserved for round 49 lane B of B13.
+Round 49's lane B items (`round49/items/<id>.md`, each verifier's corrected fix built, as the lead's rulings 232 to
+245 settle it). A dated line this round writes reads `Amended 2026-11-28, §16.303 C<n>`.
+
+**init reads a config it cannot reach as add-source does** (C3701; ruling 237; turn, data integrity). `_cmd_init`
+decided a fresh config by `exists()`, which raises in a folder this account cannot search, so an AGENTSYNC_CONFIG there
+gave `This is a bug in agentsync`, and which follows a link, so init wrote a new sources.toml over a looping or dangling
+config link. init and add-source now share `cli._config_absent`, an `lstat` that writes the template only when nothing
+is at the name; any other answer is `load_config`'s own refusal (`configuration error: <path>: cannot read: ...`), exit
+78, as status and sync give it, and the link stays a link. install.sh's step 2 half (a `stat -L` reachability check
+before CONFIG_STATE and C2728's person's-fix NEXT for any exit) is lane RB's, from these words. Tests:
+`test_init_and_add_source_refuse_a_config_in_a_folder_they_cannot_search_c3701` and init's row in
+`test_status_sync_and_add_source_never_write_over_a_config_link_they_cannot_read_c3469`.
+
+**A file above the docs path is refused before any mkdir, by every caller** (C3702 with C3678; ruling 237; makes worse
+True for an add-source precheck). A file at the docs path's parent, or higher, made `gitops.ensure_repo`'s
+`parent.mkdir` raise NotADirectoryError, read as a bug in agentsync; it now raises, before any mkdir, `<repo> does not
+exist and <path>, a path above it, is not a folder; the person moves it aside, keeping a copy, or sets [agentsync]
+docs_repo to another path`, docs_repo.git's words, the file unchanged. ensure_repo's refusals (this one and C3466's link
+to nothing at or above the path) had a test in test_gitops.py only: one parametrized CLI test now pins them for sync,
+`sync --json` (its failed document), init and add-source, each exit 1 with no bug line, and add-source keeps its
+added-then-refused order (the `added source` block printed, the table in sources.toml), the contract install.sh's MARK
+and `setup_report._added` read. C3678's own finding: `_write_config` refuses a link to nothing above sources.toml
+(`~/agent-context` pointing nowhere, the default layout) with `<link>: a symlink to something that does not exist, where
+sources.toml or a folder above it belongs; the person moves it aside, keeping a copy`, exit 1, where `mkdir` raised
+FileExistsError. Tests: `test_ensure_repo_refuses_a_file_above_the_docs_path_before_any_mkdir_c3702`,
+`test_every_caller_of_ensure_repo_gives_its_refusal_as_exit_1_c3678` and
+`test_a_new_config_under_a_link_to_nothing_is_the_persons_to_move_c3678`.
+
+**The docs path's not-checked line follows its state** (C3616; ruling 237). `doctor.DOCS_PATH_UNCHECKED` said `the docs
+repo path is not a folder` where nothing was at the path, and docs_repo.permissions gave it [ok] while
+governance.time_machine gave it [info]. One helper, `doctor.docs_path_unchecked`, maps `docs_repo_state` to
+`DOCS_PATH_UNCHECKED` (`not_a_folder`) or `DOCS_PATH_UNCREATABLE_UNCHECKED`, `not checked: the docs repo path does not
+exist and cannot be created (see docs_repo.git)` (`uncreatable`), both keeping `the docs repo path` that
+`setup_report._names_docs_repo` matches, and both checks read it; docs_repo.permissions' line moves to [info], judged
+nothing, as C642's, the only tag move. Test: `test_no_docs_path_line_names_a_sync_that_stops_on_the_same_file_c3545`
+(a docs file, a file above, a parent at 0500).
+
+**A serve is counted only across runs** (C3649; ruling 243; makes worse True for a creation-run column; lead call 12). An
+Office container rejection in one run makes the cache index row with no cache entry, so in the next run the clean file
+stored the entry and its copy, served from it in that same run, counted as a conversion used again by a later run. The
+cycle keeps the action keys it stored this run (`_cache_stored`) and passes `served` to `Manifest.record_cache` only
+for a serve of a key it did not store; record_cache's SQL and `created_run` are unchanged, no schema change. Test:
+`test_a_serve_of_an_entry_this_run_stored_is_no_serve_across_runs_c3649` (sync to report, the run record's
+`cache_served` and the Repeat conversions line).
+
+**A kept inbox this account cannot list is not read to every reader** (C3690 with C3692's probe; ruling 237). The kept
+inbox folder itself at mode 000 stats as a folder, so status gave no `inbox state` line, the guide named it as the drop
+folder and the status line read `inbox on`, while no sync could list it. `config.kept_inbox_read`'s bounded read lists
+a folder entry once (`config._listed_inbox_entry`): EACCES, EPERM or any other OSError reads `unread: <strerror>`, an
+entry gone or replaced between the two reads is read again, so inbox_state's `not read (Permission denied)`,
+live_inbox's None, the status line's `inbox ?`, the setup report's inbox line and doctor's heartbeat pointer agree, and
+`cli._ensure_inbox` prints `inbox: not read: <folder>: <why> (inbox state says what to do)` in place of the drop-files
+line. `config.inbox_entry` stays lstat and stat only (C3218, ruling 210). `cycle._kept_inbox_typed` is the lazy probe
+the cycle sets as `LocalArm.kept_inbox_typed`, the kept inbox as typed for the inbox source on it, else None, which lane
+E's C3692 walk alarm reads only after a failed root listing (C3311). tests/test_loop.py's `_READ_KINDS` holds the
+shared read's rows beside `_ENTRY_KINDS`, inbox_entry's. Tests:
+`test_a_kept_inbox_this_account_cannot_list_is_not_read_to_every_reader_c3690` and
+`test_the_kept_inbox_typed_probe_names_the_inbox_as_typed_and_nothing_else_c3690`.
+
+**A failed fetch names its file quoted** (ruling 232's producer half; C3634 with C3646; privacy). The fetch warning and
+the sync's `<rel_path>: <error>` lines put the name in raw, so a `: ` inside it (a mail subject) was read by the
+report's cut as a field break and the middle of the name reached the report. The warning logs `<source>: fetch of %r
+failed: <error>` and every cycle.py `acc.errors` and `acc.alarms` line headed by a rel_path names it `!r`; the report's
+quoted-span pass cuts it whole. Lane RA's `_scrub_item_paths` cuts the old unquoted form. Test:
+`test_a_failed_fetch_quotes_the_name_so_the_report_cuts_it_whole_ruling_232`.
+
+**A sync stop never waits on its log** (ruling 240, C3610's twin). `cli._record_sync_stop` opens sync-stops.log with
+`O_NONBLOCK` and writes only where `fstat` reads a regular file, so a FIFO at its name never holds the stop and nothing
+is written into anything but a file. Test:
+`test_a_sync_stop_never_waits_on_or_writes_into_a_log_that_is_not_a_file_ruling_240`.
+
+**The skill rule yields to a setup run that ended on no folder** (C3724; ruling 241). After a bare step 2 on a none Mac,
+its end line `next=no-folder`, status's skill rule sent the reader to a sync while step 2 sent them to the folder
+question. `loop.next_step` reads install.log once (`loop._newest_install_run`) for both no-folder tests: the skill rule
+also yields when no live source but the inbox exists and the newest install run ended `next=no-folder`
+(`loop._setup_ended_on_no_folder`), so rule 2's words follow; a folder added by hand, or no log, keeps the skill rule,
+and a doctor fix still comes first. Test: `test_the_skill_rule_yields_to_a_setup_run_that_ended_on_no_folder_c3724`.
+
+**The add-source placeholder is single-quoted with its fill-in rule** (C3722; makes worse True for single quotes alone).
+loop.py's four `add-source "<folder>"` placeholders, filled in for a name holding `$`, ran it through the shell. Each is
+`loop.ADD_SOURCE_PLACEHOLDER`, `` `~/.local/bin/agentsync add-source '<folder>'` ``, with `loop.ADD_SOURCE_FILL_IN`
+beside it, `the full path in single quotes, each ' in it written as '\''`, the prompt's step 2 rule, so the person who
+never sees the prompt gets it too; install.sh's DRAFT_ADD_FROM is the nothing-to-draft parenthetical byte for byte,
+its C3206 swap unchanged. A concrete folder keeps `_shown_arg`'s double-quoted, escaped form. Test:
+`test_no_add_source_placeholder_is_double_quoted_and_its_fill_in_rule_survives_the_shell_c3722`.
 
 ### 16.304 Round 49: the converters: every part of a message reaches its page as text or as an Attachments row, no control character in any field, a page published before C3532 and C3533 read again once (eml's emitter 1.1.6), and the speech seed on its own clock (2026-11-28, wave B13 round 49 lane E)
 
