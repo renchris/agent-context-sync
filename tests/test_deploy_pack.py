@@ -5191,7 +5191,11 @@ def test_the_v41_prompt_reads_what_setup_prints_c2727_c2718_c2608_c2604_c2659() 
     for state in ('f"not added ({folder} is not a folder)"', 'f"not added (no source on {folder})"'):
         assert state in source, state
     assert "is source '{other.id}' ({kind}, {state}), not an inbox source)\"" in source
-    assert 'say "inbox state: $(list_name "$state")"' in script
+    # B13 round 49 C3689: only the folder inside the state's words is escaped
+    assert (
+        '*"$inbox"*) say "inbox state: ${state%%"$inbox"*}$(list_name "$inbox")${state#*"$inbox"}" ;;'
+        in script
+    )
     # C2608: after every non-live case, never inside the other-kind case alone
     assert INBOX_OTHER_LIVE in step2 and step2.index(INBOX_NOT_ADDED) < step2.index(INBOX_OTHER_LIVE)
     assert step2.count("if none is, tell me I have no drop folder") == 1
@@ -6336,7 +6340,10 @@ def test_both_readmes_name_the_inbox_state_line_ruling_162() -> None:
     from agentsync import config  # noqa: PLC0415
 
     assert config.INBOX_STATE_LINE == "inbox state: "
-    assert 'say "inbox state: $(list_name "$state")"' in SCRIPTS[0].read_text(encoding="utf-8")
+    assert (
+        '*"$inbox"*) say "inbox state: ${state%%"$inbox"*}$(list_name "$inbox")${state#*"$inbox"}" ;;'
+        in SCRIPTS[0].read_text(encoding="utf-8")
+    )
     sentence = (
         "When no live inbox source sits on that folder, `agentsync status` and step 2 print an `inbox state:`"
         " line after the `inbox:` line, saying what is there instead (`paused <folder>`, `retired <folder>`"

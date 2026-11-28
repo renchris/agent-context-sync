@@ -14007,7 +14007,15 @@ except Exception as exc:
 	[ -n "$repo" ] || return 0
 	say "docs repo: $(list_name "$repo")"
 	say "inbox: $(list_name "$inbox")"
-	case "$state" in "live "*) ;; *) say "inbox state: $(list_name "$state")" ;; esac
+	# B13 round 49 ruling 237 (C3689; makes worse True for escaping nothing): only the folder inside the state's
+	# words is escaped, as the inbox: line spells it, the words themselves (fixed: a state, a kind, an id, a
+	# strerror, an exception name) raw, so `paused <folder>` never reads `paused\040<folder>`; by prefix and
+	# suffix removal, never ${state/../..}, whose & bash 5.2 reads as the match
+	case "$state" in
+	"live "*) ;;
+	*"$inbox"*) say "inbox state: ${state%%"$inbox"*}$(list_name "$inbox")${state#*"$inbox"}" ;;
+	*) say "inbox state: $(list_name "$state")" ;;
+	esac
 }
 # 0 when init's or add-source's stderr, the file $1, says the inbox was not added: `inbox: not added ...`, or
 # `inbox: <path> is source '<id>' (<kind>, <state>), not an inbox source` (cli._ensure_inbox), another kind's

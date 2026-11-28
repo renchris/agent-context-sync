@@ -1600,6 +1600,58 @@ _STATE_BUILDS = [
 """B13 round 45 ruling 194 (C2948 with C2868 and C2935): the last three, a state read that did not finish."""
 
 
+@pytest.mark.parametrize("state", ["paused", "retired"])
+def test_step_2_escapes_only_the_folder_in_the_inbox_state_line_c3689(
+    env: dict[str, str], state: str
+) -> None:
+    """B13 round 49 ruling 237 (C3689; makes worse True for escaping nothing): step 2 ran list_name over the
+    whole `inbox state:` words, so the blank between `paused` and the folder read `paused\\040<folder>`,
+    unlike status. Only the folder is escaped now, as the `inbox:` line spells it, the words raw: with a
+    docs-repo parent that ends in a blank, the state line's folder is the inbox line's own spelling and no
+    `\\040` follows the state word. Real list_name, bash 3.2."""
+    home = Path(env["HOME"])
+    ctx = home / "Kestrel Ctx "
+    inbox = ctx / "inbox"
+    (ctx / "docs").mkdir(parents=True)
+    inbox.mkdir()
+    table = inbox_source_table("inbox", inbox).replace(
+        'kind = "inbox"\n', f'kind = "inbox"\nstate = "{state}"\n'
+    )
+    if state == "retired":
+        table = table.replace(f'state = "{state}"\n', f'state = "{state}"\nretired_reason = "made-up"\n')
+    cfg = ctx / "sources.toml"
+    cfg.write_text(f'[agentsync]\ndocs_repo = "{ctx / "docs"}"\n{table}', encoding="utf-8")
+    py = _tool_python(env)
+    text = INSTALL_SH.read_text(encoding="utf-8")
+    awk = re.search(r"(?ms)^LIST_ESC_AWK='.*?^'$", text)
+    assert awk is not None
+    script = "\n".join(
+        [
+            "set -uo pipefail",
+            "say() { printf '%s\\n' \"$*\"; }",
+            "LIST_RS=$'\\036'",
+            awk.group(0),
+            _shell_function("list_shown"),
+            _shell_function("list_plain"),
+            _shell_function("list_name"),
+            'with_timeout() { shift; "$@"; }',
+            _shell_function("config_folder_lines"),
+            "config_folder_lines",
+        ]
+    )
+    cp = _bash_run(
+        [BASH32, "-c", script],
+        capture_output=True,
+        text=True,
+        env={**env, "DRY_RUN": "0", "TOOL_PY": str(py), "CONFIG": str(cfg)},
+    )
+    assert cp.returncode == 0, cp.stdout + cp.stderr
+    lines = cp.stdout.splitlines()
+    shown = next(ln for ln in lines if ln.startswith("inbox: ")).removeprefix("inbox: ")
+    assert "\\040" in shown, shown  # the parent's edge blank, escaped as step 1's list escapes it
+    assert lines[-1] == f"inbox state: {state} {shown}", lines
+
+
 @pytest.mark.parametrize("build", _STATE_BUILDS)
 @pytest.mark.parametrize("case", ["live", "paused", "other kind", "not a folder", "no source", "firmlink"])
 def test_step_2_prints_the_inbox_state_after_the_inbox_line_c2410(

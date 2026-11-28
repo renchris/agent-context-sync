@@ -51324,6 +51324,11 @@ account (Permission denied), so its folders are not listed`. setup_report's `_LI
 `_LIST_STOPS` take the note. Test:
 `tests/test_install_list.py::test_a_provider_folder_this_account_cannot_read_gets_its_own_exit_3_c3684`.
 
+**Step 2 escapes only the folder in the inbox state line** (C3689; ruling 237; makes worse True for escaping
+nothing). list_name ran over the whole `inbox state:` words, so `paused <folder>` read `paused\040<folder>`, unlike
+status. Only the folder, as the `inbox:` line spells it, is escaped, by prefix and suffix removal, the words raw.
+Test: `tests/test_install_oneshot.py::test_step_2_escapes_only_the_folder_in_the_inbox_state_line_c3689`.
+
 
 ### 16.303 Round 49: a mirror page put back from the copy the run owns, a blocked or failed run stored whole with every finding and its command, git's own error, the person's entries answered in one set of words, and a cache serve counted only across runs (2026-11-28, wave B13 round 49 lane B)
 
