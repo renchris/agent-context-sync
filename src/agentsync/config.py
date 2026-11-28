@@ -966,6 +966,24 @@ def forget_kept_inbox_reads() -> None:
     _KEPT_INBOX_READS.clear()
 
 
+def _listed_inbox_entry(typed: Path) -> str:
+    """:func:`inbox_entry`, and for a folder one listing of it: a folder this account cannot list (EACCES,
+    EPERM or any other OSError) is :data:`INBOX_ENTRY_UNREAD` with the OSError's words, as a link into a
+    folder it cannot search is; an entry gone or replaced between the two reads (ENOENT, ENOTDIR) is read
+    again (B13 round 49 C3690, ruling 237). Called only inside :func:`kept_inbox_read`'s bounded read."""
+    entry = inbox_entry(typed)
+    if entry != INBOX_ENTRY_FOLDER:
+        return entry
+    try:
+        with os.scandir(typed) as it:
+            next(it, None)
+    except OSError as exc:
+        if exc.errno in (errno.ENOENT, errno.ENOTDIR):
+            return inbox_entry(typed)
+        return f"{INBOX_ENTRY_UNREAD}{exc.strerror or type(exc).__name__}"
+    return INBOX_ENTRY_FOLDER
+
+
 def kept_inbox_read(config: Config) -> tuple[Path, Path | None, str]:
     """``(typed, kept, entry)`` for the kept inbox, read once per process for every reader (B13 round 48
     C3414 with C3442, ruling 225): ``typed`` the folder ``inbox`` beside the docs repo as typed, ``kept``
@@ -975,7 +993,10 @@ def kept_inbox_read(config: Config) -> tuple[Path, Path | None, str]:
     is kept for the process, so status, doctor and the loop wait one limit in all, not one each; an answer
     read in time is not kept, since the entry may change between readers. inbox_state, live_inbox,
     kept_inbox_entry (and kept_inbox_not_a_folder on it), status_line, loop's missing-root arm and doctor's
-    listable and heartbeat rows read it."""
+    listable and heartbeat rows read it. A folder this account cannot list (the folder itself at mode 000)
+    is unread here, ``unread: <strerror>``, by one listing in the same bounded read, so every reader says
+    ``not read`` of it, never live (B13 round 49 C3690, ruling 237); :func:`inbox_entry` stays lstat and stat
+    only, for ensure_inbox's unbounded read."""
     typed = expand(config.docs_repo).parent / "inbox"
     got = _KEPT_INBOX_READS.get(typed)
     if got is None:
@@ -985,7 +1006,7 @@ def kept_inbox_read(config: Config) -> tuple[Path, Path | None, str]:
                 kept: Path | None = canonical_source_root(typed)
             except OSError:
                 kept = None
-            return kept, inbox_entry(typed)
+            return kept, _listed_inbox_entry(typed)
 
         got = bounded_inbox_read(read)
         if got is None:

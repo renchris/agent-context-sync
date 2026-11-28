@@ -4234,6 +4234,54 @@ def test_status_says_the_inbox_state_on_a_line_of_its_own_c2410(
         assert not lines[at + 1].startswith("inbox: not added")  # install.sh's INBOX_NOT_ADDED grep
 
 
+@pytest.mark.skipif(os.geteuid() == 0, reason="root lists a mode-000 folder")
+def test_a_kept_inbox_this_account_cannot_list_is_not_read_to_every_reader_c3690(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """B13 round 49 C3690 (ruling 237): the kept inbox folder itself at mode 000 stats as a folder, so
+    inbox_state said nothing, live_inbox named it as the drop folder and the status line read ``inbox on``,
+    while no sync could list it. config.kept_inbox_read's bounded read lists it once, so every reader says
+    `not read (Permission denied)`: status's inbox state line, the status line's `inbox ?`, the setup
+    report's inbox line, no drop folder in the guide, and step 2's `inbox: not read:` line; a readable
+    folder still reads live."""
+    home = tmp_path / "home"
+    home.mkdir()
+    cfg = home / "sources.toml"
+    cfg.write_text(f"[agentsync]\ndocs_repo = {toml_string(str(home / 'docs'))}\n", encoding="utf-8")
+    monkeypatch.setenv(paths.CONFIG_ENV, str(cfg))
+    assert cli.main(["init"]) == cli.EXIT_OK
+    folder = home / "inbox"
+    config = load_config(cfg)
+    assert inbox_state(config) == (folder, f"{INBOX_LIVE}{folder}")
+    assert live_inbox(config) == folder and " · inbox on · " in loop.status_line(config)
+    folder.chmod(0)
+    try:
+        config = load_config(cfg)
+        state = inbox_state(config)
+        live = live_inbox(config)
+        line = loop.status_line(config)
+        clause = loop._inbox_clause(config)
+        report_line = setup_report._inbox_line(config)
+        capsys.readouterr()
+        cli.main(["status"])
+        out = capsys.readouterr().out
+        rc = cli.main(["init"])
+        err = capsys.readouterr().err
+    finally:
+        folder.chmod(0o700)
+    assert state == (folder, "not read (Permission denied)"), state
+    assert live is None, live
+    assert " · inbox ? · " in line, line
+    assert clause == "", clause
+    assert report_line == "- inbox: not read (Permission denied)", report_line
+    lines = out.splitlines()
+    at = lines.index(f"inbox: {folder}")
+    assert lines[at + 1] == f"{INBOX_STATE_LINE}not read (Permission denied)", lines[at : at + 2]
+    assert rc == cli.EXIT_OK
+    assert f"{cli.INBOX_NOT_READ}{folder}: Permission denied (inbox state says what to do)" in err, err
+    assert "drop files you save by hand here" not in err
+
+
 @pytest.mark.skipif(os.geteuid() == 0, reason="root searches a mode-000 folder")
 def test_status_keeps_its_lines_over_an_inbox_link_it_cannot_search_c2644(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]

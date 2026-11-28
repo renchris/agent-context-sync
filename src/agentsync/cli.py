@@ -86,6 +86,7 @@ from agentsync.config import (
     ensure_inbox,
     inbox_entry,
     inbox_state,
+    kept_inbox_read,
     load_config,
     local_source_table,
     parse_config,
@@ -1741,6 +1742,14 @@ def _ensure_inbox(config: Config) -> Config:
             _err(
                 f"inbox: {typed} is source {on.id!r} ({on.kind.value}, {on.state.value}), not an inbox source"
             )
+    unread = kept_inbox_read(config)[2]
+    if unread.startswith(INBOX_ENTRY_UNREAD):
+        # a folder this account cannot list (the folder itself at mode 000): added or not, status's ``inbox
+        # state: not read`` line says whose fix it is, and no "drop files ... here" line points at a folder
+        # nothing can be read from (B13 round 49 C3690, ruling 237)
+        why = unread.removeprefix(INBOX_ENTRY_UNREAD)
+        _err(f"{INBOX_NOT_READ}{typed}: {why} (inbox state says what to do)")
+        return config
     if added is not None and added.path is not None:
         # The path is stored resolved (canonical_source_root: how a OneDrive link reaches the CloudStorage
         # checks), so a home reached through a link stores /private/tmp/... beside a docs repo and config

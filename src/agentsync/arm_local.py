@@ -1279,6 +1279,11 @@ class LocalArm:
         # link's target, as every other reader does (B13 round 46 C3007, ruling 204). Lazy and bounded by
         # ``listing_timeout_s``: following a link may wait on a privacy prompt (round 47 C3311, C3211)
         self.root_probe: Callable[[], tuple[str | None, str | None]] | None = None
+        # the kept inbox as typed when this source is the inbox source on it, else None: set by the cycle
+        # (``cycle._kept_inbox_typed``) for the walk's alarm when a root that stats as a folder does not list
+        # (the kept inbox itself at mode 000), run only after that listing failed (B13 round 49 C3690 with
+        # C3692, lane E's alarm reads it; C3311)
+        self.kept_inbox_typed: Callable[[], str | None] | None = None
         # stable_id -> stored H0 of this source (``Manifest.observation_index``), set by the cycle before a
         # scan: files whose lstat tuple still matches skip the per-file getattrlist (see ``walk``).
         self.known_h0: Mapping[str, _KnownStat] | None = None

@@ -787,6 +787,22 @@ def _kept_inbox_shown(config: Config, src: SourceConfig) -> tuple[str | None, st
     return None, shown if entry.startswith(INBOX_ENTRY_UNREAD) else None
 
 
+def _kept_inbox_typed(config: Config, src: SourceConfig) -> str | None:
+    """The kept inbox as typed (``~/...``) when ``src`` is the inbox-kind source on it, else None, None too
+    when config.kept_inbox_read's one bounded read timed out: the lazy probe lane E's ``_walk_scan`` reads for
+    C3211's ``source root is not read`` alarm when the walk could not list the root of a folder that stats as
+    a folder (the kept inbox itself at mode 000), run only after that listing failed, never before a walk
+    (B13 round 49 C3690 with C3692, ruling 237; C3311). It never raises: a read it cannot make is None, and
+    the walk keeps its own alarm."""
+    try:
+        on = kept_inbox_entry(config, src)
+    except OSError:
+        return None
+    if on is None or on[1] == INBOX_ENTRY_TIMED_OUT:
+        return None
+    return _display_path(on[0])
+
+
 def _withheld_lines(
     withheld: Sequence[str], named: Collection[str], quiescence_s: int | float, backed: Collection[str] = ()
 ) -> list[str]:
@@ -5108,6 +5124,7 @@ class _Cycle:
                 # alarm names the folder as typed, never the link's target (B13 round 46 C3007, ruling 204),
                 # read only by a root branch that fails and bounded there (round 47 C3311, C3211)
                 arm.root_probe = functools.partial(_kept_inbox_shown, self.config, src)
+                arm.kept_inbox_typed = functools.partial(_kept_inbox_typed, self.config, src)  # C3690
             try:
                 scan = arm.scan(current, full=full)
             finally:

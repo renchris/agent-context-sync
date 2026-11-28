@@ -2993,7 +2993,7 @@ def test_status_line_says_a_kept_inbox_that_is_not_a_folder_never_missing_c3257(
     finally:
         for made in locked:
             made.chmod(0o700)
-    kind = _ENTRY_KINDS.get(entry, "absent")
+    kind = _READ_KINDS.get(entry, "absent")  # the shared read: a folder it cannot list is `?` (C3690)
     want = {INBOX_ENTRY_FOLDER: "on", INBOX_ENTRY_NOT_A_FOLDER: "not a folder", INBOX_ENTRY_UNREAD: "?"}
     assert f" · inbox {want.get(kind, 'missing')} · " in line, line
     assert "cannot read inbox" not in caplog.text, caplog.text
@@ -3302,6 +3302,11 @@ _ENTRY_KINDS = {
     "link-into-an-unsearchable-folder": INBOX_ENTRY_UNREAD,
 }
 
+# what the readers' one bounded read (config.kept_inbox_read) gives: inbox_entry's answer, and a folder this
+# account cannot list is unread there, by one listing (B13 round 49 C3690, ruling 237); inbox_entry itself
+# stays lstat and stat only, so _ENTRY_KINDS keeps its row
+_READ_KINDS = {**_ENTRY_KINDS, "unsearchable-folder": INBOX_ENTRY_UNREAD}
+
 
 def _put_entry(kept: Path, entry: str) -> list[Path]:
     """Put ``entry`` at ``kept``'s name; returns the folders made mode 0, for the caller to restore."""
@@ -3338,6 +3343,33 @@ def _put_entry(kept: Path, entry: str) -> list[Path]:
     return locked
 
 
+def test_the_kept_inbox_typed_probe_names_the_inbox_as_typed_and_nothing_else_c3690(tmp_path: Path) -> None:
+    """B13 round 49 C3690 with C3692 (ruling 237): cycle._kept_inbox_typed, the lazy probe lane E's walk alarm
+    reads after a failed root listing, gives the kept inbox as typed for the inbox source on it, at mode 000
+    too, and None for any other source and for a read that timed out."""
+    root = tmp_path / "Contoso Gamma"
+    (root / "Gamma Empty").mkdir(parents=True)
+    config = _synced(tmp_path, root)
+    config, box = ensure_inbox(config.config_path)
+    assert box is not None
+    kept = config.docs_repo.parent / "inbox"
+    on = config.source(box.id)
+    assert cycle_module._kept_inbox_typed(config, on) == publish._display_path(kept)
+    kept.chmod(0)
+    try:
+        if os.access(kept, os.R_OK):
+            pytest.skip("this account lists a mode-0 folder")
+        assert cycle_module._kept_inbox_typed(config, on) == publish._display_path(kept)
+    finally:
+        kept.chmod(0o700)
+    others = [s for s in config.sources if s.id != box.id]
+    assert others and all(cycle_module._kept_inbox_typed(config, s) is None for s in others)
+    timed_out = (kept, config_module.INBOX_ENTRY_TIMED_OUT)
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(cycle_module, "kept_inbox_entry", lambda c, s: timed_out)
+        assert cycle_module._kept_inbox_typed(config, on) is None
+
+
 @pytest.mark.parametrize("entry", sorted(_ENTRY_KINDS))
 def test_every_reader_decides_the_kept_inbox_by_one_check_and_rechecks_a_stored_finding_c3260_c3212(
     tmp_path: Path, entry: str
@@ -3372,7 +3404,7 @@ def test_every_reader_decides_the_kept_inbox_by_one_check_and_rechecks_a_stored_
             assert kept_inbox_not_a_folder(config, on) == (kept if not_a_folder else None), entry
             words = inbox_state(config)[1]
             assert (words == f"not added ({kept} is not a folder)") is not_a_folder, words
-            assert words.startswith("not read (") is (want == INBOX_ENTRY_UNREAD), words
+            assert words.startswith("not read (") is (_READ_KINDS[entry] == INBOX_ENTRY_UNREAD), words
             assert not hasattr(doctor, "_kept_inbox_not_a_folder")  # the one test, never a copy
             rows = doctor._check_local_source(config, on, Path(sys.executable))
             listable = next(r for r in rows if r.name.endswith(".listable"))
@@ -3382,7 +3414,7 @@ def test_every_reader_decides_the_kept_inbox_by_one_check_and_rechecks_a_stored_
         noted = [n for n in step.notes if n.startswith(f"the inbox ({box.id}) is not a folder: ")]
         # the stored finding stays until a folder is at that name again; an entry this account cannot read
         # cannot refute it (C3212's verifier)
-        assert bool(noted) is (kind != INBOX_ENTRY_FOLDER), step.notes
+        assert bool(noted) is (_READ_KINDS[entry] != INBOX_ENTRY_FOLDER), step.notes  # the shared read
         assert all(loop._shown(kept) in n for n in noted), noted
         assert not any("a later sync lists" in n for n in step.notes), step.notes
         shown = [*step.waits, *step.notes, *(r.detail + (r.fix or "") for r in rows if not_a_folder)]
@@ -3853,7 +3885,7 @@ def test_a_kept_inbox_linked_to_a_real_folder_is_shown_by_its_typed_path_c3217(
         for folder in locked:
             folder.chmod(0o700)
     listable = next(r for r in rows if r.name == f"source.{box.id}.listable")
-    if _ENTRY_KINDS[entry] == INBOX_ENTRY_FOLDER:
+    if _READ_KINDS[entry] == INBOX_ENTRY_FOLDER:
         assert words == f"live {kept}", words
         assert listable.detail.startswith(doctor.list_spelling(kept)), listable.detail
         assert live == kept, live
@@ -3862,7 +3894,7 @@ def test_a_kept_inbox_linked_to_a_real_folder_is_shown_by_its_typed_path_c3217(
         assert row.detail.startswith(doctor.list_spelling(kept / "README.txt")), row
     else:
         assert live != kept, live
-    if _ENTRY_KINDS[entry] != INBOX_ENTRY_UNREAD:  # the person's grant names the real folder (C3113)
+    if _READ_KINDS[entry] != INBOX_ENTRY_UNREAD:  # the person's grant names the real folder (C3113)
         for text in (listable.detail, guide, str(live), *(r.detail for r in rows)):
             assert "contoso-" not in text, text
         for row in rows:  # a fix may name the real folder a grant reaches, never in a restore
@@ -3962,11 +3994,11 @@ def test_the_inbox_heartbeat_warn_points_at_the_listable_row_when_not_a_folder_c
     finally:
         for folder in locked:
             folder.chmod(0o700)
-    if _ENTRY_KINDS[entry] == INBOX_ENTRY_UNREAD:  # its own "until", never sync -v or the note (review)
+    if _READ_KINDS[entry] == INBOX_ENTRY_UNREAD:  # its own "until", never sync -v or the note (review)
         pointer = (
             f"source.{box.id}.listable says what to do: no sync lists {box.id} until this account can read it"
         )
-    elif _ENTRY_KINDS[entry] != INBOX_ENTRY_NOT_A_FOLDER:
+    elif _READ_KINDS[entry] != INBOX_ENTRY_NOT_A_FOLDER:
         for row in (first, *rows):
             assert "listable says what to do" not in row.detail + (row.fix or ""), row
         return
