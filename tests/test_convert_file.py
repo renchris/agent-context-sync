@@ -238,7 +238,7 @@ def test_an_ocr_failure_is_converted_again_without_ocr_under_the_key_of_no_engin
         options_hash=options_hash({"k": 1, "input_suffix": ".fk"}),
         canonical_sha256=H1,
     )
-    assert caplog.messages == ["doc.fk: on-device OCR failed; converted by fake without it"]
+    assert caplog.messages == ["'doc.fk': on-device OCR failed; converted by fake without it"]
     # The key with OCR holds nothing, so the next read tries OCR again; the page without it is served.
     again = _run(src, _reading(reading, plain), cache)
     assert again.from_cache and again.units == got.units and (reading.calls, plain.calls) == (2, 2)
@@ -285,7 +285,7 @@ def test_an_ocr_failure_on_a_file_only_the_engine_reads_is_the_refusal_of_a_mac_
     assert got == _run(src, Registry([]), ConverterCache(cache.root.parent / "other-mac"))
     assert (got.status, got.reason) == (ConversionStatus.REFUSED, "no converter for .fk")
     assert (got.converter_id, got.converter_version, got.from_cache) == ("none", "0", False)
-    assert caplog.messages == ["doc.fk: on-device OCR failed; nothing else converts it"]
+    assert caplog.messages == ["'doc.fk': on-device OCR failed; nothing else converts it"]
     assert _run(src, _reading(reading, None), cache).status is ConversionStatus.REFUSED
     assert reading.calls == 2
 
@@ -372,7 +372,7 @@ def test_a_media_error_gives_the_no_converter_refusal_and_caches_nothing(
         False,
     )
     assert caplog.messages == [
-        "Contoso review.mp4: the recording could not be read on this Mac: the media helper failed; "
+        "'Contoso review.mp4': the recording could not be read on this Mac: the media helper failed; "
         "left for a later read"
     ]
     assert not any(cache.root.rglob("*.json"))
@@ -421,7 +421,7 @@ def test_a_speech_failure_keeps_the_screens_under_a_version_without_speech(
         "the screens\n",
     )
     assert caplog.messages == [
-        "Contoso review.mp4: the speech engine failed: the speech helper exited 3; read without speech"
+        "'Contoso review.mp4': the speech engine failed: the speech helper exited 3; read without speech"
     ]
     assert _run(src, reg, cache, name="Contoso review.mp4").from_cache and heard.calls == 2
     reg._without_speech = None
@@ -473,8 +473,8 @@ def test_a_helper_a_signal_stopped_holds_its_signal_in_no_bracket_in_the_log_lin
             name="Contoso review.mp4",
         )
     assert caplog.messages == [
-        f"Contoso review.mp4: the speech engine failed: the speech helper was {ended}; read without speech",
-        f"Contoso review.mp4: the recording could not be read on this Mac: the media helper was {ended}; "
+        f"'Contoso review.mp4': the speech engine failed: the speech helper was {ended}; read without speech",
+        f"'Contoso review.mp4': the recording could not be read on this Mac: the media helper was {ended}; "
         "left for a later read",
     ]
     for line in caplog.messages:

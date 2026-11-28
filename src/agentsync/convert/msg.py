@@ -281,14 +281,14 @@ class MsgConverter:
         except MemoryError:  # not a fact about the file: the pass fails and the file is read again
             raise
         except Exception as exc:  # olefile raises OSError, OleFileError, struct.error, IndexError ...
-            log.info("%s: the Outlook file cannot be read: %s", name, type(exc).__name__)
+            log.info("%r: the Outlook file cannot be read: %s", name, type(exc).__name__)
             raise UnreadableSourceError(DAMAGED_MSG_REASON) from exc
         try:
             return self._convert(ole)
         except (UnreadableSourceError, ConversionError, MemoryError):
             raise
         except Exception as exc:  # a broken chain or directory inside a valid header: settled, not retried
-            log.info("%s: the Outlook file cannot be read: %s", name, type(exc).__name__)
+            log.info("%r: the Outlook file cannot be read: %s", name, type(exc).__name__)
             raise UnreadableSourceError(DAMAGED_MSG_REASON) from exc
         finally:
             ole.close()

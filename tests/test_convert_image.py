@@ -381,6 +381,30 @@ def test_a_zero_byte_image_is_empty_and_never_reaches_the_helper_c1647(
     assert calls(engine.helper) == []
 
 
+@pytest.mark.parametrize("name", ["Contoso Q3: pricing.png", "Contoso Q3: pricing failed: plan.png"])
+def test_a_convert_log_line_quotes_a_name_that_holds_a_colon_c3634(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture, name: str
+) -> None:
+    """B13 round 49 C3634 with C3646, the convert half (ruling 232, privacy): each convert logger headed its
+    line with the file's name as ``%s``, so a name holding ``: `` split where the agentsync report's cut reads
+    one segment, and part of the name stayed in clear.  The name is ``%r`` now, and the report's cut takes the
+    quoted field whole from the WARNING line the log keeps: no word of the name survives it."""
+    from agentsync import setup_report  # noqa: PLC0415
+
+    src = picture(tmp_path / name, "Loading dock")
+    gave_up = answering(tmp_path / "gave-up", frame(0, 1, error="recognition failed"))
+    with caplog.at_level(logging.WARNING, logger="agentsync.convert.image"), pytest.raises(ocr.OcrError):
+        one(gave_up, src)
+    assert caplog.messages == [f"{name!r}: on-device OCR failed: recognition failed"]
+    [record] = caplog.records
+    head = f"com.agentsync.poll.err.log: 2026-11-28 09:00:00,000 {record.levelname} {record.name}"
+    line = f"{head}: {record.message}"
+    cut = setup_report._scrub_item_paths(line)
+    for word in ("Contoso", "Q3", "pricing", "plan"):
+        assert word not in cut, cut
+    assert cut.endswith(": on-device OCR failed: recognition failed"), cut
+
+
 def test_a_helper_failure_is_an_ocr_error_with_fixed_wording_and_its_reason_in_the_log(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -393,7 +417,7 @@ def test_a_helper_failure_is_an_ocr_error_with_fixed_wording_and_its_reason_in_t
         assert str(failed.value) == "on-device OCR failed" and failed.value.__cause__ is None
         assert not isinstance(failed.value, UnreadableSourceError)
         assert caplog.messages == [
-            "Contoso Site Plan.png: on-device OCR failed: the OCR helper exited 3: "
+            "'Contoso Site Plan.png': on-device OCR failed: the OCR helper exited 3: "
             "error: the fake helper was told to fail"
         ]
         caplog.clear()
@@ -401,7 +425,7 @@ def test_a_helper_failure_is_an_ocr_error_with_fixed_wording_and_its_reason_in_t
         with pytest.raises(ocr.OcrError) as unread:
             one(gave_up, src)
         assert str(unread.value) == "on-device OCR failed"
-        assert caplog.messages == ["Contoso Site Plan.png: on-device OCR failed: recognition failed"]
+        assert caplog.messages == ["'Contoso Site Plan.png': on-device OCR failed: recognition failed"]
 
 
 def test_a_multi_page_tiff_gets_one_anchor_per_page(tmp_path: Path, engine: ocr.OcrEngine) -> None:

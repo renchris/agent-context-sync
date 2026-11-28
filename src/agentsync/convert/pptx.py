@@ -548,7 +548,7 @@ class PptxConverter:
                     # What went wrong goes to the log, never into a page or a reason, and nothing half-read
                     # is returned: convert_file converts the deck again without OCR.
                     detail = str(exc) if isinstance(exc, OcrError) else type(exc).__name__
-                    log.warning("%s: on-device OCR failed: %s", name, detail)
+                    log.warning("%r: on-device OCR failed: %s", name, detail)
                     raise OcrError(_OCR_FAILED) from None
             found = len(texts)
             for n, slide in enumerate(slides, start=1):

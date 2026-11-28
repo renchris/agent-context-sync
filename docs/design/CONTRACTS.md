@@ -6892,6 +6892,8 @@ page whose comments could not be read (Failure, below).
   count does not read as complete. One WARNING per file gives the first cause: `<name>: comments not read on K
   page(s), first on page P: <type>: <message>`. A PDF with no text on any page and no comment read is still
   refused as `no text layer …`, whatever K is.
+  Amended 2026-11-28, §16.304 C3634: each convert logger's name head is quoted, `%r`, so the log reads
+  `'<name>': ...` here, the report's cut taking the name whole whatever it holds (ruling 232).
 - **Allowance.** One file's comments may cost 10,000,000 characters (`_COMMENT_CHARS_MAX`, counted by
   `_CommentBudget`): every annotation string read (charged before it is copied), the characters of each page
   that has a text markup (once, to find where they sit), and the characters at the height of each quad. The
@@ -7283,6 +7285,8 @@ for one cycle cost every image it was handed its reading until the file's bytes 
 one (`recognition failed`, the one `error` that is not a fact about the bytes). An image has 300 seconds
 of helper time (`_DOCUMENT_BUDGET_S`; pandoc's limit is the same), and a TIFF, of which up to
 `ocr.MAX_PAGES` frames are asked, `_budget_s(MAX_PAGES)`: 900.
+Amended 2026-11-28, §16.304 C3634: each convert logger's name head is quoted, `%r`, so the log reads
+`'<name>': ...` here, the report's cut taking the name whole whatever it holds (ruling 232).
 
 **The page limit fits the time limit** (2026-10-06). Running out of time fails a whole reading: the file is
 then converted without OCR, the one re-read fails the same way, and a result cut short by the clock could not
@@ -7415,6 +7419,8 @@ it routed to raises `OcrError`, and `registry.without_ocr` routes the same name 
   converter raises without OCR. A FAILED result is not cached, as ever.
 - Nothing the engine said is in it. One INFO line records the fallback: `<name>: on-device OCR failed;
   converted by <converter_id> without it`.
+  Amended 2026-11-28, §16.304 C3634: each convert logger's name head is quoted, `%r`, so the log reads
+  `'<name>': ...` here, the report's cut taking the name whole whatever it holds (ruling 232).
 - The key with OCR holds nothing, so a later conversion of the same bytes tries OCR again. The published
   page carries a converter version without `+ocr-`, which is how a later re-read can tell that OCR has not
   read the file. Nothing in this section re-reads it. **Amended (2026-10-06, §16.27):** a later cycle reads
@@ -7569,6 +7575,8 @@ Signed in Rotterdam
   path) or, for any other exception, its type name only. After a failed run of the helper on a page no
   further run is started for that file. (`_read_pictures` reads the pictures of a failed run again one at a
   time, within the same time limit, before the pass gives up.)
+  Amended 2026-11-28, §16.304 C3634: each convert logger's name head is quoted, `%r`, so the log reads
+  `'<name>': ...` here, the report's cut taking the name whole whatever it holds (ruling 232).
 
 ```python
 # agentsync.convert.pdf
@@ -7669,6 +7677,8 @@ North | 12
   the pass itself raises. `convert_file` then converts the deck without OCR (above). The log gets
   `WARNING <name>: on-device OCR failed: <reason>`, where the reason is the engine's own (it holds no path)
   or, for any other exception, its type name only.
+  Amended 2026-11-28, §16.304 C3634: each convert logger's name head is quoted, `%r`, so the log reads
+  `'<name>': ...` here, the report's cut taking the name whole whatever it holds (ruling 232).
 
 ```python
 # agentsync.convert.pptx
@@ -7819,6 +7829,8 @@ Approved \| 12 May
   <reason>`, where the reason is the engine's own, `the pandoc filter did not place the picture text`, or,
   for any other exception, its type name only. A file none of whose pictures holds text is converted as
   without an engine, in one run, and pandoc's failure on it is the document's own.
+  Amended 2026-11-28, §16.304 C3634: each convert logger's name head is quoted, `%r`, so the log reads
+  `'<name>': ...` here, the report's cut taking the name whole whatever it holds (ruling 232).
 
 ```python
 # agentsync.convert.pandoc
@@ -8004,6 +8016,8 @@ and not scrubbed. A logger is named after its module, and `agentsync.convert.pdf
 first segment of such a line (`<time> WARNING agentsync.convert.pdf`) became `<path>`, and the line lost its
 time and its level. A segment that is the whole head of a log line (time, level, logger: `_LOG_HEAD_RE`) is
 now left as it is; a name that only looks like a logger inside another segment is still scrubbed.
+Amended 2026-11-28, §16.304 C3634: each convert logger's name head is quoted, `%r`, so the log reads
+`'<name>': ...` here, the report's cut taking the name whole whatever it holds (ruling 232).
 
 Tests: `tests/test_setup_report.py` (one case per suffix, the list taken from
 `Registry.default(...).extensions()` and `ImageConverter.extensions`, so a suffix registered later fails
@@ -14139,6 +14153,8 @@ Until that re-read a row keeps its old reason and `not the type its name says`. 
 `test_a_message_whose_body_cannot_be_read_is_damaged`, `test_not_a_message_is_a_settled_unreadable_stub`),
 `tests/test_setup_report.py` (`test_a_reason_is_reported_as_one_of_the_fixed_classes`) and
 `tests/test_cycle.py` (`test_a_msg_is_read_and_under_a_label_rule_its_page_becomes_a_stub`, the version).
+Amended 2026-11-28, §16.304 C3634: each convert logger's name head is quoted, `%r`, so the log reads
+`'<name>': ...` here, the report's cut taking the name whole whatever it holds (ruling 232).
 
 **A MemoryError while reading a `.msg` fails the pass (R55).** Amends §16.42 N46. `MemoryError` subclasses
 `Exception`, so the two broad `except Exception` clauses of `MsgConverter.convert` took it for a fact about
@@ -38391,6 +38407,8 @@ read without speech` and `<name>: the recording could not be read on this Mac: <
 file-name prefix and both arguments kept, `_ended`'s phrase unchanged. Tests:
 `test_convert_file.py::test_a_helper_a_signal_stopped_holds_its_signal_in_no_bracket_in_the_log_lines_c849` (signals
 1 to 31, both lines, by bracket depth, never deeper than 1), with the two line pins in `test_convert_file.py` moved.
+Amended 2026-11-28, §16.304 C3634: each convert logger's name head is quoted, `%r`, so the log reads
+`'<name>': ...` here, the report's cut taking the name whole whatever it holds (ruling 232).
 
 **The seed's curl drops a CA folder where the shell's curl does (C847, makes worse True; `agentsync.convert.speech`;
 amends §16.224).** er-28#0 moved the bundle to `SSL_CERT_FILE` whenever a folder was set, so in a shell that sets
@@ -50780,6 +50798,17 @@ said eml's emitter "is 1.1.4", stale since round 48's 1.1.5: it now says round 4
 that later rounds moved it on, never naming today's value, and the test asserts its own premise (each running
 emitter past the one it pins as older). Docs only. Test:
 `test_convert_family.py::test_a_marked_file_misses_the_answer_an_older_build_cached_c3321`.
+
+**Each convert logger quotes the file name that heads its line** (C3634 with C3646, the convert half; ruling 232,
+privacy; `agentsync.convert`, `agentsync.convert.pdf`, `agentsync.convert.pptx`, `agentsync.convert.image`,
+`agentsync.convert.pandoc`, `agentsync.convert.msg`). Thirteen lines began `%s: <words>` with the file's name (the
+OCR, comments, speech, recording, pdfminer and Outlook lines), and a name holding `: ` split where the agentsync
+report's cut reads one segment, leaving part of it in clear. Each now logs the name with `%r`, so it reads
+`'<name>': <words>` and the report's quoted-field pass takes it whole, as lane B quotes `rel_path` in cycle.py's
+fetch warning and lane RA cuts an old unquoted line. The nine contract lines that quote one of these heads take a
+dated line each. Tests: the caplog pins in `test_convert_file.py`, `test_convert_image.py` and
+`test_convert_formats.py` read the quoted form, and
+`test_convert_image.py::test_a_convert_log_line_quotes_a_name_that_holds_a_colon_c3634` (a name holding `: `, and one holding ` failed: `, cut whole from the WARNING line).
 
 ### 16.305 Round 49: the prompt goes to v46 (the gate's repairs keyed on the command, the no-folder and all-held branches, a file agentsync could not open), dated lines, the guides, and ci's test job in three parts (2026-11-28, wave B13 round 49 lane D)
 

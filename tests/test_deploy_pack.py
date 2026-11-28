@@ -10704,10 +10704,24 @@ round 47 C3262 with C3275, C3320 and C3329, ruling 215)."""
 _ROUND_49_E_PARAGRAPH_AMENDS = (
     ("15", "the class docstring names a plain or HTML part inside an attached multipart", "§16.304 C3657"),
     ("16.42", "`MsgConverter.outdated` is true for a page (no reason)", "§16.304 C3619"),
+    ("16.24", "sed as `no text layer …`, whatever K is.", "§16.304 C3634"),
+    ("16.26", "are asked, `_budget_s(MAX_PAGES)`: 900.", "§16.304 C3634"),
+    ("16.26", "converted by <converter_id> without it`.", "§16.304 C3634"),
+    ("16.26", "e time limit, before the pass gives up.)", "§16.304 C3634"),
+    (
+        "16.26",
+        "`convert_file` then converts the deck without OCR (above). The log gets",
+        "§16.304 C3634",
+    ),
+    ("16.26", "c's failure on it is the document's own.", "§16.304 C3634"),
+    ("16.26", "nside another segment is still scrubbed.", "§16.304 C3634"),
+    ("16.48", "_its_page_becomes_a_stub`, the version).", "§16.304 C3634"),
+    ("16.228", "ne pins in `test_convert_file.py` moved.", "§16.304 C3634"),
 )
 """Round 49 lane E's dated lines no one claim holds alone: C3657's at §15's `convert.eml` stub (its class
 docstring and the re-read rule's two members) and C3619's at §16.42's `convert.msg` stub (the page rule on
-eml's floor, msg-mime taking eml's), each moved word for word with the code (B13 round 49, ruling 242)."""
+eml's floor, msg-mime taking eml's), each moved word for word with the code (B13 round 49, ruling 242), and
+C3634's nine where a contract quotes a convert logger's `<name>: ` head, now quoted (ruling 232)."""
 
 
 _ROUND_47_RB_PARAGRAPH_AMENDS = (

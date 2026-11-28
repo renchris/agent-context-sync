@@ -1548,7 +1548,7 @@ def test_pdf_comments_stop_at_the_file_allowance(
     )
     assert u.summary == "PDF: 4 pages; 1 comment on 1 page; comments not read on 2 pages"
     assert [r.getMessage() for r in caplog.records] == [
-        "a.pdf: comments not read on 2 page(s), first on page 2: "
+        "'a.pdf': comments not read on 2 page(s), first on page 2: "
         "_CommentLimitError: comments cost more than 1500 characters"
     ]
 
@@ -1609,7 +1609,7 @@ def test_pdf_comment_failure_keeps_the_document(
     assert u.body == re.sub(block, "", _COMMENTED_PDF_BODY, count=blocks_lost)
     assert u.summary == summary
     assert [r.getMessage() for r in caplog.records] == [
-        f"c.pdf: comments not read on {failing} page(s), first on page 1: {type(error).__name__}: {error}"
+        f"'c.pdf': comments not read on {failing} page(s), first on page 1: {type(error).__name__}: {error}"
     ]
 
 
@@ -2471,7 +2471,9 @@ def test_a_helper_failure_on_a_pdf_is_one_fixed_error_and_the_helper_is_not_star
     with caplog.at_level(logging.WARNING, logger="agentsync.convert.pdf"), pytest.raises(ocr.OcrError) as err:
         _ocr_one(src, engine)
     assert str(err.value) == "on-device OCR failed", "fixed wording: what the helper said is in the log"
-    assert caplog.messages == ["Contoso Lease.pdf: on-device OCR failed: the OCR helper exited 3: no message"]
+    assert caplog.messages == [
+        "'Contoso Lease.pdf': on-device OCR failed: the OCR helper exited 3: no message"
+    ]
     assert [len(run) for run in reads(engine.helper)] == [1, 1], "no page and no picture after the failure"
     assert sorted(p.name for p in src.parent.iterdir()) == [src.name]
 
@@ -2498,7 +2500,7 @@ def test_a_page_image_the_helper_cannot_read_is_a_failure_not_a_page_without_tex
     with caplog.at_level(logging.WARNING, logger="agentsync.convert.pdf"), pytest.raises(ocr.OcrError) as err:
         _ocr_one(src, shade_engine(tmp_path / "bin", {90: said}))
     assert str(err.value) == "on-device OCR failed" and caplog.messages == [
-        f"doc.pdf: on-device OCR failed: {logged}"
+        f"'doc.pdf': on-device OCR failed: {logged}"
     ]
 
 
@@ -2514,7 +2516,7 @@ def test_a_picture_the_helper_left_unread_fails_the_reading_not_the_picture(
     assert str(err.value) == "on-device OCR failed"
     assert caplog.messages == [
         "on-device OCR left 1 of 2 picture(s) unread: the OCR helper exited 3: no message",
-        "doc.pdf: on-device OCR failed: the OCR helper left pictures unread",
+        "'doc.pdf': on-device OCR failed: the OCR helper left pictures unread",
     ]
     assert sorted(p.name for p in src.parent.iterdir()) == [src.name]
 
@@ -2543,7 +2545,7 @@ def test_anything_the_ocr_pass_raises_is_the_same_fixed_error(
             with pytest.raises(ocr.OcrError) as err:
                 _ocr_one(src, engine)
         assert str(err.value) == "on-device OCR failed" and err.value.__cause__ is None
-        assert caplog.messages == [f"doc.pdf: on-device OCR failed: {logged}"]
+        assert caplog.messages == [f"'doc.pdf': on-device OCR failed: {logged}"]
     assert calls(engine.helper) == []
 
 
@@ -2600,7 +2602,7 @@ def test_a_pdf_the_helper_failed_on_is_the_page_of_a_mac_without_ocr_under_its_k
     for word in ("exited", "helper", "failed", "Fabrikam", str(tmp_path)):
         assert word not in page, word
     assert [r.getMessage() for r in caplog.records if r.name == "agentsync.convert"] == [
-        "Fabrikam.pdf: on-device OCR failed; converted by pdf-pypdfium2 without it"
+        "'Fabrikam.pdf': on-device OCR failed; converted by pdf-pypdfium2 without it"
     ]
     assert len(reads(failing.helper)) == 1, "the helper is not started again for this document"
     # It is cached under the key of a Mac without an engine, and only under that one.
@@ -2991,7 +2993,7 @@ def test_a_helper_failure_on_a_deck_is_one_fixed_error(
     assert caplog.messages == [
         "on-device OCR left 1 of 1 picture(s) unread: "
         "the OCR helper exited 3: error: the fake helper was told to fail",
-        "Contoso Launch.pptx: on-device OCR failed: the OCR helper left pictures unread",
+        "'Contoso Launch.pptx': on-device OCR failed: the OCR helper left pictures unread",
     ]
     assert sorted(p.name for p in src.parent.iterdir()) == [src.name]
 
@@ -3016,7 +3018,7 @@ def test_anything_the_deck_picture_pass_raises_is_the_same_fixed_error(
             with pytest.raises(ocr.OcrError) as err:
                 _deck_one(src, engine)
         assert str(err.value) == "on-device OCR failed" and err.value.__cause__ is None
-        assert caplog.messages == [f"deck.pptx: on-device OCR failed: {logged}"]
+        assert caplog.messages == [f"'deck.pptx': on-device OCR failed: {logged}"]
     assert calls(engine.helper) == []
 
 
@@ -3038,7 +3040,7 @@ def test_a_deck_the_helper_failed_on_is_the_page_of_a_mac_without_ocr_under_its_
     for word in ("exited", "helper", "failed", "Fabrikam", "OCR", str(tmp_path)):
         assert word not in page, word
     assert [r.getMessage() for r in caplog.records if r.name == "agentsync.convert"] == [
-        "Fabrikam.pptx: on-device OCR failed; converted by pptx-python-pptx without it"
+        "'Fabrikam.pptx': on-device OCR failed; converted by pptx-python-pptx without it"
     ]
     # It is cached under the key of a Mac without an engine, and only under that one.
     assert _through_the_cache(src, Registry.default(CFG), tmp_path / "cache").from_cache
@@ -3640,7 +3642,7 @@ def test_a_helper_failure_on_a_word_document_is_one_fixed_error(
     assert caplog.messages == [
         "on-device OCR left 3 of 3 picture(s) unread: "
         "the OCR helper exited 3: error: the fake helper was told to fail",
-        "Contoso Launch.docx: on-device OCR failed: the OCR helper left pictures unread",
+        "'Contoso Launch.docx': on-device OCR failed: the OCR helper left pictures unread",
     ]
     assert sorted(p.name for p in src.parent.iterdir()) == [src.name]
 
@@ -3665,7 +3667,7 @@ def test_anything_the_word_picture_pass_raises_is_the_same_fixed_error(
             with pytest.raises(ocr.OcrError) as err:
                 _doc_one(src, engine)
         assert str(err.value) == "on-device OCR failed" and err.value.__cause__ is None
-        assert caplog.messages == [f"doc.docx: on-device OCR failed: {logged}"]
+        assert caplog.messages == [f"'doc.docx': on-device OCR failed: {logged}"]
     assert calls(engine.helper) == []
 
 
@@ -3709,7 +3711,7 @@ def test_a_pandoc_that_cannot_place_the_text_gives_the_page_without_ocr_not_a_fa
         _doc_one(src, engine, cfg)
     assert str(err.value) == "on-device OCR failed"
     assert caplog.messages == [
-        "doc.docx: on-device OCR failed: the pandoc filter did not place the picture text"
+        "'doc.docx': on-device OCR failed: the pandoc filter did not place the picture text"
     ]
     without = _through_the_cache(src, Registry.default(cfg), tmp_path / "other-mac")
     got = _through_the_cache(src, Registry.default(cfg, ocr=engine), tmp_path / "cache")
@@ -3731,7 +3733,7 @@ def test_a_pandoc_failure_with_text_to_place_is_an_ocr_failure_and_without_any_i
     ):
         _doc_one(src, engine, cfg)
     assert str(err.value) == "on-device OCR failed" and "someone" not in caplog.text
-    assert caplog.messages == ["doc.docx: on-device OCR failed: ConversionError"]
+    assert caplog.messages == ["'doc.docx': on-device OCR failed: ConversionError"]
     got = _through_the_cache(src, Registry.default(cfg, ocr=engine), tmp_path / "cache")
     assert got.status is ConversionStatus.OK and got == _through_the_cache(
         src, Registry.default(cfg), tmp_path / "other-mac"
@@ -3763,7 +3765,7 @@ def test_a_word_document_the_helper_failed_on_is_the_page_of_a_mac_without_ocr_u
     for word in ("exited", "helper", "failed", "Fabrikam", "OCR", "Units by region", str(tmp_path)):
         assert word not in page, word
     assert [r.getMessage() for r in caplog.records if r.name == "agentsync.convert"] == [
-        "Fabrikam.docx: on-device OCR failed; converted by pandoc-gfm without it"
+        "'Fabrikam.docx': on-device OCR failed; converted by pandoc-gfm without it"
     ]
     assert _through_the_cache(src, Registry.default(CFG), tmp_path / "cache").from_cache
     working = fake_engine(tmp_path / "working")
@@ -5234,7 +5236,7 @@ def test_a_compound_file_olefile_cannot_open_is_damaged_not_a_python_class(
     assert result.status is ConversionStatus.UNREADABLE and result.reason == msg_mod.DAMAGED_MSG_REASON
     assert "Error" not in (result.reason or "")
     logged = [r.getMessage() for r in caplog.records if r.name == "agentsync.convert.msg"]
-    assert logged == ["x.msg: the Outlook file cannot be read: ValueError"]
+    assert logged == ["'x.msg': the Outlook file cannot be read: ValueError"]
 
 
 def test_a_message_whose_body_cannot_be_read_is_damaged(
@@ -5250,7 +5252,7 @@ def test_a_message_whose_body_cannot_be_read_is_damaged(
     result = _msg_result(tmp_path, msg_bytes())
     assert result.status is ConversionStatus.UNREADABLE and result.reason == msg_mod.DAMAGED_MSG_REASON
     logged = [r.getMessage() for r in caplog.records if r.name == "agentsync.convert.msg"]
-    assert logged == ["x.msg: the Outlook file cannot be read: error"]
+    assert logged == ["'x.msg': the Outlook file cannot be read: error"]
 
 
 @pytest.mark.parametrize("where", ["open", "read"])

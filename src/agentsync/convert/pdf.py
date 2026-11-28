@@ -279,7 +279,7 @@ def _pdfium_pages(src: Path, name: str) -> tuple[list[str], dict[int, list[_Comm
             finally:
                 page.close()
         if unread:  # one line per file: a build that cannot read annotations would log every page
-            log.warning("%s: comments not read on %d page(s), first on %s", name, unread, first_error)
+            log.warning("%r: comments not read on %d page(s), first on %s", name, unread, first_error)
         return pages, comments, unread
     except pypdfium2.PdfiumError as exc:
         raise _EngineUnavailableError(f"PDFium failed on a page: {exc}") from exc
@@ -1117,7 +1117,7 @@ class PdfConverter:
         try:
             raw_pages, found, unread = _pdfium_pages(src, name)
         except _EngineUnavailableError as exc:
-            log.info("%s: %s; falling back to pdfminer.six", name, exc)
+            log.info("%r: %s; falling back to pdfminer.six", name, exc)
             engine = "pdfminer"
             raw_pages = _pdfminer_pages(src)
         pages = [_clean(p) for p in raw_pages]
@@ -1135,7 +1135,7 @@ class PdfConverter:
                 # What went wrong goes to the log, never into a page or a reason, and nothing half-read is
                 # returned: convert_file converts the file again without OCR.
                 detail = str(exc) if isinstance(exc, OcrError) else type(exc).__name__
-                log.warning("%s: on-device OCR failed: %s", name, detail)
+                log.warning("%r: on-device OCR failed: %s", name, detail)
                 raise OcrError(_OCR_FAILED) from None
         if not comments and not any("".join(p.split()) for p in pages) and not any(read.pages.values()):
             # The reason says what was done: OCR did not run (no engine, the fallback, no page PDFium could

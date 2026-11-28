@@ -828,7 +828,7 @@ class PandocConverter:
                 return body, placed, cut
         except Exception as exc:  # OcrError, pandoc's ConversionError, or whatever else the pass let through
             detail = str(exc) if isinstance(exc, OcrError) else type(exc).__name__
-            log.warning("%s: on-device OCR failed: %s", name, detail)
+            log.warning("%r: on-device OCR failed: %s", name, detail)
             raise OcrError(_OCR_FAILED) from None
         return self._runner.to_gfm(src, fmt), 0, cut
 

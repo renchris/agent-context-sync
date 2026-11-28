@@ -481,13 +481,13 @@ class ImageConverter:
                 frames=asked,
             )
         except OcrError as exc:  # the engine's text has no path in it, and still it is not a stub reason
-            log.warning("%s: on-device OCR failed: %s", name, exc)
+            log.warning("%r: on-device OCR failed: %s", name, exc)
             raise OcrError(_FAILED) from None
         blocks = [_ocr_lines(frame) for frame in frames]
         count = sum(1 for block in blocks for line in block if line)
         if not count:
             if any(frame.error == _GAVE_UP for frame in frames):
-                log.warning("%s: on-device OCR failed: %s", name, _GAVE_UP)
+                log.warning("%r: on-device OCR failed: %s", name, _GAVE_UP)
             raise _no_page(frames)
         total = frames[0].frames
         paged = kind == _PAGED and total > 1
