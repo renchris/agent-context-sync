@@ -15985,8 +15985,9 @@ the report ends after its Redaction section with no issue link, as the shell rep
 Amended 2026-10-15, §16.92 M36: `Private only: one of your folder, library or organization names ...`.
 Amended 2026-11-28, §16.301 C3682: a one-word folder or library inside one of install.sh's own `--source-local`
 phrases written out in full (`--source-local ` and a `report_cuts.SOURCE_LOCAL_KEPT` row, where the phrase ends) is
-install.sh's word and stays, so a folder `leaves` no longer reads `--source-local <folder-1> it so:`; it is cut
-everywhere else, and the report still goes private only.
+install.sh's word and stays in the agentsync report, so a folder `leaves` no longer reads `--source-local <folder-1>
+it so:` there; it is cut everywhere else, and the report still goes private only. The shell report's twin, its
+whole-word folder cut of the NEXT fallback_next_line quotes, is lane RB's (§16.302) and lands with it.
 
 **F7, F19: built by lane RB (§16.59).** The stopped copy's issue link and its "Read the report before sending it"
 sentence are rewritten in install.sh's `stopped_report_note`, lane RB's file, together with RB's F16 (one defect),
@@ -50923,10 +50924,15 @@ HELD_INSIDE_TAIL's `leaves it so too`), only where the phrase ends (the line's e
 Never a word list, a first-word skip or a path-shaped-only cut: the [paused] row still reads
 `~/Library/CloudStorage/OneDrive-<org-1>/<folder-1>/<folder-2>`, and a person's `--source-local leaves/Wombat`, a
 prose `my leaves folder` and a partial `--source-local leaves it so` are still cut. `private_only` is unchanged: the
-path rows still show `<folder-N>`, so the report stays private only. install.sh's fallback_redaction embeds no list
-NEXT today, so the shell report has no twin to change. Test: `test_setup_report.py`'s
+path rows still show `<folder-N>`, so the report stays private only. The shell report has a twin: its Installer
+section quotes the last install run's NEXT from install.out (fallback_next_line), and fallback_redaction's whole-word
+folder cut still reads `--source-local <folder-1> it so:` there; giving it the same exemption (`--source-local ` and a
+CUT_SOURCE_LOCAL_KEPT row) is lane RB's (§16.302), landed with it. Tests: `test_setup_report.py`'s
 `test_a_folder_named_like_install_shs_held_clause_word_leaves_the_clause_whole_c3682` (four NEXTs from install.sh's
-own text, each keeping the phrase).
+own text, each keeping the held tail's phrase and HELD_INSIDE_TAIL's `--source-local leaves it so too`), and
+`test_report_redaction.py`'s
+`test_both_reports_keep_install_shs_source_local_phrase_beside_a_folder_named_leaves_c3682`, a strict xfail on this
+branch (the shell half) until lane RB's half lands.
 
 **The outcome and the expected-turns line take one route for the last run** (C3636; ruling 241;
 `agentsync.setup_report`; dated line at §16.290 C3209). `compute_outcome`'s no-live-folder branch read today's

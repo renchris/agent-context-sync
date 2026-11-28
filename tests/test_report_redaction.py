@@ -50,6 +50,7 @@ from test_setup_report import (  # noqa: F401  (fixtures)
     _RULING_102_LEAKS,
     R146_FREE_ROWS,
     V5_HAPPY,
+    _install_shs_choose_next,
     _separator_lines,
     fake_mac,
     section,
@@ -6392,3 +6393,45 @@ def test_both_reports_cut_a_folder_doctor_writes_unquoted_in_prose_c3008(
     if escaped:
         assert "if ~/<path> is meant to be empty, set state = paused" in python, python
     assert shell == python and shell_private == python_private, (shell, python)
+
+
+@pytest.mark.xfail(reason="C3682's shell half is lane RB's (§16.302)", strict=True)
+def test_both_reports_keep_install_shs_source_local_phrase_beside_a_folder_named_leaves_c3682(
+    env: dict[str, str],  # noqa: F811
+) -> None:
+    """B13 round 49 C3682's review 4 (ruling 232): the shell report's Installer section quotes the last
+    install run's NEXT from install.out (fallback_next_line), and its whole-word folder cut read a paused
+    ``OneDrive-Contoso/leaves/Wombat``'s held tail as ``--source-local <folder-1> it so:``, where the
+    agentsync report keeps install.sh's own ``--source-local leaves it so:``. Both keep it; the shell half is
+    lane RB's (§16.302), so this is a strict xfail on lane RA's branch until it lands."""
+    folder = _cloud(env) / "OneDrive-Contoso" / "leaves" / "Wombat"
+    held = local_source_table("wombat", folder).replace('kind = "local"', 'kind = "local"\nstate = "paused"')
+    run = "20261128T100000Z-4240"
+    setup = install_log_path(env).parent
+    setup.mkdir(parents=True, exist_ok=True)
+    install_log_path(env).write_text(
+        f"2026-11-28T10:00:00Z run={run} start install.sh compat=43 commit=0123456789ab kind=checkout "
+        f"source=- args=\n2026-11-28T10:00:00Z run={run} step=config seconds=1 rc=0 result=done note=exists "
+        f"kept=0 added=0\n2026-11-28T10:00:00Z run={run} end rc=0 seconds=9\n",
+        encoding="utf-8",
+    )
+    (setup / "install.out").write_text(
+        f"# run={run} 2026-11-28T10:00:00Z install.sh\n  [paused] {folder}\n"
+        f"NEXT: {_install_shs_choose_next()}\n",
+        encoding="utf-8",
+    )
+    texts: list[str] = []
+    cfg = Path(env["HOME"]) / "agent-context" / "sources.toml"
+    _both_reports(
+        env,
+        ["leaves/Wombat"],
+        ["my leaves folder"],
+        "en_US.UTF-8",
+        config=cfg,
+        config_body=default_config_text() + held,
+        texts_out=texts,
+    )
+    shell, python = texts
+    phrase = "--source-local leaves it so: setting a folder to live is"
+    assert phrase in python, python  # lane RA's half (ca9022593)
+    assert phrase in shell, shell  # lane RB's half

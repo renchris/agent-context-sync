@@ -32455,6 +32455,7 @@ def test_a_folder_named_like_install_shs_held_clause_word_leaves_the_clause_whol
     _rc, text, _ = report(tmp_path, cfg)
     inst = section(text, "Installer")
     assert inst.count("--source-local leaves it so: setting a folder to live is") == 4, inst
+    assert inst.count("--source-local leaves it so too") == 4, inst  # HELD_INSIDE_TAIL's phrase (review 4)
     assert inst.count("  [paused] ~/Library/CloudStorage/OneDrive-<org-1>/<folder-1>/<folder-2>\n") == 4, inst
     for shown in (
         "I ran 'install.sh --source-local <folder-1>/<folder-2>' first\n",
