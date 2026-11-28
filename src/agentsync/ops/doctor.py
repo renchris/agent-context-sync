@@ -822,10 +822,12 @@ def _shell_path(path: Path | str) -> str:
     quoted part is the raw path, so the report's redaction still finds every name in it. A path with a
     ``'`` is quoted by what it holds (§16.45 R78): ``~/"<rest>"`` (or ``"<path>"``) when it has none of
     ``!$`\\"``, still the raw path in one piece; else each ``'`` is spliced as ``'\\''``, which splits a name
-    holding one for the redaction. A path holding a character :data:`arm_local._LIST_ESCAPED_RE` matches (a
-    control character, a C1 control, a line or paragraph separator, a bidi or zero-width one) is written in
-    :func:`ansi_c_word`'s ``$'...'`` form instead, never raw, so a fix never sends an escape sequence to the
-    terminal and still names the real folder when pasted (B13 round 38 C1414, ruling 126)."""
+    holding one for the redaction. A path holding a character :data:`arm_local.LIST_ESCAPED_CHAR_RE` matches
+    anywhere (a control character, a C1 control, a no-break or other non-ASCII blank, a line or paragraph
+    separator, a bidi or zero-width one), or a blank :data:`arm_local._LIST_ESCAPED_RE` escapes at a part's
+    edge, is written in :func:`ansi_c_word`'s ``$'...'`` form instead, never raw, so a fix never sends an
+    escape sequence to the terminal and still names the real folder when pasted (B13 round 38 C1414, ruling
+    126; round 49 C3645: a mid-name no-break space was emitted raw)."""
     p = str(path)
     rest = _below_home(p)
     if rest is None:
@@ -870,7 +872,7 @@ def _prose_path(path: Path | str) -> str:
 
 def ansi_c_word(text: str) -> str:
     """``text`` as one bash ``$'...'`` word: ESC as ``\\e``, a tab as ``\\t``, every other character
-    :data:`arm_local._LIST_ESCAPED_RE` matches as ``\\NNN`` for each byte of its UTF-8 form (three octal
+    :data:`arm_local.LIST_ESCAPED_CHAR_RE` matches as ``\\NNN`` for each byte of its UTF-8 form (three octal
     digits), a backslash as ``\\\\`` and a ``'`` as ``\\'``, everything else as it is. bash and zsh decode it
     to ``text``; the setup report aliases a folder's word in this form (B13 round 38 C1414, ruling 126)."""
     out: list[str] = []
@@ -901,8 +903,12 @@ def list_spelling(path: Path | str) -> str:
 
 
 def _quoted(text: str) -> str:
-    """``text`` as one quoted shell word, by what it holds (:func:`_shell_path`)."""
-    if arm_local._LIST_ESCAPED_RE.search(text):
+    """``text`` as one quoted shell word, by what it holds (:func:`_shell_path`): keyed per character on
+    :data:`arm_local.LIST_ESCAPED_CHAR_RE`, so a no-break space or U+3000 inside a name is spelled ``$'...'``
+    as the report's ``%q`` bodies spell it, and on ``_LIST_ESCAPED_RE`` too, so an edge ASCII space keeps its
+    ``$'...'`` word (B13 round 49 C3645: ruling 220 moved the list's blanks to the edge rule, which left a
+    mid-name no-break space raw here)."""
+    if arm_local.LIST_ESCAPED_CHAR_RE.search(text) or arm_local._LIST_ESCAPED_RE.search(text):
         return ansi_c_word(text)
     if "'" not in text:
         return f"'{text}'"

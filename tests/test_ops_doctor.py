@@ -5302,3 +5302,28 @@ def test_doctors_spellings_of_a_folder_are_the_reports_aliases_c1414(name: str) 
     assert doctor.list_spelling(name) in spellings, (doctor.list_spelling(name), spellings)
     word = doctor.ansi_c_word(name)
     assert word.startswith("$'") and word.endswith("'") and word[2:-1] in spellings, (word, spellings)
+
+
+@pytest.mark.parametrize(
+    ("name", "word"),
+    [
+        ("Contoso\xa0Alpha", "~/$'Contoso\\302\\240Alpha'"),
+        ("Contoso　Alpha", "~/$'Contoso\\343\\200\\200Alpha'"),
+        ("Contoso ", "~/$'Contoso '"),  # an edge ASCII space keeps its word
+        ("Contoso Alpha", "~/'Contoso Alpha'"),  # a plain mid-name space stays a plain quoted word
+    ],
+)
+def test_a_mid_name_no_break_space_is_spelled_in_octal_as_the_report_spells_it_c3645(
+    name: str, word: str
+) -> None:
+    """B13 round 49 C3645: doctor's ``_quoted`` decided ``$'...'`` by the list's edge rule
+    (``_LIST_ESCAPED_RE``), which ruling 220 moved off a mid-name blank, so a no-break space or U+3000 inside
+    a folder's name was emitted raw in a fix's command. It keys per character on LIST_ESCAPED_CHAR_RE, the
+    class the report's ``%q`` bodies use, so the two spell the name alike; prose keeps a mid-name blank
+    plain."""
+    path = Path.home() / name
+    assert doctor._shell_path(path) == word
+    if word.startswith("~/$'"):
+        assert word == "~/$'" + setup_report._ansi_c_body(name, setup_report._DOCTOR_LETTERS) + "'"
+    if name.strip() == name:
+        assert doctor._prose_path(path) == f"~/{name}"
