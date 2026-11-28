@@ -50758,6 +50758,23 @@ Reserved for round 49 lane RB of B13.
 Round 49's lane B items (`round49/items/<id>.md`, each verifier's corrected fix built, as the lead's rulings 232 to
 245 settle it). A dated line this round writes reads `Amended 2026-11-28, §16.303 C<n>`.
 
+**A put-back of any number of pages stays inside one argv's bounds and restores only the pages asked for** (C3613;
+ruling 236; makes worse True for a folder pathspec on the checkout and for a blanket restore command). Deleting one
+large source folder from `mirror/` by hand (about 5000 to 9000 pages) made `gitops.restore_from_head` put every
+pathspec on one `ls-tree` argv; the spawn failed with E2BIG, the cycle logged about 1 MB of argv in a WARNING, and
+every later sync's commit was refused while the deletions stayed staged. `restore_from_head` now lists HEAD in runs of
+at most `gitops._ARGV_SPEC_BYTES` (128 KiB) of `:(literal)` pathspecs (`_spec_batches`), `_matching_specs` is one set
+lookup per spec against the present names and every folder above them, and the checkout reads exactly the matched
+literal specs from stdin (`checkout -q HEAD --pathspec-from-file=- --pathspec-file-nul`), never a folder above them,
+which would revert a sibling page's uncommitted rewrite. A put-back git refuses is logged as a count, the first file
+and git's first stderr line (`N mirror file(s) deleted by hand could not be put back from the last commit (first:
+<rel>): git <cmd> failed (<code>): <line>; the next sync tries again`). `commit_cycle`'s refusal of an uncounted
+`mirror/` deletion ends `nothing was committed; the next sync puts back a mirror page deleted by hand from the last
+commit, and the put-back WARNING above says why this one could not`, and names no `git checkout HEAD -- mirror`.
+Tests: `tests/test_gitops.py::test_restore_from_head_puts_back_more_pages_than_one_argv_holds_and_only_those_c3613`,
+`::test_commit_cycle_refusal_points_at_the_put_back_never_a_blanket_checkout_c3613`,
+`tests/test_cycle.py::test_a_put_back_that_fails_is_logged_as_a_count_never_its_argv_c3613`.
+
 **init reads a config it cannot reach as add-source does** (C3701; ruling 237; turn, data integrity). `_cmd_init`
 decided a fresh config by `exists()`, which raises in a folder this account cannot search, so an AGENTSYNC_CONFIG there
 gave `This is a bug in agentsync`, and which follows a link, so init wrote a new sources.toml over a looping or dangling

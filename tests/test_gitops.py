@@ -524,6 +524,55 @@ def test_commit_cycle_refuses_a_staged_mirror_deletion_no_change_accounts_for(re
     ]
 
 
+def test_restore_from_head_puts_back_more_pages_than_one_argv_holds_and_only_those_c3613(repo: Path) -> None:
+    """B13 round 49 C3613, ruling 236: a put-back of every page of a big source folder overflowed ARG_MAX
+    (the ls-tree and the checkout each carried every pathspec), so it failed with E2BIG and every later
+    sync's commit was refused. Any number of pages is put back, and only those: a sibling's uncommitted
+    edit in the same folder is kept (a folder pathspec would revert it), and a literal ``*`` matches only
+    itself."""
+    arg_max = os.sysconf("SC_ARG_MAX") if hasattr(os, "sysconf") else 2 * 1024 * 1024
+    folder = "mirror/src/" + "/".join(c * 200 for c in "wxyz")  # about 830 bytes a page path
+    count = arg_max // 830 + 200  # their pathspecs overflow one argv on its own
+    pages = [f"{folder}/page-{i:05d}.md" for i in range(count)]
+    for rel in pages:
+        write(repo, rel, f"{rel[-14:]}\n")
+    write(repo, f"{folder}/sibling.md", "committed\n")
+    write(repo, f"{folder}/star*.md", "star\n")
+    write(repo, f"{folder}/starX.md", "committed\n")
+    gitops.commit_cycle(repo, "sync: seed")
+    assert sum(len(f":(literal){p}".encode()) + 1 for p in pages) > arg_max
+    for rel in pages:
+        (repo / rel).unlink()
+    (repo / f"{folder}/star*.md").unlink()
+    write(repo, f"{folder}/sibling.md", "edited, not yet committed\n")
+    write(repo, f"{folder}/starX.md", "edited, not yet committed\n")
+    asked = [*pages, f"{folder}/star*.md", "mirror/src/never-committed.md"]
+    assert gitops.restore_from_head(repo, asked) == asked[:-1]
+    assert all((repo / rel).read_text(encoding="utf-8") == f"{rel[-14:]}\n" for rel in pages)
+    assert (repo / f"{folder}/star*.md").read_text(encoding="utf-8") == "star\n"
+    assert (repo / f"{folder}/sibling.md").read_text(encoding="utf-8") == "edited, not yet committed\n"
+    assert (repo / f"{folder}/starX.md").read_text(encoding="utf-8") == "edited, not yet committed\n"
+    assert gitops.deleted_since_head(repo) == []
+
+
+def test_commit_cycle_refusal_points_at_the_put_back_never_a_blanket_checkout_c3613(repo: Path) -> None:
+    """C3613, ruling 236: the refusal of an uncounted mirror deletion names the put-back and its WARNING,
+    never a ``git checkout HEAD -- mirror``, which would drop the carried rewrites of earlier failed runs."""
+    write(repo, "mirror/src/a.md", "a\n")
+    gitops.commit_cycle(repo, "sync: seed")
+    (repo / "mirror/src/a.md").unlink()
+    write(repo, "INDEX.md", "# i\n")
+    with pytest.raises(PublishError) as raised:
+        gitops.commit_cycle(repo, "sync: 0a 0m 0r 0d", accounted=())
+    said = str(raised.value)
+    assert said == (
+        "1 mirror file would be committed as deleted with no change of this run to count it (first: "
+        "mirror/src/a.md); nothing was committed; the next sync puts back a mirror page deleted by hand from "
+        "the last commit, and the put-back WARNING above says why this one could not"
+    )
+    assert "checkout" not in said
+
+
 def test_deleted_since_head_lists_worktree_and_staged_deletions(repo: Path) -> None:
     """C3534: the one read the cycle's put-back and its subject count make (``D`` in either status column)."""
     assert gitops.deleted_since_head(repo) == []  # unborn HEAD: nothing to delete

@@ -23,7 +23,7 @@ import shutil
 import subprocess
 import sys
 from collections import Counter
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Iterable, Iterator, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -446,14 +446,35 @@ def _literal(pathspecs: Sequence[str]) -> list[str]:
     return [f":(literal){p}" for p in pathspecs]
 
 
-def _matching_specs(present: Sequence[str], pathspecs: Sequence[str]) -> list[str]:
-    """Pathspecs that name one of ``present`` exactly or as a directory prefix."""
-    out: list[str] = []
-    for spec in pathspecs:
-        s = spec.rstrip("/")
-        if any(p == s or p.startswith(s + "/") for p in present):
-            out.append(spec)
-    return out
+_ARGV_SPEC_BYTES = 128 * 1024
+"""The most pathspec bytes one git argv carries: a put-back of thousands of pages overflowed ARG_MAX, the
+spawn failed with E2BIG and every later sync's commit was refused (B13 round 49 C3613, ruling 236)."""
+
+
+def _spec_batches(specs: Sequence[str]) -> Iterator[list[str]]:
+    """``specs`` in order, cut into runs of at most :data:`_ARGV_SPEC_BYTES` argv bytes each (a spec's
+    UTF-8/surrogateescape length plus its NUL); a spec longer than that alone is one run."""
+    batch: list[str] = []
+    size = 0
+    for spec in specs:
+        n = len(spec.encode("utf-8", "surrogateescape")) + 1
+        if batch and size + n > _ARGV_SPEC_BYTES:
+            yield batch
+            batch, size = [], 0
+        batch.append(spec)
+        size += n
+    if batch:
+        yield batch
+
+
+def _matching_specs(present: Iterable[str], pathspecs: Sequence[str]) -> list[str]:
+    """Pathspecs that name one of ``present`` exactly or as a directory prefix, in the order given: one set
+    lookup each against the present names and every folder above them (C3613)."""
+    names: set[str] = set()
+    for p in present:
+        parts = p.split("/")
+        names.update("/".join(parts[:i]) for i in range(1, len(parts) + 1))
+    return [spec for spec in pathspecs if spec.rstrip("/") in names]
 
 
 def _stageable_specs(repo: Path, pathspecs: Sequence[str]) -> list[str]:
@@ -565,7 +586,8 @@ def commit_cycle(
             raise PublishError(
                 f"{plural(len(loose), 'mirror file')} would be committed as deleted with no change of "
                 f"this run to count {'it' if len(loose) == 1 else 'them'} (first: {loose[0]}); "
-                "nothing was committed"
+                "nothing was committed; the next sync puts back a mirror page deleted by hand from the "
+                "last commit, and the put-back WARNING above says why this one could not"
             )
     one_line = " ".join(subject.split())
     if not one_line:
@@ -611,14 +633,24 @@ def restore_generated(repo: Path, *, quiet: bool = False) -> None:
 
 
 def restore_from_head(repo: Path, paths: Sequence[str]) -> list[str]:
-    """``git checkout HEAD -- <paths>`` for each of ``paths`` (repo-relative files or folders) HEAD holds; the
-    ones restored, in the order given."""
+    """``git checkout HEAD`` of each of ``paths`` (repo-relative files or folders) HEAD holds; the ones
+    restored, in the order given. Any number of paths: HEAD is listed in argv runs of at most
+    :data:`_ARGV_SPEC_BYTES`, and the checkout reads exactly the matched literal specs from stdin, never a
+    folder above them, which would put back a sibling's uncommitted rewrite too (B13 round 49 C3613, ruling
+    236)."""
     if not paths or head_sha(repo) is None:
         return []
-    in_head = run_git(repo, "ls-tree", "-r", "-z", "--name-only", "HEAD", "--", *_literal(paths)).stdout
-    matched = _matching_specs([p for p in in_head.split("\0") if p], paths)
+    present: set[str] = set()
+    for batch in _spec_batches(_literal(paths)):
+        in_head = run_git(repo, "ls-tree", "-r", "-z", "--name-only", "HEAD", "--", *batch).stdout
+        present.update(p for p in in_head.split("\0") if p)
+    matched = _matching_specs(present, paths)
     if matched:
-        run_git(repo, "checkout", "-q", "HEAD", "--", *_literal(matched))
+        _run(
+            repo,
+            ["checkout", "-q", "HEAD", "--pathspec-from-file=-", "--pathspec-file-nul"],
+            input_text="\0".join(_literal(matched)),
+        )
     return matched
 
 

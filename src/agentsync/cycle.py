@@ -4913,7 +4913,19 @@ class _Cycle:
         try:
             back = gitops.restore_from_head(self.repo, owned)
         except AgentSyncError as exc:  # left deleted: commit_cycle refuses to commit them
-            log.warning("mirror pages deleted by hand could not be put back from HEAD: %s", exc)
+            # a count and the first line, never the argv: a GitError's message joins every pathspec (C3613)
+            why = (
+                f"git {exc.argv[0] if exc.argv else ''} failed ({exc.returncode}): {_first_line(exc.stderr)}"
+                if isinstance(exc, GitError)
+                else _first_line(str(exc))
+            )
+            log.warning(
+                "%s deleted by hand could not be put back from the last commit (first: %s): %s; the next "
+                "sync tries again",
+                plural(len(owned), "mirror file"),
+                owned[0],
+                why,
+            )
             return
         for folder in made:
             with contextlib.suppress(OSError):
@@ -8848,6 +8860,12 @@ def _sidecar_page(rel: str, is_page: Callable[[str], bool]) -> str | None:
             if is_page(page):
                 return page
     return None
+
+
+def _first_line(text: str, limit: int = 300) -> str:
+    """The first non-blank line of ``text``, cut to ``limit`` characters (C3613)."""
+    line = next((ln.strip() for ln in text.splitlines() if ln.strip()), "")
+    return line if len(line) <= limit else line[: limit - 1] + "…"
 
 
 def _missing_folders(repo: Path, rel: str) -> list[Path]:

@@ -1185,6 +1185,34 @@ def test_a_mirror_page_deleted_by_hand_alone_is_put_back_and_nothing_is_committe
     assert porcelain(repo) == ""
 
 
+def test_a_put_back_that_fails_is_logged_as_a_count_never_its_argv_c3613(
+    sample_config: Config, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """B13 round 49 C3613, ruling 236: a put-back git refused logged its GitError whole, about 1 MB of
+    pathspecs a run. It is a count, the first page and git's first stderr line; the commit is refused."""
+    repo = sample_config.docs_repo
+    run(sample_config)
+    gone = f"mirror/{SID}/projects/sample.docx.md"
+    (repo / gone).unlink()
+
+    def overflow(_repo: Path, paths: list[str]) -> list[str]:
+        raise cycle_mod.GitError(
+            ["checkout", "-q", "HEAD", "--", *(f":(literal){p}" for p in paths * 500)],
+            127,
+            "[Errno 7] Argument list too long: 'git'\nmore",
+        )
+
+    monkeypatch.setattr(cycle_mod.gitops, "restore_from_head", overflow)
+    with caplog.at_level(logging.WARNING, logger="agentsync"):
+        report = run(sample_config)
+    assert report.commit_sha is None
+    said = [r.getMessage() for r in caplog.records if "could not be put back" in r.getMessage()]
+    assert said == [
+        f"1 mirror file deleted by hand could not be put back from the last commit (first: {gone}): git "
+        "checkout failed (127): [Errno 7] Argument list too long: 'git'; the next sync tries again"
+    ]
+
+
 def test_a_page_the_run_renames_is_still_deleted_when_it_was_also_deleted_by_hand(
     sample_config: Config, local_source_dir: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
