@@ -10716,6 +10716,7 @@ round 47 C3262 with C3275, C3320 and C3329, ruling 215)."""
 _ROUND_49_E_PARAGRAPH_AMENDS = (
     ("15", "the class docstring names a plain or HTML part inside an attached multipart", "§16.304 C3657"),
     ("16.42", "`MsgConverter.outdated` is true for a page (no reason)", "§16.304 C3619"),
+    ("16.287", "an entry it cannot read reads `source root is not read`.", "§16.304 C3692"),
     ("16.24", "sed as `no text layer …`, whatever K is.", "§16.304 C3634"),
     ("16.26", "are asked, `_budget_s(MAX_PAGES)`: 900.", "§16.304 C3634"),
     ("16.26", "converted by <converter_id> without it`.", "§16.304 C3634"),

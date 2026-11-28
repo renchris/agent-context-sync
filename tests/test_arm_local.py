@@ -973,6 +973,51 @@ def test_an_empty_root_alarm_never_advises_an_exclude(tmp_path: Path, tree: Path
     ) in res.alarms
 
 
+@pytest.mark.parametrize(
+    ("kind", "typed", "kept"),
+    [
+        (SourceKind.INBOX, "~/agent-context/inbox", True),
+        (SourceKind.INBOX, None, False),
+        (SourceKind.LOCAL, "~/agent-context/inbox", False),
+    ],
+)
+def test_the_kept_inbox_at_mode_0_takes_c3211s_alarm_from_the_walk_c3692(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture, kind: SourceKind, typed: str | None, kept: bool
+) -> None:
+    """B13 round 49 C3692 (ruling 237): the kept inbox itself at mode 000 stats as a folder, so the walk ran
+    and its root's EACCES got the generic ``1 unknown dir`` alarm pointing at ``ls -ld``, while a link into an
+    unsearchable folder at the same name got C3211's ``source root is not read: <inbox as typed>``.  After a
+    walk whose one unknown folder is its root, the inbox source on the kept inbox (lane B's probe names it as
+    typed, asked only then) gives C3211's words, logged; a second inbox source (the probe says None) and a
+    local source keep the generic alarm; the walk's unknown dirs are unchanged."""
+    root = tmp_path / "inbox"
+    _write(root / "a.docx")
+    arm = al.LocalArm(_cfg(root, kind=kind))
+    asked: list[bool] = []
+
+    def probe() -> str | None:
+        asked.append(True)
+        return typed
+
+    arm.kept_inbox_typed = probe
+    with _chmod(root, 0), caplog.at_level(logging.WARNING, logger="agentsync"):
+        if os.access(root, os.R_OK):
+            pytest.skip("this account lists a mode-0 folder")
+        res = arm.scan(None, full=True)
+    assert res.unknown_dirs == (".",) and res.enumeration_complete is False
+    c3211 = (
+        f"source root is not read: ~/agent-context/inbox: {os.strerror(errno.EACCES)} (walk skipped; "
+        f"nothing is deleted; `{al.AGENTSYNC_BIN} status` says what to do)"
+    )
+    generic = f"1 unknown dir — could not be read: '.' ({_DENIED});"
+    if kept:
+        assert res.alarms == (c3211,), res.alarms
+        assert f"local-test: {c3211}" in caplog.text, caplog.text
+    else:
+        assert any(a.startswith(generic) for a in res.alarms) and c3211 not in res.alarms, res.alarms
+    assert asked == ([True] if kind is SourceKind.INBOX else []), "the probe runs only after the root failed"
+
+
 def test_unlistable_folders_log_at_info_and_one_warning_names_them_with_their_reason(
     caplog: pytest.LogCaptureFixture,
 ) -> None:

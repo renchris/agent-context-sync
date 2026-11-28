@@ -47436,6 +47436,9 @@ says what to do` (that line holds none).
 Amended 2026-11-25, §16.292 C3311, C3312, C3211: the cycle no longer reads the entry before the walk; it sets
 `LocalArm.root_probe`, which only a failed root branch runs, bounded by `listing_timeout_s`; a root read that fails
 through the link (ENOTDIR or ELOOP) sets `root_notdir`; an entry it cannot read reads `source root is not read`.
+Amended 2026-11-28, §16.304 C3692: the kept inbox itself at mode 000, which stats as a folder and so reaches the
+walk, reads `source root is not read` too: after a walk whose one unknown folder is its root, the arm asks
+`kept_inbox_typed` (lane B's `cycle._kept_inbox_typed`), bounded, and gives the same alarm.
 
 **Another inbox source that is not a folder gets its own remedy, never step 2's** (C3044; ruling 204; amends §16.282
 C2814). C2814's note told every inbox source whose root is not a folder to `run step 2 again`, which recreates only
@@ -48419,6 +48422,10 @@ rows (the full alarm and the kept inbox's full note, never `was not fully listed
 Amended 2026-11-27, §16.297 C3514: loop's note for such an inbox names the cause as the alarm does,
 ``the inbox (<id>) is not read: ~/agent-context/inbox: Permission denied; no later sync lists it until this account can read it again: the fix on the source.<id>.listable line says what to do; it does not block the next step``,
 pointing at the listable line, not at status (which prints the note too), and none once the root lists again.
+Amended 2026-11-28, §16.304 C3692: the walk gives this alarm too, for the kept inbox itself at mode 000 (or refused
+by privacy), which stats as a folder: `LocalArm._kept_root_alarm`, after a walk whose one unknown folder is its root,
+on the inbox source the cycle's `kept_inbox_typed` probe names; a local source and a second inbox keep the walk's
+`ls -ld` words.
 
 **A second inbox source that is not a folder reads `not a folder`, with its own remedy** (C3215; ruling 210; amends
 §16.287 C3044). Any inbox source other than the one on the kept inbox whose root is a file, a link to one, a FIFO or a
@@ -51248,6 +51255,21 @@ channel, sender, subject, body, created or reply-to field holding one made the p
 body, title and summary run `_replace_controls` before `_cap_body`, so the full-text sidecar is clean too; ids are
 never cleaned at parse, where two crafted ids would become one in `ids` and `rendered`. Teams' emitter moves to
 1.0.4. Test: `test_convert_formats.py::test_no_control_reaches_a_teams_page_c3623`.
+
+**The kept inbox itself at mode 000 takes C3211's alarm from the walk** (C3692; ruling 237; `agentsync.arm_local`;
+amends §16.292 C3211). The kept inbox's own folder at mode 000 stats as a folder, so the walk ran and its root's
+EACCES got the generic `1 unknown dir — could not be read: '.' (...)` alarm pointing at `ls -ld`, while a link into an
+unsearchable folder at the same name got C3211's `source root is not read: <inbox as typed>`, and status and the
+loop note already said `not read`. After a walk whose one unknown folder is its root, refused by its mode or by
+macOS privacy, on an inbox source, `LocalArm._kept_root_alarm` asks the probe lane B's C3690 sets,
+`kept_inbox_typed` (`cycle._kept_inbox_typed`), under `listing_timeout_s` and only then (C3311); when it names the
+kept inbox, the alarm is C3211's words byte for byte (`_unread_root_alarm`, shared with the root branch), logged
+as `_incomplete` logs them. The walk's items, stats and unknown dirs are unchanged, so loop's C3510 and C3514
+notes behave as before; a local source and a second inbox keep `_read_advice`. Tests:
+`test_arm_local.py::test_the_kept_inbox_at_mode_0_takes_c3211s_alarm_from_the_walk_c3692` (the kept inbox, a second
+inbox whose probe says None, a local source) and
+`test_loop.py::test_the_walk_names_every_kept_inbox_entry_as_typed_c3312_c3211` (its `unsearchable-folder` row read
+through lane B's `_READ_KINDS`, now C3211's alarm in the alarms, STATE.md and the log).
 
 eml's `_EMITTER_VERSION` moves once, to 1.1.6, for C3657, C3620, C3618, C3621 and C3619 together; msg-olefile's and
 msg-mime's versions carry it, so `.msg` pages follow, msg's own emitter unmoved.

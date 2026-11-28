@@ -3595,7 +3595,8 @@ def test_the_walk_names_every_kept_inbox_entry_as_typed_c3312_c3211(
     account cannot search read ``source root unreadable: <the link's target>``. Over every kind of entry
     at the kept inbox the walk returns, a not-a-folder entry gives the not-a-folder alarm and loop's restore
     note, an unread one ``source root is not read: <inbox as typed>: Permission denied``, and none names a
-    target."""
+    target. Round 49 C3692: the kept inbox itself at mode 000, which stats as a folder and so reached the
+    walk, reads ``source root is not read`` too, where the walk's generic words pointed at ``ls -ld``."""
     root = tmp_path / "Contoso Gamma"
     (root / "Gamma Empty").mkdir(parents=True)
     config = _synced(tmp_path, root)
@@ -3618,7 +3619,9 @@ def test_the_walk_names_every_kept_inbox_entry_as_typed_c3312_c3211(
     assert report.exit_code == 0
     [src] = [r for r in report.sources if r.source_id == box.id]
     typed = publish._display_path(kept)
-    kind = _ENTRY_KINDS[entry]
+    # B13 round 49 C3692 (ruling 237): the kept inbox itself at mode 000 is unread to every reader (lane B's
+    # C3690), and the walk now gives it C3211's alarm too
+    kind = _READ_KINDS[entry]
     if kind == INBOX_ENTRY_NOT_A_FOLDER:
         assert src.alarms == (
             f"source root is not a folder: {typed} is a file or a link that does not lead to a folder "

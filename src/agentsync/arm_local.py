@@ -237,6 +237,15 @@ def withheld_alarm(paths: Sequence[str], quiescence_s: int | float) -> str | Non
     )
 
 
+def _unread_root_alarm(typed: str, strerror: str | None) -> str:
+    """C3211's alarm: the kept inbox's own entry, named as typed, cannot be read (round 47 C3211; the walk's
+    twin since round 49 C3692)."""
+    return (
+        f"source root is not read: {typed}: {strerror} (walk skipped; nothing is deleted; "
+        f"`{AGENTSYNC_BIN} status` says what to do)"
+    )
+
+
 class UnknownDir(NamedTuple):
     """One folder a walk could not take as listed (``WalkStats.unknown_why``)."""
 
@@ -1548,10 +1557,7 @@ class LocalArm:
                 self.root_notdir = True
                 return self._incomplete(self._not_a_folder_alarm(shown[0]))
             if shown[1] is not None:  # the kept inbox's entry cannot be read: named as typed (C3211)
-                return self._incomplete(
-                    f"source root is not read: {shown[1]}: {exc.strerror} (walk skipped; nothing is deleted; "
-                    f"`{AGENTSYNC_BIN} status` says what to do)"
-                )
+                return self._incomplete(_unread_root_alarm(shown[1], exc.strerror))
             if exc.errno == errno_mod.ENOTDIR and self.kind is SourceKind.INBOX:  # a path through a file
                 self.root_notdir = True
                 return self._incomplete(self._other_inbox_alarm())
@@ -1631,8 +1637,32 @@ class LocalArm:
                 f"sentinel {self.cfg.sentinel!r} missing under {self.root}: enumeration treated as incomplete"
             )
         if stats.unknown_dirs and not empty_root:
-            alarms.append(self._unknown_alarm(stats, items))
+            alarms.append(self._kept_root_alarm(stats) or self._unknown_alarm(stats, items))
         return items, stats, alarms
+
+    def _kept_root_alarm(self, stats: WalkStats) -> str | None:
+        """C3211's alarm for a walk whose one unknown folder is its own root, refused by its mode or by macOS
+        privacy, when this is the inbox source on the kept inbox (the kept inbox itself at mode 000, which
+        stats as a folder and so reached the walk): ``source root is not read: <inbox as typed>: <strerror>``,
+        the words every other reader of it gives, logged as ``_incomplete`` logs them, where the walk's
+        generic words pointed at ``ls -ld`` (B13 round 49 C3692, ruling 237).  The probe
+        (``kept_inbox_typed``, lane B's ``cycle._kept_inbox_typed``) runs only here, after the listing
+        failed, bounded by ``listing_timeout_s`` (round 47 C3311); None, past its time or for any other
+        source, keeps the generic alarm.  The walk's items and stats are unchanged."""
+        if stats.unknown_dirs != (".",) or self.kind is not SourceKind.INBOX or self.kept_inbox_typed is None:
+            return None
+        why = next((u for u in stats.unknown_why if u.name == "."), None)
+        if why is None or why.kind not in (UNKNOWN_MODE, UNKNOWN_PRIVACY):
+            return None
+        try:
+            typed = call_with_timeout(self.kept_inbox_typed, self.listing_timeout_s, name="agentsync-inbox")
+        except CallTimedOutError:
+            return None
+        if typed is None:
+            return None
+        alarm = _unread_root_alarm(typed, why.reason.split(": ", 1)[-1])
+        log.warning("%s: %s", self.source_id, alarm, extra={ECHOED_ALARM: True})
+        return alarm
 
     # -- SourceArm -----------------------------------------------------------------------------------------
 
