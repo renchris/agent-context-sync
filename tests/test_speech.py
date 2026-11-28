@@ -1062,6 +1062,53 @@ def test_a_wrong_or_failed_fetch_leaves_nothing_and_swiftpm_downloads_as_before(
     assert calls[0] == "--version" and calls[1].startswith("package "), "the seed asks the Swift first (C211)"
 
 
+def test_a_slow_proxy_s_fetch_has_its_own_clock_and_leaves_the_build_its_twenty_minutes_c3653(
+    curl: Path, tools: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """B13 round 49 C3653 (ruling 242's cluster): the seed's curl took the build's one deadline, so a fetch
+    through a proxy too slow to finish used up the twenty minutes and resolve stopped before it ran, while
+    the log said SwiftPM downloads the library itself.  The seed runs on its own clock (``_SEED_TIMEOUT_S``),
+    and resolve and build start theirs after it, whole; the log line says the seed's own time ran out."""
+    monkeypatch.setenv("HTTPS_PROXY", "http://proxy.contoso.example:8080")
+    script(tools / "curl", "sleep 30")
+    monkeypatch.setattr(speech, "_SEED_TIMEOUT_S", 1.0)
+    monkeypatch.setattr(speech, "_BUILD_TIMEOUT_S", 20.0)
+    monkeypatch.setattr(ocr, "_STOP_S", 2.0)
+    cache = tmp_path / "cache"
+    with caplog.at_level(logging.INFO, logger="agentsync.convert.speech"):
+        assert speech.build(cache).is_file()
+    calls = [line.split()[0] for line in lines_of(tools / "swift.calls")]
+    assert calls[:3] == ["--version", "package", "build"], calls
+    artifacts = cache / "speech" / "swiftpm" / "cache" / "artifacts"
+    assert not artifacts.exists() or list(artifacts.iterdir()) == [], "the cut fetch leaves nothing"
+    said = " ".join(caplog.messages)
+    assert "NemoTextProcessing was not fetched through the proxy in its own 20 minutes" in said, said
+    assert "up to 20 minutes, and behind a proxy up to 20 more first" in said, said
+
+
+def test_a_fetched_seed_outlives_a_build_that_ran_out_of_time_c3653(
+    curl: Path, tools: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """C3653's makes-worse half: the seed never gets less time than it had, and a fetch that finished stays
+    in SwiftPM's cache when the build after it runs out of time, so the next run fetches nothing and
+    builds."""
+    monkeypatch.setenv("HTTPS_PROXY", "http://proxy.contoso.example:8080")
+    assert speech._SEED_TIMEOUT_S >= 1200.0 and speech._BUILD_TIMEOUT_S == 1200.0
+    script(tools / "swift", 'case "$1" in --version) exit 0 ;; package) sleep 30 ;; esac')
+    monkeypatch.setattr(speech, "_BUILD_TIMEOUT_S", 1.0)
+    monkeypatch.setattr(ocr, "_STOP_S", 2.0)
+    cache = tmp_path / "cache"
+    with pytest.raises(SpeechError, match=rf"^{re.escape(speech._TIMED_OUT)}$"):
+        speech.build(cache)
+    artifacts = cache / "speech" / "swiftpm" / "cache" / "artifacts"
+    assert (artifacts / NEMO_CACHE_NAME).read_bytes() == PAYLOAD
+    curl.with_name("curl.calls").unlink()
+    script(tools / "swift", SWIFT_OK)
+    monkeypatch.setattr(speech, "_BUILD_TIMEOUT_S", 1200.0)
+    assert speech.build(cache).is_file()
+    assert not curl.with_name("curl.calls").exists(), "the seeded file is not fetched again"
+
+
 _TOO_OLD_RESOLVE = (
     "package) echo \"error: 'agentsync-speech': package 'agentsync-speech' is using Swift tools version 6.0.0"
     ' but the installed version is 5.10.0" >&2; exit 1 ;;'

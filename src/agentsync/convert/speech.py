@@ -103,6 +103,12 @@ _TARGET = "agentsync-speech"
 _BUILD_TREE = "build"
 _SWIFTPM = "swiftpm"  # SwiftPM's cache, configuration and security folders, beside the build tree
 _BUILD_TIMEOUT_S = 1200.0  # cold builds took 279 to 451 s; OCR's 300 s was sized for one swiftc file
+_SEED_TIMEOUT_S = 1200.0
+"""The seed's own time behind a proxy (:func:`_seed`), before the build's :data:`_BUILD_TIMEOUT_S` starts, so
+resolve and build always keep their full twenty minutes, where one clock let a slow proxy's fetch use them up
+and resolve stop before it ran (B13 round 49 C3653).  Never less than the seed had: a fetch a proxy finishes
+in under 1200 s stays in the cache for the next run (makes worse True for reserving resolve's time inside the
+twenty minutes)."""
 _VERSION_TIMEOUT_S = 5.0
 _COMMIT_RE = re.compile(r"[0-9a-f]{40}")
 # the installer by its path, as doctor's texts name it: the prompt never runs from inside the checkout, so a
@@ -665,7 +671,7 @@ _CURL_FLAGS = (
     *("--connect-timeout", "30", "--speed-limit", "1024", "--speed-time", "60"),
 )
 """HTTPS only, through redirects (GitHub serves releases from another host); a stall of a minute below
-1 KB/s ends the fetch rather than the build's twenty minutes.  ``--disable`` comes first, right after
+1 KB/s ends the fetch rather than its own twenty minutes.  ``--disable`` comes first, right after
 :data:`_CURL`, where curl reads it: the person's ``.curlrc`` (an ``insecure`` or a ``noproxy``) is never
 read, so only the flags and the environment the seed builds apply: it routes as git does and trusts what
 git trusts, except where the shell sets a CA for curl itself, one its curl reads (CURL_CA_BUNDLE or
@@ -758,8 +764,14 @@ def _seed(artifacts: Path, *, git: str, swift: str, cwd: Path, deadline: float) 
             log.info("the NemoTextProcessing artifact fetched through the proxy has the wrong checksum")
             return
         temporary.replace(final)
-    except (SpeechError, OSError):
-        log.info("NemoTextProcessing could not be fetched through the proxy; SwiftPM downloads it itself")
+    except (SpeechError, OSError) as exc:
+        if isinstance(exc, SpeechError) and str(exc) == _TIMED_OUT:  # its own time, never the build's
+            log.info(
+                "NemoTextProcessing was not fetched through the proxy in its own 20 minutes; SwiftPM "
+                "downloads it itself, with the build's 20 minutes still whole"
+            )
+        else:
+            log.info("NemoTextProcessing could not be fetched through the proxy; SwiftPM downloads it itself")
     finally:
         temporary.unlink(missing_ok=True)
 
@@ -826,7 +838,6 @@ def _compile(helper: Path, kind: ocr.Helper = SPEECH) -> None:
             raise SpeechError(f"no {tool} in the developer tools")
         tools[tool] = found
     swift, git = tools["swift"], tools["git"]
-    deadline = _clock() + _BUILD_TIMEOUT_S
     tree = helper.parent / _BUILD_TREE
     tree.mkdir(mode=0o700, exist_ok=True)
     spm = helper.parent / _SWIFTPM
@@ -847,8 +858,14 @@ def _compile(helper: Path, kind: ocr.Helper = SPEECH) -> None:
             (tree / name).write_bytes(data)
         pin = tree / "Sources" / _TARGET / "Pin.swift"
         pin.unlink(missing_ok=True)
-        log.info("building the on-device %s (FluidAudio from github.com; up to 20 minutes)", kind.name)
-        _seed(spm / "cache" / "artifacts", git=git, swift=swift, cwd=tree, deadline=deadline)
+        log.info(
+            "building the on-device %s (FluidAudio from github.com; up to 20 minutes, and behind a proxy up "
+            "to 20 more first to fetch the library FluidAudio links)",
+            kind.name,
+        )
+        seed_deadline = _clock() + _SEED_TIMEOUT_S  # its own clock (B13 round 49 C3653)
+        _seed(spm / "cache" / "artifacts", git=git, swift=swift, cwd=tree, deadline=seed_deadline)
+        deadline = _clock() + _BUILD_TIMEOUT_S
         _step(
             [swift, "package", *places, "resolve"],
             cwd=tree,

@@ -322,8 +322,8 @@
 #      "media helper: ..." line; [convert] recordings = false builds nothing), then the speech helper (python
 #      -I -m agentsync.convert.speech, one "speech: ..." line; it fetches FluidAudio from github.com (or the
 #      SwiftPM mirror the Mac uses) and the 87 MB library FluidAudio links from
-#      release-assets.githubusercontent.com, and may take up to 20 minutes; the model folders are placed by
-#      hand, see the README)
+#      release-assets.githubusercontent.com, and may take up to 20 minutes, behind a proxy up to 20 more for
+#      that library's fetch first; the model folders are placed by hand, see the README)
 #   4. agentsync add-source for each --source-local folder, else agentsync init with no option: each creates
 #      whatever is missing (sources.toml, the docs repo and its scaffold, the inbox, the state dir) and is
 #      idempotent; opening the manifest migrates it (an upgrade may bring a newer schema). Each also makes
@@ -397,8 +397,10 @@
 #   line of its own is reading the config for the pandoc path, 0.1 s as a rule and stopped at 20 s). A whole
 #   run with --confirm-install-agent takes the first sync's time plus at most the 3-minute wait: give it a
 #   10-minute command timeout (30 minutes while the speech helper is not built: its build alone can take up to
-#   20 minutes). A re-run may spend up to 2 minutes of the first sync's time in step 2, waiting for a
-#   background sync the first sync would otherwise wait for. The run sets its own limits too, so that a child
+#   20 minutes, and behind a proxy its fetch of the library FluidAudio links up to 20 more before that, on a
+#   clock of its own, so 50 minutes there). A re-run may spend up to 2 minutes of the first sync's time in
+#   step 2, waiting for a background sync the first sync would otherwise wait for. The run sets its own
+#   limits too, so that a child
 #   that hangs cannot hold a run left in the background for ever: the first sync stops after 60 minutes (an
 #   estimate, not a measure: well above its 10-minute lock wait plus the conversion) and each status after 15,
 #   with "<step>: stopped at its limit of <N>s" on stderr and the step's note timeout; the first sync's and

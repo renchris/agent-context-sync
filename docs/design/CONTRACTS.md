@@ -14326,7 +14326,10 @@ verifier's fix put `--cache-path` at `<agentsync cache>/speech/swiftpm`; the bui
 until its manifest is read again).
 Amended 2026-11-03, §16.224 (by §16.54 Q52): git's `http.proxy` triggers the fetch too, and curl runs under
 `speech._curl_env`, not `_build_env` plus the shell's CA bundle alone.
-
+Amended 2026-11-28, §16.304 C3653: the fetch no longer counts against the build's twenty minutes. It runs on its own
+clock, `speech._SEED_TIMEOUT_S` (1,200 s), and the build's `_BUILD_TIMEOUT_S` starts after it, so resolve and build
+keep their full twenty minutes, where a proxy too slow to finish the fetch used them up and resolve stopped before it
+ran; a fetch cut by its own time logs that SwiftPM downloads the library itself with the build's time whole.
 
 The seed's curl trusts what the shell's curl trusts, fetches only behind an https proxy, and leaves no partial
 file behind (R84, R83, review of both). `/usr/bin/curl` 8.7.1 reads `CURL_CA_BUNDLE`, `SSL_CERT_FILE` and
@@ -50819,6 +50822,22 @@ direct-child rule is shared, not `_ooxml_family`'s no-namespace leniency, which 
 so no emitter moves. Test: `test_convert_formats.py::test_only_a_direct_child_of_types_is_retyped_c3652` (a
 deck-typed package with the decoy is opened as it is; a template's top-level Override is retyped, the decoy keeps
 its type).
+
+**The speech seed runs on its own clock** (C3653; ruling 242's cluster, makes worse True for reserving resolve's
+time inside the twenty minutes; `agentsync.convert.speech`; amends §16.48 R83). Behind a proxy the seed's curl took
+the build's one deadline, so a proxy too slow to finish the 87 MB fetch used up the twenty minutes and `swift
+package resolve` stopped before it ran, while the log said SwiftPM downloads the library itself. The seed now gets
+`_SEED_TIMEOUT_S` (1,200 s, never less than it had), and the build's `_BUILD_TIMEOUT_S` starts after it, so resolve
+and build keep their full twenty minutes; a fetch a proxy finishes in under 1,200 s stays in SwiftPM's cache for the
+next run even when the build after it runs out of time. A fetch cut by its own time logs `NemoTextProcessing was
+not fetched through the proxy in its own 20 minutes; SwiftPM downloads it itself, with the build's 20 minutes still
+whole`; the build's start line reads `(FluidAudio from github.com; up to 20 minutes, and behind a proxy up to 20 more
+first to fetch the library FluidAudio links)`, and install.sh's header gives a first run behind a proxy 50 minutes
+where its note said 30. The prompt's "the speech helper's build alone can take up to 20 minutes" stays true of the
+build. Tests:
+`test_speech.py::test_a_slow_proxy_s_fetch_has_its_own_clock_and_leaves_the_build_its_twenty_minutes_c3653` (a fetch
+past its own time, then resolve and build run and the helper is built) and
+`test_speech.py::test_a_fetched_seed_outlives_a_build_that_ran_out_of_time_c3653`.
 
 ### 16.305 Round 49: the prompt goes to v46 (the gate's repairs keyed on the command, the no-folder and all-held branches, a file agentsync could not open), dated lines, the guides, and ci's test job in three parts (2026-11-28, wave B13 round 49 lane D)
 
