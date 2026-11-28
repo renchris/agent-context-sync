@@ -589,6 +589,21 @@ def test_a_long_quoted_name_keeps_its_closing_quote_when_its_line_is_cut_ruling_
     assert cycle_mod._one_line(f"{rel!r}") == repr(rel)  # a line that is all name keeps it, no mark
 
 
+def test_cycle_report_keeps_the_failed_runs_and_no_failed_pages_field_c3615() -> None:
+    """B13 round 49 C3615 (makes worse True for reading it): ``CycleReport.carried_failed`` was written by
+    the cycle and read by nothing, the run line counting carried pages once (C3445). The field is deleted;
+    ``carried_failed_runs`` stays, and CONTRACTS' §15 stub names no ``carried_failed`` field."""
+    from agentsync.model import CycleReport  # noqa: PLC0415
+
+    names = {f.name for f in dataclasses.fields(CycleReport)}
+    assert "carried_failed" not in names and {"carried", "carried_runs", "carried_failed_runs"} <= names
+    contracts = (Path(cycle_mod.__file__).parents[2] / "docs" / "design" / "CONTRACTS.md").read_text(
+        encoding="utf-8"
+    )
+    assert "    carried_failed: tuple[MirrorChange, ...]" not in contracts
+    assert "_carried_failed " not in Path(cycle_mod.__file__).read_text(encoding="utf-8")
+
+
 def test_lock_held_raises_lock_held_error(sample_config: Config) -> None:
     lock = SingleWriterLock(sample_config.state_paths.lock, "other")
     lock.acquire()

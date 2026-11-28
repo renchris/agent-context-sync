@@ -10867,6 +10867,7 @@ _ROUND_49_B_PARAGRAPH_AMENDS = (
     ("16.297", "**The docs path's FAILs are the person's, by their first words", "§16.303 C3616"),
     ("16.297", "**The docs path's FAILs are the person's, by their first words", "§16.303 C3702"),
     ("16.297", "**status's skill rule yields to a completed none** (C3546; ruling 227)", "§16.303 C3724"),
+    ("16.297", "**Carried runs are said by cause** (C3444; ruling 222", "§16.303 C3615"),
 )
 """Round 49 lane B's dated lines no claim holds: C3722's beside the C3206 and C3241 paragraphs (the
 add-source placeholder single-quoted with its fill-in rule), C3616's beside the two docs-path paragraphs (the

@@ -2614,7 +2614,6 @@ class _Cycle:
         # earlier blocked runs' changes this run's commit holds, and those runs (B13 round 47 C3228)
         self._carried: list[MirrorChange] = []
         self._carried_runs: list[int] = []
-        self._carried_failed: list[MirrorChange] = []  # of those, a failed (not blocked) run's (C3444)
         self._carried_failed_runs: list[int] = []
         # each carried change with the runs it passed through, and each run's cause (C3444, C3445)
         self._carried_through: list[tuple[MirrorChange, frozenset[int]]] = []
@@ -4208,8 +4207,7 @@ class _Cycle:
         kept = [(c, through) for c, through in loose if _touches(c, dirty)]
         self._carried = [c for c, _ in kept]
         self._carried_runs = sorted({run for _, through in kept for run in through})
-        # each run under its own cause, a page under each cause of a run it passed through (C3444, C3445)
-        self._carried_failed = [c for c, through in kept if any(causes[r] == "failed" for r in through)]
+        # each run under its own cause (C3444); the pages stay in _carried, counted once (C3445, C3615)
         self._carried_failed_runs = [run for run in self._carried_runs if causes[run] == "failed"]
         self._carried_through = kept
         self._carried_causes = causes
@@ -4329,7 +4327,6 @@ class _Cycle:
             path_reread_held=path_held,
             carried=tuple(sorted(self._carried, key=lambda c: (c.path, c.op.value))),
             carried_runs=tuple(self._carried_runs),
-            carried_failed=tuple(sorted(self._carried_failed, key=lambda c: (c.path, c.op.value))),
             carried_failed_runs=tuple(self._carried_failed_runs),
             land_gate_blocked=self._gate_blocked,
             cycle_failed=self._cycle_failed,

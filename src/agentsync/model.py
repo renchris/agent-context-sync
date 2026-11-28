@@ -588,12 +588,11 @@ class CycleReport:
     # the mirror changes of earlier failed runs (the land gate blocked them, or the cycle failed) that this
     # run's commit holds, net per page and only those still uncommitted, and those runs: counted in the commit
     # subject and named in its body, never written to the CHANGELOG again, which those runs did (B13 round 47
-    # C3228, ruling 212); of them, the changes that passed through a run that failed rather than was blocked
-    # (one may have passed through a blocked run too), and the runs that failed, said apart (B13 round 48
-    # C3444, ruling 222)
+    # C3228, ruling 212); of them, the runs that failed rather than were blocked, said apart (B13 round 48
+    # C3444, ruling 222); the pages stay in ``carried``, counted once (C3445; B13 round 49 C3615 deleted the
+    # never-read ``carried_failed``)
     carried: tuple[MirrorChange, ...] = ()
     carried_runs: tuple[int, ...] = ()
-    carried_failed: tuple[MirrorChange, ...] = ()
     carried_failed_runs: tuple[int, ...] = ()
     # the land gate held this run's commit: a cycle that failed after the gate passed carries a blocking
     # ``CYCLE`` finding too, which never reads as the gate's block (B13 round 47 C3227)

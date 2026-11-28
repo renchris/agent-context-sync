@@ -1091,7 +1091,7 @@ class CycleReport:
     new_manifest_by_job: bool = False  # 2026-10-23 (§16.185 E74): the background job's new start, said by this run
     carried: tuple[MirrorChange, ...] = ()  # 2026-11-25 (§16.292 C3228): blocked runs' pages this commit holds
     carried_runs: tuple[int, ...] = ()  # 2026-11-25 (§16.292 C3228): those runs, named in the commit body
-    carried_failed: tuple[MirrorChange, ...] = ()  # 2026-11-27 (§16.297 C3444): of those pages, a failed run's
+    # SUPERSEDED (2026-11-28, §16.303 C3615): carried_failed, never read, deleted; carried_failed_runs stays
     carried_failed_runs: tuple[int, ...] = ()  # 2026-11-27 (§16.297 C3444): the runs that failed, not blocked
     land_gate_blocked: bool = False  # 2026-11-25 (§16.292 C3227): the gate held the commit, never a CYCLE finding
     cycle_failed: bool = False  # 2026-11-27 (§16.297 C3416): the cycle raised and committed nothing
@@ -49448,6 +49448,8 @@ failed run changed again is in both lines), and the run line counts each page on
 4, 6 and failed run 5 land in this commit`), tests
 `test_every_run_a_carried_page_passed_through_is_named_under_its_own_cause_c3444` and
 `test_a_blocked_run_whose_only_page_a_failed_run_changed_again_is_still_named_c3444`.
+Amended 2026-11-28, §16.303 C3615: `CycleReport.carried_failed`, never read, is deleted; `carried_failed_runs`
+holds the failed runs, and their pages stay in `carried`, counted once (C3445).
 
 **A sync makes a page chmod 644 by hand owner-only** (C3536; ruling 224; amends §16.292 C3226). `Publisher._write_bytes`
 cleared group and other bits only on a page a sync republished, so a page made 644 by hand stayed 644 through every
@@ -50827,6 +50829,12 @@ beside it, `the full path in single quotes, each ' in it written as '\''`, the p
 never sees the prompt gets it too; install.sh's DRAFT_ADD_FROM is the nothing-to-draft parenthetical byte for byte,
 its C3206 swap unchanged. A concrete folder keeps `_shown_arg`'s double-quoted, escaped form. Test:
 `test_no_add_source_placeholder_is_double_quoted_and_its_fill_in_rule_survives_the_shell_c3722`.
+
+**CycleReport.carried_failed is deleted** (C3615; makes worse True for reading it). The field was written by the
+cycle and read by nothing: the run line's page count is one count by C3445, and a reader that split it by cause would
+contradict that. It is deleted with its `_carried_failed` writer, its §15 stub line a dated SUPERSEDED comment;
+`carried_failed_runs` stays, read by the commit body and the run line. Test:
+`test_cycle_report_keeps_the_failed_runs_and_no_failed_pages_field_c3615`.
 
 ### 16.304 Round 49: the converters: every part of a message reaches its page as text or as an Attachments row, no control character in any field, a page published before C3532 and C3533 read again once (eml's emitter 1.1.6), and the speech seed on its own clock (2026-11-28, wave B13 round 49 lane E)
 
