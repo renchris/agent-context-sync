@@ -2739,7 +2739,8 @@ class EmlConverter:
     Header table (From, To, Cc, Date, Subject, Message-ID, In-Reply-To, References) then the text/plain part
     (or text/html through pandoc -> gfm), each further inline text/plain or text/html part after it under
     ``### Part <n> (<type>)``; attachments, and any other inline text part, are listed by name, size and
-    sha256, not converted (save one into the inbox to convert it). Never emits raw MIME or base64.
+    sha256, not converted (save one into the inbox to convert it), a plain or HTML part inside an attached
+    multipart included. Never emits raw MIME or base64.
     """
     converter_id = "eml-stdlib"
     extensions: tuple[str, ...] = (".eml",)
@@ -2753,9 +2754,23 @@ class EmlConverter:
     def options(self) -> Mapping[str, OptionValue]:
         """Normalised options hashed into options_hash."""
 
+    @property
+    def outdated_key(self) -> str:
+        """What ``outdated`` goes by: the running emitter and the floor.  The cycle keeps it in what it
+        remembers having looked for, so a new floor makes it look again."""
+
+    def outdated(self, produced: str, reason: str | None = None) -> bool:
+        """True for a page (``reason`` None) an emitter below ``_REREAD_BELOW`` wrote (B13 round 49 C3619):
+        an unchanged file is never converted again, so only this reads it again.  Never for a stub, a version
+        that cannot be read or an emitter at or above the running one, so the rule ends after one re-read."""
+
     def convert(self, src: Path, *, name: str) -> tuple[RenderedUnit, ...]:
         """Convert one staged file; see the Converter protocol for pre/postconditions and errors."""
 ```
+
+Amended 2026-11-28, §16.304 C3657: the class docstring names a plain or HTML part inside an attached multipart
+among the parts listed by name, size and sha256, word for word with the code, and `outdated_key` and `outdated` join
+the signature (C3619).
 
 ### `agentsync.convert.teams` — `src/agentsync/convert/teams.py` — owner: **convert**
 
@@ -12989,6 +13004,11 @@ damaged ones and a MemoryError at the open and at the read.
 Amended 2026-10-11 by §16.48 (R87): eight files that are not messages (was two), a MIME `.msg` read as an
 `.eml`, and `outdated` and `outdated_key` in the signature.
 
+Amended 2026-11-28, §16.304 C3619: `MsgConverter.outdated` is true for a page (no reason) whose version carries a
+`+eml-` emitter below eml's `_REREAD_BELOW` (1.1.5), or carries no `+eml-` part at all, and never for one whose
+version does not parse; its stub branches are unchanged; `outdated_key` gains `|eml-<eml's running emitter><<its
+floor>`; and `MsgMimeConverter` takes eml's `outdated` and `outdated_key`, its version being eml's own.
+
 #### Diagrams: draw.io and Visio (N47)
 
 Amends §7's routing, §16.6's label-capable list and §16.26's setup-report scrub. Supersedes the refusal of
@@ -14290,6 +14310,7 @@ verifier's fix put `--cache-path` at `<agentsync cache>/speech/swiftpm`; the bui
 until its manifest is read again).
 Amended 2026-11-03, §16.224 (by §16.54 Q52): git's `http.proxy` triggers the fetch too, and curl runs under
 `speech._curl_env`, not `_build_env` plus the shell's CA bundle alone.
+
 
 The seed's curl trusts what the shell's curl trusts, fetches only behind an https proxy, and leaves no partial
 file behind (R84, R83, review of both). `/usr/bin/curl` 8.7.1 reads `CURL_CA_BUNDLE`, `SSL_CERT_FILE` and
@@ -49583,6 +49604,13 @@ mixed, each once with a part heading between; plain and HTML alternatives render
 regression the walk must not bring; an alternative then a plain part and a text/calendar part: the alternative's plain
 text and the trailing text, never the HTML, the calendar part a row).
 
+Amended 2026-11-28, §16.304 C3657: the "plain or HTML leaf left out is an alternative of what the body renders"
+holds only of a leaf the body walk itself left out. `_attachments` skipped every unmarked plain or HTML leaf, so one
+inside an attached multipart (a filename, a `name=` parameter or a disposition on the container) reached neither the
+body nor a row; it now skips only the body's own leaves and the text forms but text/calendar of an alternative's
+unpicked children (`_body_walk`, which `_body_parts` became), so such a leaf gets a row, an unnamed one under its container's name, and an
+alternative's AMP or watch HTML form gets none while its text/calendar keeps its row (C3620).
+
 **No control byte is left in a message part's text** (C3532; ruling 229; `agentsync.convert.eml`,
 `agentsync.convert.msg`, `agentsync.convert._common`; amends §16.293 C3268). `_decode_part`'s last fallback,
 `payload.decode("utf-8", errors="replace")`, kept every NUL byte of a part `_decode_text` refused (the C3268 part
@@ -49604,6 +49632,14 @@ page committed to a scratch repository counts its lines in `git diff --numstat`;
 hold the same controls give the same body, no control left) and
 `test_convert_family.py::test_a_utf16_part_opening_u0000_still_takes_emls_lenient_fallback_c3268` (its page now
 holds the fallback's text with U+FFFD for each NUL).
+
+Amended 2026-11-28, §16.304 C3619: "no published page is read again" is reversed (ruling 242 over ruling 229). An
+unchanged file is never converted again, so a page 1.1.4 wrote kept its dropped part and its NUL until its bytes
+changed: eml, msg and msg-mime gain `outdated` and `outdated_key` on a re-read floor of 1.1.5, so such a page is
+read again once, never a stub or a version that does not parse, and a page that comes out the same keeps its bytes.
+A Graph or online-only file is never read again, so its page changes only when its bytes do. And C3532 cleaned only a
+part's text: `_header`, `_attachment_name`, the unnamed placeholder and the Type cell now replace controls after the
+whitespace collapse too (C3618 with C3648), with eml's emitter at 1.1.6.
 
 **text.py's NUL sentence names both checks, in the code and its §15 copy** (C3454; ruling 230;
 `agentsync.convert.text`, `agentsync.convert._common`). `PlainTextConverter`'s docstring and its §15 copy said
@@ -50665,7 +50701,85 @@ Reserved for round 49 lane B of B13.
 
 ### 16.304 Round 49: the converters: every part of a message reaches its page as text or as an Attachments row, no control character in any field, a page published before C3532 and C3533 read again once (eml's emitter 1.1.6), and the speech seed on its own clock (2026-11-28, wave B13 round 49 lane E)
 
-Reserved for round 49 lane E of B13.
+Round 49's lane E items (`docs/plans/bring-back-ocr.md`, "B13 round 49"; specs `round49/items/C<n>.md`, the
+verifier's corrected fix built, as the lead's rulings 232 to 245 settle it). A dated line this round writes reads
+`Amended 2026-11-28, §16.304 C<n>`.
+
+**Every part of a message reaches its page as text or as an Attachments row** (C3657, C3647, C3622 and C3620; ruling
+242, data integrity; `agentsync.convert.eml`; amends §16.298 C3533). `_body_parts` renders nothing of an attached
+multipart (a filename, a `name=` parameter or `Content-Disposition: attachment` on the container), while `_leaves`
+descends into it and `_attachments` skipped each unmarked plain or HTML leaf as an alternative, so a plain or HTML
+part inside such a container reached neither the body nor a row (one defect, three finders). `_body_walk` (which
+`_body_parts` became) returns the leaves it renders and the ids of the ones it left out as another form of the body:
+each text leaf but text/calendar of every child of a multipart/alternative that rendered, other than the child it
+rendered, never inside an attachment; `_attachments` skips only those. So a plain or HTML leaf inside an attached
+container is a row with its own decoded size and sha256, an unnamed one listed as `<container name>: unnamed-<n>
+(<type>)` (`_held_leaves`); an alternative's AMP or watch HTML form gets no row and no count in the summary (C3620);
+and an alternative's text/calendar (a meeting invite, which Outlook and Google put inside the alternative), a related
+text/css and every part of an alternative with no plain or HTML form keep theirs. A message/delivery-status's header
+blocks, which are not MIME parts, still get no row. `_leaves` and `_payload_bytes` stay as they are, so
+`_refuse_protected` still sees an enveloped S/MIME or rpmsg part inside an attached container, and each real file
+inside one keeps its own row and digest (makes worse True for a terminal, serialized multipart, which hid a nested
+encrypted part and gave one row the MIME text's hash, and for dropping every non-body leaf of an alternative, which
+lost the invite's row). The class docstring and its §15 copy name the new rows word for word. Tests:
+`test_convert_formats.py::test_a_plain_or_html_leaf_inside_an_attached_multipart_gets_a_row_c3657` (a named mixed
+container, a `name=` alternative, a disposition-only container holding text and a PDF, an appledouble's data fork,
+and a named container of two PDFs, each PDF's own digest),
+`test_convert_formats.py::test_an_attached_multipart_holding_an_encrypted_part_is_still_refused_c3657`,
+`test_convert_formats.py::test_a_delivery_report_s_status_blocks_get_no_row_c3657` and
+`test_convert_formats.py::test_an_alternative_s_unpicked_forms_get_no_row_and_its_calendar_keeps_one_c3620` (AMP
+and watch HTML forms get no row; an alternative's calendar and an enriched and AMP alternative keep theirs).
+
+**No control character reaches a message's headers, names or types, and a page published before C3532 and C3533 is
+read again once** (C3619, C3618 and C3648; ruling 242, data integrity, reversing ruling 229's no-re-read;
+`agentsync.convert.eml`, `agentsync.convert.msg`; amends §16.298 C3532). `_header` and `_attachment_name` only
+collapsed whitespace, and str.split does not split on NUL, so a NUL in a subject, a From name, a file name, an
+attached message's subject or a Content-Type reached the heading, the header table, the title, the summary or the
+Attachments table, and git stored the page as a binary file. `_one_line` runs `_replace_controls` after the collapse,
+never before it (so a vertical tab is still a blank), for `_header`, the file name, a container's name, the unnamed
+placeholder and the Type cell. And an unchanged file is never converted again, so a page 1.1.4 wrote kept its
+dropped part and its NUL until its bytes changed: `EmlConverter.outdated` is true for a page (no reason) from an
+emitter below `_REREAD_BELOW`, 1.1.5, and the running one, never a stub or a version that does not parse;
+`MsgConverter.outdated` reads the `+eml-` emitter a page's version carries (none at all is a version from before it,
+read again) and keeps its stub branches; `MsgMimeConverter` takes eml's rule; each `outdated_key` names its floor. A
+re-read writes the running emitter, so the rule ends after one, and a page that comes out the same keeps its bytes. A
+Graph or online-only file is never read again, so its page changes only when its bytes do. Tests:
+`test_convert_formats.py::test_no_control_reaches_a_message_s_headers_names_or_types_c3618` (a raw and an encoded
+subject, a From name, a `filename*` name, a `name=` parameter, an attached message's subject, a Content-Type and a
+container's name: no control in the body, title or summary, and the page counts its lines in `git diff --numstat`),
+`test_convert_formats.py::test_a_message_page_below_the_floor_is_outdated_never_a_stub_c3619` and
+`test_cycle.py::test_a_message_page_published_before_c3533_is_read_again_once_c3619` (two-part, NUL and plain `.eml`
+pages, a MIME `.msg` and a compound NUL-body `.msg` published by 1.1.4: each read again once, the second part gained
+and no NUL left, the plain page byte for byte, a third cycle reading nothing).
+
+**More than one HTML part of a message converts in one pandoc run** (C3621; ruling 242; `agentsync.convert.eml`,
+`agentsync.convert._common`, `agentsync.convert.teams`). Each HTML part ran its own pandoc process, about 95 ms each
+(a thousand parts, 96 s), where teams batches its bodies for this reason. Teams' `_MARK` markers and `_Balancer` move
+to `_common.py` with `_html_batch`, which teams' bodies and eml's `_html_parts` both call: one part renders through
+its own run as before, unbalanced, so the common page is unchanged; more than one goes through one run, each part
+balanced; and when the markers do not come back whole (a part holding a marker line), at most the first 50
+(`_HTML_ALONE`) run alone, each balanced too, and each part past them reads `[part <n> not rendered: its HTML parts
+did not convert in one run, and only the first 50 were converted alone]` under its own heading, so no part is
+dropped without a mention. Teams' fallback stays uncapped. Tests:
+`test_convert_formats.py::test_a_message_s_html_parts_cost_one_pandoc_run_c3621` (one part, its text as given; two
+and 200 parts, one run; a forged marker in one of 200, 51 runs and parts 51 to 200 named) and
+`test_convert_formats.py::test_eml_and_teams_batch_html_through_the_one_shared_helper_c3621`.
+
+**No control character reaches a Teams page** (C3623; ruling 242; `agentsync.convert.teams`). json.loads turns a
+`\u0000` escape into U+0000 after `_decode_text`'s NUL check, and `_one_line` and pandoc keep it, so a team,
+channel, sender, subject, body, created or reply-to field holding one made the page a binary file. The assembled
+body, title and summary run `_replace_controls` before `_cap_body`, so the full-text sidecar is clean too; ids are
+never cleaned at parse, where two crafted ids would become one in `ids` and `rendered`. Teams' emitter moves to
+1.0.4. Test: `test_convert_formats.py::test_no_control_reaches_a_teams_page_c3623`.
+
+eml's `_EMITTER_VERSION` moves once, to 1.1.6, for C3657, C3620, C3618, C3621 and C3619 together; msg-olefile's and
+msg-mime's versions carry it, so `.msg` pages follow, msg's own emitter unmoved.
+
+**The C3321 test's docstring reads as history** (C3624; ruling 242; `tests/test_convert_family.py`). Its sentence
+said eml's emitter "is 1.1.4", stale since round 48's 1.1.5: it now says round 47 moved it past 1.1.3, to 1.1.4, and
+that later rounds moved it on, never naming today's value, and the test asserts its own premise (each running
+emitter past the one it pins as older). Docs only. Test:
+`test_convert_family.py::test_a_marked_file_misses_the_answer_an_older_build_cached_c3321`.
 
 ### 16.305 Round 49: the prompt goes to v46 (the gate's repairs keyed on the command, the no-folder and all-held branches, a file agentsync could not open), dated lines, the guides, and ci's test job in three parts (2026-11-28, wave B13 round 49 lane D)
 

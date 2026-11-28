@@ -10701,6 +10701,15 @@ encrypted-files sentence, the rule said once by name and bytes beside the C3101 
 round 47 C3262 with C3275, C3320 and C3329, ruling 215)."""
 
 
+_ROUND_49_E_PARAGRAPH_AMENDS = (
+    ("15", "the class docstring names a plain or HTML part inside an attached multipart", "§16.304 C3657"),
+    ("16.42", "`MsgConverter.outdated` is true for a page (no reason)", "§16.304 C3619"),
+)
+"""Round 49 lane E's dated lines no one claim holds alone: C3657's at §15's `convert.eml` stub (its class
+docstring and the re-read rule's two members) and C3619's at §16.42's `convert.msg` stub (the page rule on
+eml's floor, msg-mime taking eml's), each moved word for word with the code (B13 round 49, ruling 242)."""
+
+
 _ROUND_47_RB_PARAGRAPH_AMENDS = (
     ("16.29", "- The list is what it was: sorted, at most 200, then `(N more)`.", "§16.291 C3332, C3336"),
     ("16.300", "No new stdout line: the `(N more)` line is unchanged", "§16.291 C3336"),
@@ -11133,6 +11142,7 @@ def test_every_dated_line_from_round_11_on_is_held_by_a_test() -> None:
         *_ROUND_48_B_PARAGRAPH_AMENDS,
         *_ROUND_48_RA_PARAGRAPH_AMENDS,
         *_ROUND_49_D_PARAGRAPH_AMENDS,
+        *_ROUND_49_E_PARAGRAPH_AMENDS,
     )
     pinned = _pinned_dated_lines(pins)
     text = CONTRACTS.read_text(encoding="utf-8")

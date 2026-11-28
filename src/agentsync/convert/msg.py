@@ -21,6 +21,7 @@ import codecs
 import datetime as dt
 import hashlib
 import logging
+import re
 import struct
 import unicodedata
 from collections.abc import Mapping
@@ -57,6 +58,8 @@ _EMITTER_VERSION = "1.0.4"  # B13 round 43 C2450, C2451 a cut fence always close
 _REREAD_BELOW = "1.0.1"
 """A ``not-msg`` stub an emitter below this wrote is read again once (``MsgConverter.outdated``): 1.0.0 gave
 it to a file that holds MIME text, which 1.0.1 reads as an ``.eml``.  Never above ``_EMITTER_VERSION``."""
+_EML_PART_RE = re.compile(r"\+eml-(\d{1,9}\.\d{1,9}\.\d{1,9})(?:\+|$)", re.ASCII)
+"""The ``.eml`` emitter a ``.msg`` page's version carries (``…+eml-1.1.5``), which ``outdated`` reads."""
 _HEAD_BYTES = policy.MIME_HEAD_BYTES
 _rfc822_head = policy.rfc822_head
 NOT_MSG_REASON = "not-msg (not an Outlook message)"
@@ -229,17 +232,29 @@ class MsgConverter:
 
     @property
     def outdated_key(self) -> str:
-        """What ``outdated`` goes by: the running emitter and the floor.  The cycle keeps it in what it
-        remembers having looked for, so a new floor makes it look again."""
-        return f"{_EMITTER_VERSION}<{_REREAD_BELOW}"
+        """What ``outdated`` goes by: the running emitter and the floor, and eml's (B13 round 49 C3619).  The
+        cycle keeps it in what it remembers having looked for, so a new floor makes it look again."""
+        return f"{_EMITTER_VERSION}<{_REREAD_BELOW}|eml-{eml._floor_key()}"
 
     def outdated(self, produced: str, reason: str | None = None) -> bool:
         """True for a stub emitter 1.0.0 settled as ``not-msg (…): <exception type>`` (a damaged message,
         or a MemoryError), and for a ``not-msg`` stub from an emitter below ``_REREAD_BELOW`` (a file that
         holds MIME text, read as an ``.eml`` since 1.0.1).  An unchanged file is never converted again, so
         only this reads it again.  No reason this emitter writes has the suffix, and what a re-read writes is
-        under the running emitter, so the rule ends after one re-read.  Never true for a page."""
-        if reason is None or not reason.startswith(NOT_MSG_REASON):
+        under the running emitter, so the rule ends after one re-read.  Never true for a page.
+        Amended 2026-11-28, B13 round 49 C3619 (ruling 242): a page is read again once when the ``+eml-``
+        emitter its version carries is below eml's ``_REREAD_BELOW`` (``eml._below_floor``), or when its
+        version, read as msg's own, carries none (a version from before ``+eml-``): eml 1.1.5 renders a MIME
+        ``.msg``'s every text part and msg's body holds no NUL since then (C3533, C3532).  Never for a
+        version that cannot be read."""
+        if reason is None:
+            if _emitter(produced) is None:
+                return False
+            if "+eml-" not in produced:
+                return True
+            found = _EML_PART_RE.search(produced)
+            return found is not None and eml._below_floor(found[1])
+        if not reason.startswith(NOT_MSG_REASON):
             return False
         if reason.startswith(NOT_MSG_REASON + ": "):
             return True
@@ -446,6 +461,16 @@ class MsgMimeConverter:
     def version(self) -> str:
         """The ``.eml`` converter's version: it renders every page this converter makes."""
         return self._eml.version()
+
+    @property
+    def outdated_key(self) -> str:
+        """The ``.eml`` converter's (B13 round 49 C3619): its version is this converter's."""
+        return self._eml.outdated_key
+
+    def outdated(self, produced: str, reason: str | None = None) -> bool:
+        """The ``.eml`` converter's rule (B13 round 49 C3619): a page below eml's ``_REREAD_BELOW`` is read
+        again once, never a stub or a version that cannot be read."""
+        return self._eml.outdated(produced, reason)
 
     def options(self) -> Mapping[str, OptionValue]:
         """The ``.eml`` converter's options."""

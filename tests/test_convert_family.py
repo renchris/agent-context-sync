@@ -2752,11 +2752,17 @@ def test_a_marked_file_misses_the_answer_an_older_build_cached_c3321(
     """B13 round 47 C3321 (ruling 215, its review): before the UTF-32 branch, eml and msg took the lenient
     fallback's garbage for a marked UTF-32 part and vtt gave the ``not-vtt`` stub, each cached, and pandoc's
     HTML decode dropped every NUL byte first, so a marked UTF-16 or UTF-32 page was CJK garbage, cached too.
-    Only a new key stops the cache serving those answers to the same bytes: eml's emitter is 1.1.4 (msg's
-    versions carry it), vtt's 1.0.5 and pandoc's 1.0.4, and the HTML decode reads a UTF-32 or UTF-16 mark
-    whole. An entry the older build stored is missed, and the page holds the text."""
+    Only a new key stops the cache serving those answers to the same bytes: round 47 moved eml's emitter
+    past 1.1.3, to 1.1.4 (msg's versions carry it; later rounds moved it on), vtt's to 1.0.5 and pandoc's to
+    1.0.4, and the HTML decode reads a UTF-32 or UTF-16 mark whole. An entry the older build stored is
+    missed, and the page holds the text.  Amended 2026-11-28, B13 round 49 C3624: the versions read as
+    history, never as today's value, which went stale at round 48's 1.1.5; the test states its own premise
+    (each running emitter is past the one it pins as older)."""
     from agentsync.convert import eml as eml_mod  # noqa: PLC0415
     from agentsync.convert import pandoc as pandoc_mod  # noqa: PLC0415
+
+    assert eml_mod._EMITTER_VERSION != "1.1.3" and vtt_mod._EMITTER_VERSION != "1.0.4"
+    assert pandoc_mod._EMITTER_VERSION != "1.0.3"
 
     name, data, said = _marked_case(case)
     src = tmp_path / ("staged" + Path(name).suffix)

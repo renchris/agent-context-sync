@@ -7,6 +7,7 @@ import copy
 import csv
 import ctypes
 import datetime as dt
+import email
 import errno
 import functools
 import hashlib
@@ -53,7 +54,7 @@ from agentsync.convert.canonical import canonical_hash
 from agentsync.convert.diagram import DiagramConverter
 from agentsync.convert.eml import EmlConverter
 from agentsync.convert.markdown import MarkdownConverter
-from agentsync.convert.msg import NOT_MSG_REASON, MsgConverter
+from agentsync.convert.msg import NOT_MSG_REASON, MsgConverter, MsgMimeConverter
 from agentsync.convert.pandoc import PandocConverter, _PandocRunner, _PandocWithoutOcr, resolved_pandoc
 from agentsync.convert.pdf import PdfConverter
 from agentsync.convert.pptx import PptxConverter
@@ -67,6 +68,7 @@ from agentsync.errors import ConversionError, UnreadableSourceError
 from agentsync.model import ConversionResult, ConversionStatus, RenderedUnit, UnitKind
 from agentsync.ops import launchd
 from agentsync.policy import PolicyConfig
+from agentsync.text import plural
 from test_convert_builders import (
     POTX_MAIN,
     PPTX_MAIN,
@@ -4647,6 +4649,339 @@ def test_a_message_page_with_a_nul_part_is_text_to_git_and_msg_s_body_alike_c353
         assert f"## Body\n\n{shown}\n" in body, repr(body)
 
 
+def _attached(subtype: str, boundary: str, mark: str, *parts: bytes) -> bytes:
+    """A multipart entity marked as an attachment by ``mark`` (a Content-Type parameter, or a
+    Content-Disposition line when it opens with ``Content-Disposition``)."""
+    entity = _multipart(subtype, boundary, *parts)
+    head, rest = entity.split(b"\r\n", 1)
+    if mark.startswith("Content-Disposition"):
+        return head + b"\r\n" + mark.encode() + b"\r\n" + rest
+    return head + b"; " + mark.encode() + b"\r\n" + rest
+
+
+def _rows(body: str) -> list[list[str]]:
+    """The Attachments table's rows, each its five cells."""
+    if "## Attachments" not in body:
+        return []
+    table = body.split("## Attachments", 1)[1]
+    return [
+        [cell.strip() for cell in line.strip("|").split("|")]
+        for line in table.splitlines()
+        if line.startswith("| ") and not line.startswith("| #")
+    ]
+
+
+def _sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+_PDF_ONE = b"%PDF-1.4 Contoso one"
+_PDF_TWO = b"%PDF-1.4 Contoso two"
+
+
+def _file_part(name: str, data: bytes, ctype: str = "application/pdf") -> bytes:
+    return (
+        f'Content-Type: {ctype}; name="{name}"\r\nContent-Disposition: attachment; filename="{name}"\r\n'
+        "Content-Transfer-Encoding: base64\r\n\r\n"
+    ).encode() + base64.b64encode(data)
+
+
+@pytest.mark.parametrize(
+    "shape",
+    [
+        "a named mixed container",
+        "a name= alternative",
+        "a disposition-only container",
+        "appledouble",
+        "two pdfs",
+    ],
+)
+def test_a_plain_or_html_leaf_inside_an_attached_multipart_gets_a_row_c3657(
+    tmp_path: Path, shape: str
+) -> None:
+    """B13 round 49 C3657 with C3647 and C3622 (ruling 242, data integrity): ``_body_walk`` renders nothing
+    of an attached multipart, and ``_attachments`` skipped every unmarked plain or HTML leaf as an
+    alternative, so the container's text reached neither the body nor a row.  Only the body walk's own leaves
+    and an alternative's unpicked forms are skipped now; an unnamed leaf is listed under its container's
+    name, and each real file inside a container keeps its own row and digest (``_leaves`` kept)."""
+    body_part = _text_part("plain", "Contoso body")
+    if shape == "a named mixed container":
+        inner = _attached("mixed", "b2", 'name="bundle-notes"', _text_part("plain", "Contoso hidden text"))
+        want = [["bundle-notes: unnamed-1 (text/plain)", "text/plain", "19", _sha(b"Contoso hidden text")]]
+    elif shape == "a name= alternative":
+        inner = _attached(
+            "alternative",
+            "b2",
+            'name="invite"',
+            _text_part("plain", "Contoso p"),
+            _text_part("html", "<p>h</p>"),
+        )
+        want = [
+            ["invite: unnamed-1 (text/plain)", "text/plain", "9", _sha(b"Contoso p")],
+            ["invite: unnamed-2 (text/html)", "text/html", "8", _sha(b"<p>h</p>")],
+        ]
+    elif shape == "a disposition-only container":
+        inner = _attached(
+            "mixed",
+            "b2",
+            "Content-Disposition: attachment",
+            _text_part("plain", "Contoso inner"),
+            _file_part("x.pdf", _PDF_ONE),
+        )
+        want = [
+            ["unnamed-1 (text/plain)", "text/plain", "13", _sha(b"Contoso inner")],
+            ["x.pdf", "application/pdf", str(len(_PDF_ONE)), _sha(_PDF_ONE)],
+        ]
+    elif shape == "appledouble":
+        fork = b"Content-Type: application/applefile\r\nContent-Transfer-Encoding: base64\r\n\r\n"
+        inner = _attached(
+            "appledouble",
+            "b2",
+            'name="report.txt"',
+            fork + base64.b64encode(b"\x00\x05\x16\x07fork"),
+            _text_part("plain", "Contoso data fork"),
+        )
+        want = [
+            ["report.txt: unnamed-1 (application/applefile)", "application/applefile", "8"],
+            ["report.txt: unnamed-2 (text/plain)", "text/plain", "17", _sha(b"Contoso data fork")],
+        ]
+    else:
+        inner = _attached(
+            "mixed", "b2", 'name="pack"', _file_part("one.pdf", _PDF_ONE), _file_part("two.pdf", _PDF_TWO)
+        )
+        want = [
+            ["one.pdf", "application/pdf", str(len(_PDF_ONE)), _sha(_PDF_ONE)],
+            ["two.pdf", "application/pdf", str(len(_PDF_TWO)), _sha(_PDF_TWO)],
+        ]
+    raw = _PARTS_HEAD + _multipart("mixed", "b1", body_part, inner)
+    u = _one(EmlConverter(CFG).convert(_write(tmp_path, "a.eml", raw), name="a.eml"))
+    rows = [row[1 : 1 + len(cells)] for row, cells in zip(_rows(u.body), want, strict=True)]
+    assert rows == want, u.body
+    assert u.body.startswith("# Contoso parts\n") and "## Body\n\nContoso body\n" in u.body
+    assert u.summary.endswith(f"; {plural(len(want), 'attachment')}"), u.summary
+
+
+def test_an_attached_multipart_holding_an_encrypted_part_is_still_refused_c3657(tmp_path: Path) -> None:
+    """C3657's makes-worse half: an attached container is never one serialized row, so ``_refuse_protected``
+    still sees the enveloped S/MIME part inside it and the message stays UNREADABLE."""
+    smime = (
+        b'Content-Type: application/pkcs7-mime; smime-type=enveloped-data; name="smime.p7m"\r\n'
+        b"Content-Transfer-Encoding: base64\r\n\r\nMIAGCSqGSIb3DQEHA6CAMIACAQA="
+    )
+    inner = _attached("mixed", "b2", 'name="bundle"', smime)
+    raw = _PARTS_HEAD + _multipart("mixed", "b1", _text_part("plain", "Contoso body"), inner)
+    with pytest.raises(UnreadableSourceError, match="encrypted"):
+        EmlConverter(CFG).convert(_write(tmp_path, "d.eml", raw), name="d.eml")
+
+
+@pytest.mark.parametrize(
+    ("forms", "kept"),
+    [
+        (["plain", "x-amp-html", "html"], []),
+        (["plain", "watch-html", "html"], []),
+        (["plain", "html", "calendar"], ["calendar"]),
+        (["enriched", "x-amp-html"], ["enriched", "x-amp-html"]),
+    ],
+)
+def test_an_alternative_s_unpicked_forms_get_no_row_and_its_calendar_keeps_one_c3620(
+    tmp_path: Path, forms: list[str], kept: list[str]
+) -> None:
+    """B13 round 49 C3620 (ruling 242): ``_attachments`` skipped only an unpicked plain or HTML child, so an
+    alternative's AMP or watch HTML form became a row and a count in the summary.  Every unpicked text form
+    of an alternative that rendered is skipped now, but text/calendar (a meeting invite, which Outlook puts
+    inside the alternative), and an alternative with no plain or HTML form keeps a row for each part, so
+    nothing is dropped without a mention (makes worse True for dropping every non-body leaf)."""
+    parts = [_text_part(subtype, f"Contoso {subtype} form") for subtype in forms]
+    raw = _PARTS_HEAD + _multipart("alternative", "b1", *parts)
+    u = _one(EmlConverter(CFG).convert(_write(tmp_path, "alt.eml", raw), name="alt.eml"))
+    assert [row[2] for row in _rows(u.body)] == [f"text/{subtype}" for subtype in kept], u.body
+    if kept:
+        assert u.summary.endswith(f"; {plural(len(kept), 'attachment')}"), u.summary
+    else:
+        assert "## Attachments" not in u.body and "attachment" not in u.summary, u.body
+        assert "Contoso plain form" in u.body
+
+
+def test_a_delivery_report_s_status_blocks_get_no_row_c3657(tmp_path: Path) -> None:
+    """C3657's walk passes over a message/delivery-status's header blocks, which are not MIME parts, as
+    ``_attachments`` did before: the report's text/rfc822-headers keeps its one row, and no empty row joins
+    it."""
+    status = (
+        b"Content-Type: message/delivery-status\r\n\r\nReporting-MTA: dns; mx.contoso.com\r\n\r\n"
+        b"Final-Recipient: rfc822; x@contoso.com\r\nStatus: 5.1.1\r\n"
+    )
+    report = _multipart(
+        "report",
+        "r1",
+        _text_part("plain", "Delivery failed"),
+        status,
+        _text_part("rfc822-headers", "Subject: hi"),
+    )
+    u = _one(EmlConverter(CFG).convert(_write(tmp_path, "r.eml", _PARTS_HEAD + report), name="r.eml"))
+    assert [row[1] for row in _rows(u.body)] == ["unnamed-1 (text/rfc822-headers)"], u.body
+
+
+def _numstat(tmp_path: Path, pages: Mapping[str, str]) -> dict[str, tuple[str, str]]:
+    """Each page committed to a new repository, its ``git diff --numstat`` (added, removed) by name: digits
+    for a text file, ``-`` for one git stores as binary."""
+    repo = tmp_path / "numstat-repo"
+    repo.mkdir()
+
+    def git(*args: str) -> str:
+        return subprocess.run(
+            ["git", "-c", "user.name=Contoso", "-c", "user.email=a@contoso.com", *args],
+            cwd=repo,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout
+
+    git("init", "-q")
+    git("commit", "-q", "--allow-empty", "-m", "start")
+    for name, page in pages.items():
+        (repo / name).write_text(page, encoding="utf-8")
+    git("add", "-A")
+    git("commit", "-q", "-m", "pages")
+    found = {}
+    for line in git("diff", "--numstat", "HEAD~1", "HEAD").splitlines():
+        added, removed, name = line.split("\t")
+        found[name] = (added, removed)
+    return found
+
+
+_CONTROL_HEADS = {
+    "raw subject": b"From: a@contoso.com\r\nSubject: Contoso a\x00b\x07c\r\n",
+    "encoded subject": b"From: a@contoso.com\r\nSubject: =?utf-8?q?Contoso_a=00b=1Bc?=\r\n",
+    "from name": b"From: =?utf-8?q?Ann=00Lee?= <a@contoso.com>\r\nSubject: Contoso from\r\n",
+}
+_CONTROL_PARTS = {
+    "filename*": (
+        b"Content-Type: application/octet-stream\r\n"
+        b"Content-Disposition: attachment; filename*=utf-8''a%00b.bin\r\n\r\nxyz"
+    ),
+    "name= param": b'Content-Type: application/pdf; name="=?utf-8?q?q=00r.pdf?="\r\n\r\nxyz',
+    "inner subject": (
+        b"Content-Type: message/rfc822\r\n\r\n"
+        b"From: b@contoso.com\r\nSubject: =?utf-8?q?in=00ner?=\r\n\r\nhi\r\n"
+    ),
+    "content type": b"Content-Type: application/x\x00y\r\nContent-Disposition: attachment\r\n\r\nxyz",
+    "container name": _attached("mixed", "b2", 'name="=?utf-8?q?bun=00dle?="', _text_part("plain", "t")),
+}
+
+
+@pytest.mark.parametrize("where", [*_CONTROL_HEADS, *_CONTROL_PARTS])
+def test_no_control_reaches_a_message_s_headers_names_or_types_c3618(tmp_path: Path, where: str) -> None:
+    """B13 round 49 C3618 with C3648 (ruling 242): ``_header`` and ``_attachment_name`` only collapsed
+    whitespace, and str.split does not split on NUL, so a NUL in a subject, a From name, a file name, an
+    attached message's subject or a Content-Type reached the heading, the header table, the title, the
+    summary or the Attachments table, and git stored the page as a binary file.  Each runs
+    ``_replace_controls`` after the collapse, as the parts' text has since C3532."""
+    if where in _CONTROL_HEADS:
+        raw = _CONTROL_HEADS[where] + b"MIME-Version: 1.0\r\nContent-Type: text/plain\r\n\r\nContoso body\r\n"
+    else:
+        part = _CONTROL_PARTS[where]
+        raw = _PARTS_HEAD + _multipart("mixed", "b1", _text_part("plain", "Contoso body"), part)
+    u = _one(EmlConverter(CFG).convert(_write(tmp_path, "c.eml", raw), name="c.eml"))
+    for field in (u.body, u.title, u.summary):
+        assert not _NO_CONTROL_RE.search(field), repr(field)
+    assert "�" in u.body, u.body
+    assert _numstat(tmp_path, {"c.md": u.body}) == {"c.md": (str(u.body.count("\n")), "0")}
+
+
+class _CountingPandoc:
+    """A stand-in pandoc runner that counts its runs and drops tags, keeping text and the split markers."""
+
+    def __init__(self) -> None:
+        self.calls: list[str] = []
+
+    def html_to_gfm(self, text: str) -> str:
+        self.calls.append(text)
+        return re.sub(r"<[^>]+>", "", text)
+
+
+def _html_parts(count: int, forged: int | None = None) -> bytes:
+    parts = [
+        _text_part(
+            "html", f"<p>Contoso part {n}</p>" + ("\n<p>AGENTSYNCMSGSPLIT000003</p>" if n == forged else "")
+        )
+        for n in range(1, count + 1)
+    ]
+    return _PARTS_HEAD + _multipart("mixed", "b1", *parts)
+
+
+@pytest.mark.parametrize(("count", "forged"), [(1, None), (2, None), (200, None), (200, 7)])
+def test_a_message_s_html_parts_cost_one_pandoc_run_c3621(
+    tmp_path: Path, count: int, forged: int | None
+) -> None:
+    """B13 round 49 C3621 (ruling 242): each HTML part ran its own pandoc process, about 95 ms each, so a
+    message of a thousand parts held the sync for minutes.  More than one part goes through ONE run with
+    teams' markers and ``_Balancer``; when the markers do not come back whole (a part holding a marker line),
+    at most the first 50 run alone and each part past them is named on the page.  One part runs as before,
+    its text unbalanced."""
+    conv = EmlConverter(CFG)
+    fake = _CountingPandoc()
+    conv._pandoc = fake  # type: ignore[assignment]
+    body = _one(conv.convert(_write(tmp_path, "h.eml", _html_parts(count, forged)), name="h.eml")).body
+    if count == 1:
+        assert fake.calls == ["<p>Contoso part 1</p>"], fake.calls
+    elif forged is None:
+        assert len(fake.calls) == 1 and fake.calls[0].count("AGENTSYNCMSGSPLIT") == count
+    else:
+        assert len(fake.calls) == 1 + eml_mod._HTML_ALONE, len(fake.calls)
+    shown = count if forged is None else eml_mod._HTML_ALONE
+    for n in range(1, shown + 1):
+        assert f"\nContoso part {n}\n" in body, n
+    missing = [n for n in range(1, count + 1) if f"[part {n} not rendered: " in body]
+    assert missing == list(range(shown + 1, count + 1)), missing
+    if missing:
+        assert f"### Part {missing[0]} (text/html)\n\n[part {missing[0]} not rendered: its HTML parts" in body
+
+
+def test_eml_and_teams_batch_html_through_the_one_shared_helper_c3621() -> None:
+    """C3621's twins: teams' bodies and a message's HTML parts go through ``_common._html_batch`` alike, the
+    same fragments giving the same text and one run each, so the two never drift."""
+    htmls = ["<p>Contoso <i>one</p>", "<ul><li>two</li></ul>", "<p>three</p>"]
+    teams, mail = TeamsMonthConverter(CFG), EmlConverter(CFG)
+    teams._pandoc, mail._pandoc = _CountingPandoc(), _CountingPandoc()  # type: ignore[assignment]
+    parts = [email.message_from_string(f"Content-Type: text/html\n\n{h}") for h in htmls]
+    by_id = mail._html_parts(parts)
+    assert [by_id[id(part)] for part in parts] == teams._bodies(htmls)
+    assert len(teams._pandoc.calls) == len(mail._pandoc.calls) == 1  # type: ignore[attr-defined]
+
+
+@pytest.mark.parametrize(
+    ("produced", "reason", "eml", "msg"),
+    [
+        ("1.1.4+python-3.11.9+pandoc-3.1", None, True, None),
+        ("1.1.3+python-3.11.9+pandoc-3.1", None, True, None),
+        ("1.1.5+python-3.11.9+pandoc-3.1", None, False, None),
+        ("1.1.6+python-3.11.9+pandoc-3.1", None, False, None),
+        ("1.1.4+python-3.11.9", "encrypted", False, None),
+        ("1.1.4", "empty", False, None),
+        ("unavailable", None, False, False),
+        ("1.0.4+olefile-0.47+python-3.11.9+pandoc-3.1+eml-1.1.4", None, None, True),
+        ("1.0.4+olefile-0.47+python-3.11.9+pandoc-3.1+eml-1.1.5", None, None, False),
+        ("1.0.3+olefile-0.47+python-3.11.9+pandoc-3.1", None, None, True),
+        ("1.0.4+olefile-0.47+python-3.11.9+pandoc-3.1+eml-1.1.4", "IRM-protected", None, False),
+        ("1.0.4+olefile-0.47+python-3.11.9+pandoc-3.1+eml-x", None, None, False),
+    ],
+)
+def test_a_message_page_below_the_floor_is_outdated_never_a_stub_c3619(
+    produced: str, reason: str | None, eml: bool | None, msg: bool | None
+) -> None:
+    """B13 round 49 C3619 (ruling 242): eml, msg and msg-mime read a page again once when the eml emitter
+    that wrote it is below 1.1.5 (msg's ``+eml-`` part, or none at all), never a stub or a version that does
+    not parse; a new floor is a new ``outdated_key``."""
+    if eml is not None:
+        assert EmlConverter(CFG).outdated(produced, reason) is eml
+        assert MsgMimeConverter(CFG).outdated(produced, reason) is eml
+    if msg is not None:
+        assert MsgConverter(CFG).outdated(produced, reason) is msg
+    assert eml_mod._REREAD_BELOW == "1.1.5" and eml_mod._EMITTER_VERSION >= eml_mod._REREAD_BELOW
+    assert EmlConverter(CFG).outdated_key == MsgMimeConverter(CFG).outdated_key == "1.1.6<1.1.5"
+    assert MsgConverter(CFG).outdated_key.endswith("|eml-1.1.6<1.1.5")
+
+
 # ---------------------------------------------------------------------------------------------------------
 # msg
 # ---------------------------------------------------------------------------------------------------------
@@ -5143,6 +5478,37 @@ def test_teams_batch_equals_per_message_conversion(tmp_path: Path) -> None:
 def test_teams_bad_input(tmp_path: Path, text: str, match: str) -> None:
     with pytest.raises(ConversionError, match=match):
         TeamsMonthConverter(CFG).convert(_write(tmp_path, "x.teams.json", text), name="x.teams.json")
+
+
+def test_no_control_reaches_a_teams_page_c3623(tmp_path: Path) -> None:
+    """B13 round 49 C3623 (ruling 242): json.loads turns a ``\\u0000`` escape into U+0000 after
+    ``_decode_text``'s NUL check, and ``_one_line`` and pandoc keep it, so a team, channel, sender, subject,
+    body, created or reply-to field holding one made the page a binary file to git (C3532's class in teams).
+    The assembled body, title and summary run ``_replace_controls``; ids are never cleaned at parse, where
+    two crafted ids would become one."""
+    reply = teams_msg("2\x00", "2026-09-02T00:00:00Z", "<p>Contoso reply</p>", reply_to_id="9\x00z")
+    top = teams_msg(
+        "1\x00",
+        "2026-09-01T00:00:00Z\x00",
+        "<p>Hi\x00there \x1b[0m</p>",
+        **{"from": "Contoso\x00Bot", "subject": "Sub\x07ject"},
+    )
+    doc = json.loads(teams_doc([top, reply]))
+    doc["team_name"], doc["channel_name"] = "Contoso\x00Team", "Gen\x7feral"
+    text = json.dumps(doc)
+    assert "\\u0000" in text and "\x00" not in text, "the file holds the six-byte escape"
+    u = _one(TeamsMonthConverter(CFG).convert(_write(tmp_path, "c.teams.json", text), name="c.teams.json"))
+    for field in (u.body, u.title, u.summary):
+        assert not _NO_CONTROL_RE.search(field), repr(field)
+    assert u.title == "Contoso\ufffdTeam / Gen\ufffderal \u2014 2026-09", u.title
+    for shown in (
+        "Contoso\ufffdBot",
+        "2026-09-01T00:00:00Z\ufffd",
+        "reply to message 9\ufffdz",
+        "Sub\ufffdject",
+    ):
+        assert shown in u.body, (shown, u.body)
+    assert "Contoso reply" in u.body and "Hi\ufffdthere" in u.body
 
 
 def test_teams_empty_month(tmp_path: Path) -> None:

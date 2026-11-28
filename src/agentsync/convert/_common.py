@@ -4,13 +4,15 @@
 from __future__ import annotations
 
 import csv
+import html
 import io
 import mmap
 import re
 import sys
 import unicodedata
 import zipfile
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
+from html.parser import HTMLParser
 from importlib import metadata
 from pathlib import Path
 from typing import Any
@@ -398,6 +400,92 @@ _TEXT_CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0e-\x1f\x7f]")
 def _replace_controls(text: str) -> str:
     """``text`` with each C0 control but tab, newline, form feed and carriage return, and DEL, made U+FFFD."""
     return _TEXT_CONTROL_RE.sub("\ufffd", text)
+
+
+_MARK = "AGENTSYNCMSGSPLIT"
+_SPLIT_RE = re.compile(rf"^{_MARK}(\d{{6}})[ \t]*$", re.MULTILINE)
+
+
+_VOID = frozenset(
+    {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track"}
+    | {"wbr"}
+)
+
+
+class _Balancer(HTMLParser):
+    """Re-serialise an HTML fragment with every element closed and stray end tags dropped.
+
+    Each message body must be self-contained before bodies are batched through one pandoc run; otherwise an
+    unclosed ``<i>`` in one message would change how its neighbours render (measured).  Comments are dropped.
+    Shared by teams' bodies and a message's HTML parts (``_html_batch``; B13 round 49 C3621).
+    """
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.out: list[str] = []
+        self.stack: list[str] = []
+
+    @staticmethod
+    def _attrs(attrs: list[tuple[str, str | None]]) -> str:
+        return "".join(f' {k}="{html.escape(v or "", quote=True)}"' for k, v in attrs)
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self.out.append(f"<{tag}{self._attrs(attrs)}>")
+        if tag not in _VOID:
+            self.stack.append(tag)
+
+    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self.out.append(f"<{tag}{self._attrs(attrs)}>")
+        if tag not in _VOID:
+            self.out.append(f"</{tag}>")
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag not in self.stack:
+            return
+        while self.stack:
+            top = self.stack.pop()
+            self.out.append(f"</{top}>")
+            if top == tag:
+                break
+
+    def handle_data(self, data: str) -> None:
+        self.out.append(html.escape(data, quote=False))
+
+    def result(self) -> str:
+        """The balanced fragment."""
+        self.close()
+        return "".join(self.out) + "".join(f"</{t}>" for t in reversed(self.stack))
+
+
+def _balanced(fragment: str) -> str:
+    """``fragment`` re-serialised by ``_Balancer``: each element closed, stray end tags, comments dropped."""
+    balancer = _Balancer()
+    balancer.feed(fragment)
+    return balancer.result()
+
+
+def _html_batch(
+    to_gfm: Callable[[str], str],
+    htmls: Sequence[str],
+    prepare: Callable[[str], str] = _balanced,
+    alone: int | None = None,
+) -> list[str | None]:
+    """Each HTML fragment as GFM through ONE ``to_gfm`` run (``_MARK`` split markers, each fragment through
+    ``prepare``, which balances it).  When the markers do not come back whole (a fragment holding a marker
+    line, say), each fragment runs alone, through ``prepare`` too, so its text never depends on a sibling;
+    with ``alone`` set, only the first ``alone`` of them, and None stands for each one past it, which a
+    caller names on the page: a crafted message cannot cost one pandoc run per part (B13 round 49 C3621)."""
+    if not htmls:
+        return []
+    doc = "".join(f"<p>{_MARK}{i:06d}</p>\n<div>\n{prepare(h)}\n</div>\n" for i, h in enumerate(htmls))
+    out = to_gfm(doc)
+    pieces = _SPLIT_RE.split(out)
+    expected = [f"{i:06d}" for i in range(len(htmls))]
+    if len(pieces) == 1 + 2 * len(htmls) and pieces[1::2] == expected and not pieces[0].strip():
+        return [p.strip("\n") for p in pieces[2::2]]
+    return [
+        to_gfm(prepare(h)).strip("\n") if alone is None or at < alone else None for at, h in enumerate(htmls)
+    ]
 
 
 def _longest_run(text: str, char: str) -> int:

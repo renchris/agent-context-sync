@@ -47,6 +47,7 @@ from agentsync.arm_local import LocalArm
 from agentsync.config import Config, SourceConfig, parse_config
 from agentsync.convert import _common as convert_common
 from agentsync.convert import diagram as diagram_mod
+from agentsync.convert import eml as eml_mod
 from agentsync.convert import image as image_mod
 from agentsync.convert import msg as msg_mod
 from agentsync.convert import ocr
@@ -6732,6 +6733,77 @@ def test_a_pdf_converted_before_comments_were_kept_gains_them_and_is_read_again_
     for query in ("produced_by", "reread_candidates", "reread_left", "reread_count"):
         monkeypatch.setattr(Manifest, query, crash)
     assert run(sample_config).commit_sha is None, "nothing is left, and no cycle looks"
+
+
+_TWO_PARTS = (
+    b"From: a@contoso.com\r\nSubject: Contoso two parts\r\nMIME-Version: 1.0\r\n"
+    b'Content-Type: multipart/mixed; boundary="b1"\r\n\r\n'
+    b"--b1\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nContoso first part\r\n"
+    b"--b1\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nContoso second part\r\n--b1--\r\n"
+)
+_NUL_PART = (
+    b"From: a@contoso.com\r\nSubject: Contoso nul\r\nMIME-Version: 1.0\r\n"
+    b"Content-Type: text/plain\r\nContent-Transfer-Encoding: base64\r\n\r\n//4AAEEAQgA=\r\n"
+)
+
+
+@contextlib.contextmanager
+def _before_c3533(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """The eml emitter from before B13 round 48's C3533 and C3532: it says 1.1.4, renders only the first text
+    part and keeps a part's controls, and msg's body keeps them too."""
+    real_walk = eml_mod._body_walk
+    with monkeypatch.context() as old:
+        old.setattr(eml_mod, "_EMITTER_VERSION", "1.1.4")
+        old.setattr(eml_mod, "_body_walk", lambda m: (real_walk(m)[0][:1], set()))
+        old.setattr(eml_mod, "_decode_part", eml_mod._decoded_payload)
+        old.setattr(msg_mod, "_replace_controls", lambda text: text)
+        yield
+
+
+def test_a_message_page_published_before_c3533_is_read_again_once_c3619(
+    sample_config: Config, local_source_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """B13 round 49 C3619 (ruling 242, reversing ruling 229's no-re-read): a page eml 1.1.4 wrote dropped
+    every text part after the first and kept a NUL, and an unchanged file is never converted again, so it
+    stayed so.  eml and msg gain outdated rules on a floor of 1.1.5: the next cycle reads each such .eml and
+    .msg again, once, the second part gained and no NUL left, a page that comes out the same kept byte for
+    byte, and a third cycle reads nothing."""
+    files = {
+        "mail/Contoso two parts.eml": _TWO_PARTS,
+        "mail/Contoso nul.eml": _NUL_PART,
+        "mail/Contoso plain.eml": eml_bytes(plain="Contoso plain body\n"),
+        "mail/Contoso mime.msg": _TWO_PARTS,
+        "mail/Contoso compound.msg": msg_bytes(plain="Contoso a\x00b body\n"),
+    }
+    (local_source_dir / "mail").mkdir()
+    for rel, data in files.items():
+        (local_source_dir / rel).write_bytes(data)
+    fetched = _fetches(monkeypatch)
+    with _before_c3533(monkeypatch):
+        assert run(sample_config).exit_code == 0
+        first = _mirror_bytes(sample_config, *files)
+        for rel in files:
+            assert b"@1.1.4" in first[rel] or b"+eml-1.1.4" in first[rel], rel
+        assert b"Contoso second part" not in first["mail/Contoso two parts.eml"]
+        assert b"\x00" in first["mail/Contoso nul.eml"] and b"\x00" in first["mail/Contoso compound.msg"]
+        del fetched[:]
+        assert run(sample_config).commit_sha is None and fetched == [], "the old build never reads it again"
+    second = run(sample_config)
+    messages = sorted([*files, "projects/sample.eml"])  # the fixture's own .eml, 1.1.4's page too
+    assert second.commit_sha is not None and sorted(fetched) == messages, fetched
+    changed = {"mail/Contoso two parts.eml", "mail/Contoso nul.eml", "mail/Contoso mime.msg"}
+    changed.add("mail/Contoso compound.msg")
+    assert sorted(c.path for c in second.changes) == sorted(slug.mirror_rel_path(SID, rel) for rel in changed)
+    pages = _mirror_bytes(sample_config, *files)
+    for rel in ("mail/Contoso two parts.eml", "mail/Contoso mime.msg"):
+        assert b"Contoso second part" in pages[rel] and b"### Part 2 (text/plain)" in pages[rel], rel
+    for rel, data in pages.items():
+        assert b"\x00" not in data, rel
+    assert pages["mail/Contoso plain.eml"] == first["mail/Contoso plain.eml"], "the same page keeps its bytes"
+    fm, _body = _mirror_page(sample_config, "mail/Contoso two parts.eml")
+    assert fm["converter"].startswith(f"eml-stdlib@{eml_mod._EMITTER_VERSION}+")
+    third = run(sample_config)
+    assert third.commit_sha is None and len(fetched) == len(messages), "no file is read a second time"
 
 
 def test_files_mirrored_before_there_was_an_engine_are_read_by_it_once(

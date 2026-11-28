@@ -3,17 +3,23 @@ convert)."""
 
 from __future__ import annotations
 
-import html
 import json
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
 
 from agentsync.config import ConvertConfig
-from agentsync.convert._common import _FULL_TEXT_SIDECAR, _cap_body, _decode_text, _python_version
+from agentsync.convert._common import (
+    _FULL_TEXT_SIDECAR,
+    _balanced,
+    _cap_body,
+    _decode_text,
+    _html_batch,
+    _python_version,
+    _replace_controls,
+)
 from agentsync.convert.base import OptionValue, make_unit
 from agentsync.convert.pandoc import _pandoc_options, _PandocRunner
 from agentsync.errors import ConversionError, UnreadableSourceError
@@ -21,9 +27,11 @@ from agentsync.model import TEAMS_MONTH_SCHEMA, RenderedUnit, UnitKind
 from agentsync.policy import ZERO_BYTES_REASON
 from agentsync.text import plural
 
-_EMITTER_VERSION = "1.0.3"  # B13 round 43 C2450, C2451 a cut fence always closes
-_MARK = "AGENTSYNCMSGSPLIT"
-_SPLIT_RE = re.compile(rf"^{_MARK}(\d{{6}})[ \t]*$", re.MULTILINE)
+_EMITTER_VERSION = "1.0.4"
+"""B13 round 49 C3623 (ruling 242): no C0 control but tab, newline, form feed and carriage return, and no
+DEL, reaches the page, its title or its summary, where a ``\u0000`` in a field or a body made the page a
+binary file to git (C3532's class in teams); the cached pages are missed.  1.0.3: round 43 C2450, C2451 (a
+cut fence always closes)."""
 _EMOJI_RE = re.compile(r"<emoji\b[^>]*?\balt=\"([^\"]*)\"[^>]*>(?:\s*</emoji>)?", re.IGNORECASE)
 _MONTH_RE = re.compile(r"^\d{4}-\d{2}$")
 _WS_RE = re.compile(r"\s+")
@@ -97,61 +105,9 @@ def _parse(doc: object) -> tuple[Mapping[str, Any], list[_Msg]]:
     return doc, msgs
 
 
-_VOID = frozenset(
-    {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track"}
-    | {"wbr"}
-)
-
-
-class _Balancer(HTMLParser):
-    """Re-serialise an HTML fragment with every element closed and stray end tags dropped.
-
-    Each message body must be self-contained before bodies are batched through one pandoc run; otherwise an
-    unclosed ``<i>`` in one message would change how its neighbours render (measured).  Comments are dropped.
-    """
-
-    def __init__(self) -> None:
-        super().__init__(convert_charrefs=True)
-        self.out: list[str] = []
-        self.stack: list[str] = []
-
-    @staticmethod
-    def _attrs(attrs: list[tuple[str, str | None]]) -> str:
-        return "".join(f' {k}="{html.escape(v or "", quote=True)}"' for k, v in attrs)
-
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        self.out.append(f"<{tag}{self._attrs(attrs)}>")
-        if tag not in _VOID:
-            self.stack.append(tag)
-
-    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        self.out.append(f"<{tag}{self._attrs(attrs)}>")
-        if tag not in _VOID:
-            self.out.append(f"</{tag}>")
-
-    def handle_endtag(self, tag: str) -> None:
-        if tag not in self.stack:
-            return
-        while self.stack:
-            top = self.stack.pop()
-            self.out.append(f"</{top}>")
-            if top == tag:
-                break
-
-    def handle_data(self, data: str) -> None:
-        self.out.append(html.escape(data, quote=False))
-
-    def result(self) -> str:
-        """The balanced fragment."""
-        self.close()
-        return "".join(self.out) + "".join(f"</{t}>" for t in reversed(self.stack))
-
-
 def _prepare_html(body: str) -> str:
     """Teams-specific tags pandoc would drop (``<emoji alt="…">`` keeps its alt text), then balance tags."""
-    balancer = _Balancer()
-    balancer.feed(_EMOJI_RE.sub(lambda m: m.group(1), body))
-    return balancer.result()
+    return _balanced(_EMOJI_RE.sub(lambda m: m.group(1), body))
 
 
 class TeamsMonthConverter:
@@ -180,17 +136,7 @@ class TeamsMonthConverter:
 
     def _bodies(self, htmls: Sequence[str]) -> list[str]:
         """Convert every message body with ONE pandoc run (split markers); per-message fallback if unsafe."""
-        if not htmls:
-            return []
-        doc = "".join(
-            f"<p>{_MARK}{i:06d}</p>\n<div>\n{_prepare_html(h)}\n</div>\n" for i, h in enumerate(htmls)
-        )
-        out = self._pandoc.html_to_gfm(doc)
-        pieces = _SPLIT_RE.split(out)
-        expected = [f"{i:06d}" for i in range(len(htmls))]
-        if len(pieces) == 1 + 2 * len(htmls) and pieces[1::2] == expected and not pieces[0].strip():
-            return [p.strip("\n") for p in pieces[2::2]]
-        return [self._pandoc.html_to_gfm(_prepare_html(h)).strip("\n") for h in htmls]
+        return [out or "" for out in _html_batch(self._pandoc.html_to_gfm, htmls, _prepare_html)]
 
     def convert(self, src: Path, *, name: str) -> tuple[RenderedUnit, ...]:
         """Convert one staged file; see the Converter protocol for pre/postconditions and errors."""
@@ -230,6 +176,9 @@ class TeamsMonthConverter:
         subjects = [m.subject for m in tops if m.subject]
         if subjects:
             summary += "; subjects: " + "; ".join(subjects)
+        # Every field the page prints, pandoc's output included, after it is assembled; never an id at parse,
+        # where two crafted ids would become one (B13 round 49 C3623).
+        body, title, summary = _replace_controls(body), _replace_controls(title), _replace_controls(summary)
         body, sidecars = _cap_body(body, self._cfg.max_page_bytes, sidecar_name=_FULL_TEXT_SIDECAR)
         return (
             make_unit(
