@@ -47911,6 +47911,10 @@ FAIL fixes (ruling 227); the guard's never-with-a-FAIL rule stays for the comple
 Amended 2026-11-27, §16.295 C3508: the no-live-folder score takes any last run without `--no-folder` that ended 0
 and completed, a `--source-local` run over a paused or retired folder included, not only a bare one; the Summary and
 the issue link pass the same `not_live` as the attempt line (C3437 with C3496 and C3512; ruling 227).
+Amended 2026-11-28, §16.301 C3636: the branch takes `_loop_run`'s decision, the run's own record first (an end line's
+`next=no-folder`, a first sync skipped for no sources, or `kept=0 added=0` take it; a positive count skips it) and
+today's held folders only when the record is inconclusive, so a run that logged `kept=0 added=0` is never fully one
+command over a live folder either; an earlier attempt still keeps its own record (ruling 241).
 
 **install.sh's `per folder)` is kept whole after `--source-local`** (C3203; ruling 214; makes worse True for
 skipping `per` or cutting only path-shaped words; lane RB's recut mirrors it, §16.291). The quoted-head span rule
@@ -50914,6 +50918,21 @@ path rows still show `<folder-N>`, so the report stays private only. install.sh'
 NEXT today, so the shell report has no twin to change. Test: `test_setup_report.py`'s
 `test_a_folder_named_like_install_shs_held_clause_word_leaves_the_clause_whole_c3682` (four NEXTs from install.sh's
 own text, each keeping the phrase).
+
+**The outcome and the expected-turns line take one route for the last run** (C3636; ruling 241;
+`agentsync.setup_report`; dated line at §16.290 C3209). `compute_outcome`'s no-live-folder branch read today's
+config alone (`not_live is not None`) while the expected-turns line read the run's own record first through
+`_loop_run`, so one Summary said a run that logged `kept=1` synced no folder and went back to the folder question
+(both local folders paused since) beside `step 3 asks at most once`, and scored a run that logged `kept=0 added=0`,
+or ended on `next=no-folder`, fully one command over a live folder while giving it no step 3. The branch now reads
+`not earlier and ... and not _loop_run(last, not_live=not_live)`: the record decides first and today's held folders
+only when it is inconclusive (a count-less config step), as `_loop_run`'s docstring rules for the expected turns;
+`not earlier` keeps an earlier attempt to its own record, since `not_live` None means both an earlier attempt and a
+live folder today. The attempt line and the issue link share `compute_outcome`, so all four agree. Tests:
+`test_setup_report.py`'s `test_the_outcome_and_the_expected_turns_take_one_route_for_the_last_run_c3636` (kept=1
+over two paused folders; `kept=0 added=0` and a count-less `next=no-folder` over a live folder: the Summary, the
+attempt line, the issue link and step 3's question together), with the live-folder legs of the C3209, C3508 and
+C3437 tests moved to a count-less log and `kept=0 added=0` over a live folder added to them.
 
 ### 16.302 Round 49: the installer: every spelling a folder has had registered, a bare path inside a held folder refused, a status held only by the land gate lets the re-run sync, the logs read as the agentsync report reads them with no FIFO waited on, and C2060 waits on the operator's settings step (2026-11-28, wave B13 round 49 lane RB)
 

@@ -4137,8 +4137,18 @@ def compute_outcome(
     # its NEXT sends the agent back to the folder question, so it is never fully one command; with a step 1
     # deviation logged after it (the prompt's re-ask with no answer) it stopped there. B13 round 48 C3508
     # (ruling 227): any last run without --no-folder, a --source-local over a held folder too, which ends on
-    # the same NEXT: the person's none is the only route the branch leaves to the two above
-    if not_live is not None and last is not None and not last.chose_no_folder and last.completed_none:
+    # the same NEXT: the person's none is the only route the branch leaves to the two above. B13 round 49
+    # C3636 (ruling 241): the route is :func:`_loop_run`'s decision, the one the expected-turns line reads, so
+    # the run's own record decides first and today's held folders only when it is inconclusive; ``not
+    # earlier`` keeps an earlier attempt to its own record (``not_live`` None is both "earlier" and "a live
+    # folder")
+    if (
+        not earlier
+        and last is not None
+        and not last.chose_no_folder
+        and last.completed_none
+        and not _loop_run(last, not_live=not_live)
+    ):
         if (
             attempt is not None
             and last.started is not None
@@ -15461,7 +15471,10 @@ def _loop_run(run: InstallRun, *, not_live: Sequence[str] | None = None) -> bool
     when the caller passes it: the latest attempt's last run. Never today's config for every run, which would
     take a step 3 question from a run that looped over a folder later paused by hand. Review of ruling 227: a
     config step that logged one positive count (``kept=1`` alone, ``added=1`` alone, or beside a count that
-    is no digit) is a loop too; only both counts read as digits that sum to 0 say no loop."""
+    is no digit) is a loop too; only both counts read as digits that sum to 0 say no loop.
+
+    B13 round 49 C3636 (ruling 241): :func:`compute_outcome`'s no-live-folder branch takes this decision too,
+    so the outcome and the expected-turns line never read one run two ways."""
     first = run.step("first-sync") or {}
     no_sources = first.get("result") == "skipped" and first.get("note") == "no-sources"
     if run.chose_no_folder or not run.completed_none or no_sources or run.ended_on_no_folder:

@@ -31528,8 +31528,10 @@ def test_a_bare_run_that_ended_0_with_no_live_folder_is_never_fully_one_command_
     """B13 round 47 C3209 (ruling 213): a latest bare install run that ended 0 over a sources.toml with no
     live folder but the inbox (n-14: a paused or retired folder, or none) was scored fully one command, though
     its NEXT sends the agent back to the folder question. With a step 1 deviation after it (the prompt's
-    re-ask, unanswered) it stopped at step 1; without one it worked with help, the held folders named; a
-    config with a live folder (``not_live`` None) keeps fully one command."""
+    re-ask, unanswered) it stopped at step 1; without one it worked with help, the held folders named. B13
+    round 49 C3636 (ruling 241): n-14's own record (kept=0 added=0) decides before today's config, so a config
+    with a live folder (``not_live`` None) scores it the same; only a run whose record is inconclusive (an
+    older install.sh's count-less config step) keeps fully one command over a live folder."""
     log = tmp_path / "install.log"
     log.write_text(_N14, encoding="utf-8")
     runs = setup_report.read_install_runs(log)
@@ -31537,9 +31539,11 @@ def test_a_bare_run_that_ended_0_with_no_live_folder_is_never_fully_one_command_
     [att] = setup_report.parse_friction(f"Attempt: 2026-11-25T09:59:00Z\nPrompt: v43\n{events}").attempts
     outcome = setup_report.compute_outcome(att, runs, not_live=not_live)
     if not_live is None:
-        assert outcome.kind == "fully one command", outcome  # the agent's deviation is no person's turn
-        assert setup_report.NO_LIVE_FOLDER_WHY not in outcome.why, outcome
-    elif deviation:
+        older = setup_report.read_install_runs(_write(tmp_path / "older.log", _R227_OLD))
+        live = setup_report.compute_outcome(att, older, not_live=None)
+        assert live.kind == "fully one command", live  # the agent's deviation is no person's turn
+        assert setup_report.NO_LIVE_FOLDER_WHY not in live.why, live
+    if deviation:
         assert (outcome.kind, outcome.step, outcome.why) == (
             "stopped",
             1,
@@ -31578,18 +31582,21 @@ def test_any_last_run_without_no_folder_that_ended_0_with_no_live_folder_worked_
     """B13 round 48 C3508 (ruling 227): C3209's branch took only a bare last run, so a `--source-local` run
     over a paused folder that ended 0 on install.sh's no-folder NEXT read "fully one command". Any last run
     without --no-folder that completed takes it; the person's none, completed or failed, and a failed run keep
-    their own words on every route, and a config with a live folder (``not_live`` None) keeps fully one
-    command."""
+    their own words on every route. B13 round 49 C3636 (ruling 241): the run's own kept=0 added=0 decides
+    before today's config, so a config with a live folder (``not_live`` None) scores it the same; only the
+    same run with an inconclusive (count-less) record keeps fully one command there."""
     logged, kind = _C3508_ROUTES[route]
     runs = setup_report.read_install_runs(_write(tmp_path / "install.log", logged))
     [att] = setup_report.parse_friction("Attempt: 2026-11-25T09:59:00Z\nPrompt: v44\n").attempts
     outcome = setup_report.compute_outcome(att, runs, not_live=not_live)
-    if not_live is None and kind == "worked with help":
-        kind = "fully one command"
     assert outcome.kind == kind, (route, outcome)
     assert (setup_report.NO_LIVE_FOLDER_WHY in outcome.why) is (kind == "worked with help"), outcome
     if kind == "worked with help" and not_live:
         assert outcome.why[-1].startswith("not live: project-alpha (paused): "), outcome
+    if kind == "worked with help" and not_live is None:
+        countless = logged.replace(" kept=0 added=0", "")
+        older = setup_report.read_install_runs(_write(tmp_path / "older.log", countless))
+        assert setup_report.compute_outcome(att, older, not_live=None).kind == "fully one command", countless
 
 
 def test_a_source_local_last_run_over_a_paused_folder_reads_worked_with_help_twice_c3508(
@@ -31724,16 +31731,67 @@ def test_the_issue_links_fallback_scores_the_latest_attempt_as_the_attempt_line_
     """B13 round 48 C3437 (ruling 227): with no Summary written (``r.outcome`` unset), the issue link's
     fallback compute_outcome took no held folders and labeled the attempt "Fully one command"; it takes the
     attempt line's inputs through the one helper, so its label is _attempt_outcome's. A config with a live
-    folder keeps "Fully one command" in both."""
-    for live, want in ((False, "Worked with help"), (True, "Fully one command")):
+    folder keeps "Fully one command" in both for a run whose record is inconclusive (an older install.sh's
+    count-less config step), and n-14's own kept=0 added=0 reads worked with help in both over a live folder
+    too (B13 round 49 C3636, ruling 241)."""
+    for live, logged, want in (
+        (False, _N14, "Worked with help"),
+        (True, _R227_OLD, "Fully one command"),
+        (True, _N14, "Worked with help"),
+    ):
         _held_config(fake_mac["config"], "paused", live=live)
-        (fake_mac["setup"] / "install.log").write_text(_N14, encoding="utf-8")
+        (fake_mac["setup"] / "install.log").write_text(logged, encoding="utf-8")
         r = setup_report._Run(fake_mac["config"], setup_report.ReportHooks(), 60.0)
         r.friction = setup_report.parse_friction(_C3512_ATTEMPTS)
         r.install_runs = setup_report.read_install_runs(fake_mac["setup"] / "install.log")
         assert r.outcome is None
         link = parse_qs(urlsplit(setup_report._issue_link(r, setup_report.Redactor())).query)
         assert link["outcome"] == [setup_report._attempt_outcome(r, 2).form_label] == [want], (live, link)
+
+
+_C3636_CASES = {  # install.log, a live folder today or not, the outcome the run's own route gives
+    "kept-1-paused-today": (
+        _r213_run(1, "", 0, config="rc=0 result=done note=exists kept=1 added=0"),
+        False,
+        "fully one command",
+    ),
+    "n14-live-today": (_N14, True, "worked with help"),
+    "next-no-folder-live-today": (
+        _r213_run(1, "", 0, config="rc=0 result=done note=exists").replace(
+            "end rc=0 seconds=9", "end rc=0 seconds=9 next=no-folder"
+        ),
+        True,
+        "worked with help",
+    ),
+}
+
+
+@pytest.mark.usefixtures("clean_doctor")
+@pytest.mark.parametrize("case", list(_C3636_CASES))
+def test_the_outcome_and_the_expected_turns_take_one_route_for_the_last_run_c3636(
+    fake_mac: dict[str, Path], tmp_path: Path, case: str
+) -> None:
+    """B13 round 49 C3636 (ruling 241): compute_outcome's no-live-folder branch read today's config alone
+    while the expected-turns line read the run's own record first (:func:`_loop_run`), so one report said a
+    run that logged kept=1 synced no folder and went back to the folder question while crediting step 3's
+    loop, and scored a run that logged kept=0 added=0 (or ended on ``next=no-folder``) fully one command over
+    a live folder while denying it the loop. Both take _loop_run's decision: the Summary's outcome, the
+    attempt line, the issue link and step 3's question agree."""
+    logged, live, kind = _C3636_CASES[case]
+    _held_config(fake_mac["config"], "paused", live=live)
+    (fake_mac["setup"] / "install.log").write_text(logged, encoding="utf-8")
+    write_friction(fake_mac, "Attempt: 2026-11-25T09:59:00Z\nPrompt: v44\n")
+    _rc, text, _ = report(tmp_path, fake_mac["config"])
+    summary = section(text, "Summary")
+    head = summary.strip().splitlines()[0]
+    attempt = next(ln for ln in section(text, "Agent friction log").splitlines() if "attempt 1 (" in ln)
+    link = parse_qs(urlsplit(text.rstrip("\n").splitlines()[-1]).query)
+    turns = _line(summary, "- expected turns: ")
+    assert head.startswith(f"- **outcome: {kind}**"), head
+    assert f"): {kind}" in attempt, attempt
+    assert link["outcome"] == [kind.capitalize()], link
+    assert (setup_report.NO_LIVE_FOLDER_WHY in head) is (kind == "worked with help"), head
+    assert (setup_report.STEP_3_ASKS_ONCE in turns) is (kind == "fully one command"), turns
 
 
 @pytest.mark.parametrize("row", list(_R213_ROWS))
