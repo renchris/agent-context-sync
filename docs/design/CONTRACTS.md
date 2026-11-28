@@ -49562,6 +49562,11 @@ block (run <N>), which holds the blocked run's lines, and says first that a late
 that passes deletes the record even if the commit then raises.
 Amended 2026-11-28, §16.303 C3671: a cycle failure with no commit landed is kept apart, in meta cycle_failure, and
 status's last_run.cycle, checked before this one and exempt from _blocks_install too, FAILs it.
+Amended 2026-11-28, §16.302 C3711: install.sh's step 5 counted this FAIL as blocking, so the re-run its fix names
+never ran the first sync; since ruling 238 one `stopping_fails` filter, `blocking_fails` less
+`^\[FAIL\] last_run\.(land_gate|cycle) +— `, computes DOCTOR_BLOCKS, so a status holding only these lines logs
+`step_end done <rc> land-gate-held` and runs the first sync, steps 7 and 8 only if it passes, as
+`cli._blocks_install` exempts them; blocking_fails and the closing status's exit are unchanged.
 
 **A crashed run forgets only its own rows** (C3411; ruling 224). The run after a crash cleared every failed run's
 run_changes rows, so a run the land gate blocked before the crash was neither counted nor named by the commit that
@@ -51416,6 +51421,18 @@ commit (...): <steps>` line and quotes the count clause and the steps whole, its
 replaced by this run's re-run; a step that names no command for the agent keeps sync's words with no re-run, and a
 sync that printed no such line keeps the bare words. Only with the run line's `commit none (blocked by the land
 gate)`, as before. Test: `tests/test_install_oneshot.py::test_a_first_sync_the_land_gate_blocked_names_its_first_blocking_line_c3227`.
+
+**A status held only by the land gate lets the re-run sync** (turns C3611, C3625 and C3711, with C3641 and C3662;
+ruling 238). `stopping_fails`, blocking_fails less `^\[FAIL\] last_run\.(land_gate|cycle) +— `, computes
+DOCTOR_BLOCKS: a status holding only those lines logs `step_end done <rc> land-gate-held`, runs the first sync and
+runs steps 7 and 8 only if it passes; a TCC_PENDING line beside it still asks the Allow once; any other blocking
+FAIL still skips the sync. persons_fails, state_chmods, mixed_chmods and misplaced_only read the stopping set, so a
+land-gate line beside a person's FAIL gives the PERSONS_FAILS NEXT, as cli._chmod_beside_persons does.
+blocking_fails, its TCC_PENDING pattern, DOCTOR_TCC_ONLY, action_once and the closing status's EXIT_RC stay as they
+are (makes worse True for changing blocking_fails or the closing status). The note's words are in setup_report's
+`_STATUS_NOTE_WORDS` and install.sh's STOPPED_STEP_WORDS, never install_log's blocking notes. Tests:
+`tests/test_install_oneshot.py::test_step_5s_stopping_set_drops_exactly_what_blocks_install_exempts_c3611`,
+`::test_a_status_held_only_by_the_land_gate_runs_the_first_sync_c3641_c3662`.
 
 
 ### 16.303 Round 49: a mirror page put back from the copy the run owns, a blocked or failed run stored whole with every finding and its command, git's own error, the person's entries answered in one set of words, and a cache serve counted only across runs (2026-11-28, wave B13 round 49 lane B)

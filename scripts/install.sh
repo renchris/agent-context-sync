@@ -9757,10 +9757,12 @@ report fallback the installer's fallback report
 status fail-lines agentsync status reported [FAIL] lines
 status tcc-pending its only [FAIL] lines were a macOS Allow still to be clicked (the [FAIL] line names it)
 status status-error agentsync status exited with no [FAIL] line
+status land-gate-held its only stopping [FAIL] lines were the land gate's or the last cycle's, which a sync clears, so the first sync ran
 status timeout stopped at its limit
 doctor fail-lines agentsync status reported [FAIL] lines
 doctor tcc-pending its only [FAIL] lines were a macOS Allow still to be clicked (the [FAIL] line names it)
 doctor status-error agentsync status exited with no [FAIL] line
+doctor land-gate-held its only stopping [FAIL] lines were the land gate's or the last cycle's, which a sync clears, so the first sync ran
 doctor timeout stopped at its limit" # setup_report._STEP_NOTE_WORDS less helpers (a test keeps them equal)
 # The Installer output paragraph's sentence on a person's fix: line, which a renderer before ba5e253f lacks (B13
 # round 16 T23): it goes after STOPPED_NEXT_STEP, whose full stop becomes a semicolon.
@@ -15120,6 +15122,16 @@ action_once() {
 blocking_fails() {
 	grep '^\[FAIL' "$1" 2>/dev/null | grep -Ev '^\[FAIL\] tcc\.[^ ]+ +— TCC_PENDING: ' || true
 }
+# B13 round 49 ruling 238 (turns C3611, C3625 and C3711, with C3641 and C3662): the blocking [FAIL] lines that stop
+# step 5's first sync, which are blocking_fails less the checks cli._blocks_install exempts, last_run.land_gate and
+# last_run.cycle: each FAILs until a later sync clears it, so counting it kept the re-run the land gate's own NEXT
+# names from ever syncing. blocking_fails, its TCC_PENDING pattern, DOCTOR_TCC_ONLY, action_once and the closing
+# status stay as they are (makes worse True for dropping the lines inside blocking_fails: a false tcc-pending note
+# and a false Click Allow), and the NEXT selectors below read this set
+STOP_EXEMPT_RE='^\[FAIL\] last_run\.(land_gate|cycle) +— '
+stopping_fails() {
+	blocking_fails "$1" | LC_ALL=C grep -Ev "$STOP_EXEMPT_RE" || true
+}
 # Whether status output $1 has [FAIL] lines that stop the run and every one is the person's to fix: a [[source]]
 # path or sentinel, a folder renamed back or synced in its app, or a sign-in (ops/doctor.py's source checks and
 # _missing_source_fix, read by the first words of their fix). A provider folder's fix starts with its path: one
@@ -15136,7 +15148,7 @@ blocking_fails() {
 PERSON_FIX_RE=' \(fix: (fix path in \[\[source\]\]|point \[\[source\]\] |set path in the \[\[source\]\] |restore |sign in to |/.* is (missing|empty) while (OneDrive-|another )|put the \[\[source\]\] block back |the person |Rosetta is yours to install|the native pandoc copy at |set \[convert\] pandoc_path |check or replace the pandoc at \[convert\] pandoc_path )'
 persons_fails() {
 	local b
-	b="$(blocking_fails "$1")"
+	b="$(stopping_fails "$1")"
 	[ -n "$b" ] && ! printf '%s\n' "$b" | LC_ALL=C grep -Ev "$PERSON_FIX_RE" >/dev/null
 }
 # Whether the one [FAIL] line of status output $1 that stops the run is the check of the lock, heartbeat or
@@ -15146,7 +15158,7 @@ persons_fails() {
 # other blocking [FAIL] beside it, whose own mention the generic list keeps.
 misplaced_only() {
 	local b
-	b="$(blocking_fails "$1")"
+	b="$(stopping_fails "$1")"
 	[ -n "$b" ] && [ "$(printf '%s\n' "$b" | LC_ALL=C grep -c '^')" -eq 1 ] || return 1
 	state_misplaced && misplaced_words "$STATE_MISPLACED" "$STATE_MISPLACED_KIND" || return 1
 	case "$b" in "[FAIL] $MISPLACED_CHECK "*) return 0 ;; esac
@@ -15169,7 +15181,7 @@ misplaced_status_next() { # TAIL: the status step's NEXT for it, ending on TAIL
 # by the agentsync step 2 installed (-I), each path resolved against its config's state folder; the lines are
 # its argument, since with_timeout's background job reads no stdin.
 state_chmods() { # STATUS_OUTPUT
-	state_chmods_of "$(blocking_fails "$1")"
+	state_chmods_of "$(stopping_fails "$1")"
 }
 state_chmods_of() { # LINES: the blocking [FAIL] lines to read
 	local b="$1"
@@ -15221,7 +15233,7 @@ print(" && ".join(runs))
 # line it does not take.
 mixed_chmods() { # STATUS_OUTPUT
 	local b rest
-	b="$(blocking_fails "$1")"
+	b="$(stopping_fails "$1")"
 	[ -n "$b" ] && printf '%s\n' "$b" | LC_ALL=C grep -Eq "$PERSON_FIX_RE" || return 0
 	rest=$(printf '%s\n' "$b" | LC_ALL=C grep -Ev "$PERSON_FIX_RE" || true) # an assignment: no outer quotes needed
 	[ -n "$rest" ] || return 0
@@ -15333,6 +15345,7 @@ step_start status
 DOCTOR_RC=0
 DOCTOR_TIMEOUT=0 # 1: status stopped at STATUS_LIMIT
 DOCTOR_TCC_ONLY=0 # every [FAIL] line is the launcher's TCC_PENDING: not a stop; the wait (step 8) asks for the Allow when GO=1
+DOCTOR_HELD=0     # B13 round 49 ruling 238: every stopping [FAIL] line is one a later sync clears (stopping_fails)
 if [ "$DRY_RUN" -eq 1 ]; then
 	run "$AGENTSYNC" status --config "$CONFIG"
 	step_end "done"
@@ -15361,6 +15374,10 @@ else
 		LAST_ERROR="agentsync status stopped at its limit of ${STATUS_LIMIT}s"
 	elif [ "$DOCTOR_TCC_ONLY" -eq 1 ]; then
 		step_end "done" "$DOCTOR_RC" tcc-pending
+	elif [ "$DOCTOR_RC" -ne 0 ] && grep -q '^\[FAIL' "$DOCTOR_LOG" && [ -z "$(stopping_fails "$DOCTOR_LOG")" ]; then
+		# only checks a later sync clears (ruling 238): the first sync runs, steps 7 and 8 only if it passes
+		DOCTOR_HELD=1
+		step_end "done" "$DOCTOR_RC" land-gate-held
 	else
 		# fail-lines only when status printed one; a status that exited non-zero with none (a traceback, a
 		# config or lock error) is status-error, which still blocks the sync (B13 round 14 Q50)
@@ -15374,7 +15391,7 @@ else
 	fi
 fi
 DOCTOR_BLOCKS=0
-if [ "$DOCTOR_RC" -ne 0 ] && [ "$DOCTOR_TCC_ONLY" -eq 0 ]; then
+if [ "$DOCTOR_RC" -ne 0 ] && [ "$DOCTOR_TCC_ONLY" -eq 0 ] && [ "$DOCTOR_HELD" -eq 0 ]; then
 	DOCTOR_BLOCKS=1
 fi
 
@@ -15403,6 +15420,8 @@ if [ "$INSTALL_AGENT" -eq 1 ]; then
 	fi
 fi
 [ "$DOCTOR_TCC_ONLY" -eq 0 ] || [ "$GO" -eq 0 ] || action_once
+# a TCC_PENDING line beside a held land gate asks the Allow once too (ruling 238)
+[ "$DOCTOR_HELD" -eq 0 ] || [ "$GO" -eq 0 ] || ! grep -Eq '^\[FAIL\] tcc\.[^ ]+ +— TCC_PENDING: ' "$DOCTOR_LOG" 2>/dev/null || action_once
 
 # The first sync downloads nothing (--materialise-budget 0): the files already on this Mac are converted, and
 # the one install command is not bounded by the folders' size; each later sync downloads and converts the

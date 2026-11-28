@@ -10956,11 +10956,17 @@ _ROUND_49_RB_PARAGRAPH_AMENDS = (
         "**A first sync the land gate blocked names its first BLOCKING line** (C3227",
         "§16.302 C3713",
     ),
+    (
+        "16.297",
+        "**Status FAILs while the land gate's block of the last sync stands** (C3531 with C3457; ruling 223;",
+        "§16.302 C3711",
+    ),
 )
 """Round 49 lane RB's dated lines no one claim holds alone: C3694's under the `install.sh --list-folders`
 marks section, C3709's at §16.70's H24 outcome bullet (reversed for a failed last install run, ruling 241),
 C3626's at §16.295's C3499 cut-rows paragraph and §16.296's C3506 paragraph (ruling 235 makes `leaves it so
-too` true), and C3676's after §16.296's C3474 words (ruling 234)."""
+too` true), C3676's after §16.296's C3474 words (ruling 234), C3713's at §16.291's C3227 paragraph, and
+C3711's at §16.297's C3531 paragraph (install.sh's step 5 no longer stops on that FAIL, ruling 238)."""
 _ROUND_45_RB_PARAGRAPH_AMENDS = (
     (
         "16.116",

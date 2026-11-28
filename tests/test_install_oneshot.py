@@ -1100,6 +1100,95 @@ def test_the_reports_tcc_pending_pattern_is_install_shs_blocking_fails() -> None
     assert not setup_report._TCC_PENDING_FAIL_RE.match(lines[1]), lines
 
 
+def _stopping_fails(lines: str) -> list[str]:
+    """install.sh's own stopping_fails over status output ``lines``: blocking_fails, STOP_EXEMPT_RE and
+    stopping_fails cut from the script and run under bash 3.2 (B13 round 49 ruling 238)."""
+    text = INSTALL_SH.read_text(encoding="utf-8")
+    parts = [
+        re.search(r"(?ms)^blocking_fails\(\) \{\n.*?^\}$", text),
+        re.search(r"(?m)^STOP_EXEMPT_RE=.*$", text),
+        re.search(r"(?ms)^stopping_fails\(\) \{\n.*?^\}$", text),
+    ]
+    assert all(parts), parts
+    body = "\n".join(m.group(0) for m in parts if m) + "\nstopping_fails /dev/stdin\n"
+    cp = subprocess.run(
+        [BASH32, "-c", body], input=lines, capture_output=True, text=True, check=True, timeout=30
+    )
+    return cp.stdout.splitlines()
+
+
+@pytest.mark.parametrize(
+    "result",
+    [
+        doctor.CheckResult("last_run.land_gate", False, "run 4's commit was blocked", fix="run sync"),
+        doctor.CheckResult("last_run.cycle", False, "run 4 failed before its commit", fix="run sync"),
+        doctor.CheckResult("source.alpha.listable", False, "cannot list it", fix="fix path in [[source]] x"),
+        doctor.CheckResult("tcc.alpha", False, "TCC_PENDING: the launcher waits for Allow"),
+        doctor.CheckResult("state.lock", False, "not a file", fix="the person removes it"),
+        doctor.CheckResult("last_run.land_gate", False, "a warning", severity=doctor.Severity.WARN),
+    ],
+    ids=["land-gate", "cycle", "listable", "tcc-pending", "lock", "warn"],
+)
+def test_step_5s_stopping_set_drops_exactly_what_blocks_install_exempts_c3611(
+    result: doctor.CheckResult,
+) -> None:
+    """B13 round 49 ruling 238 (turns C3611, C3625, C3711): install.sh's step 5 counted ruling 223's
+    last_run.land_gate FAIL as blocking, so the re-run the land gate's NEXT names never synced. stopping_fails
+    drops a [FAIL] line, built here with doctor.format_results, exactly when cli._blocks_install is False for
+    its check, last_run.cycle (lane B's, ruling 239) and the launcher's TCC_PENDING included."""
+    line = doctor.format_results([result]).splitlines()[0]
+    kept = _stopping_fails(line + "\n")
+    if result.severity is doctor.Severity.WARN:
+        assert not line.startswith("[FAIL]") and kept == [], line
+        return
+    assert (kept == []) == (not cli._blocks_install(result)), (line, kept)
+
+
+@pytest.mark.parametrize("beside", ["alone", "tcc-pending", "persons", "other"])
+def test_a_status_held_only_by_the_land_gate_runs_the_first_sync_c3641_c3662(
+    env: dict[str, str], folder: Path, wheel: Path, beside: str
+) -> None:
+    """B13 round 49 ruling 238 (C3641 and C3662 with C3611, C3625 and C3711): a status whose only stopping
+    FAIL is last_run.land_gate (or last_run.cycle) logs `land-gate-held`, runs the first sync the fix names
+    and steps 7 and 8 after it; a TCC_PENDING line beside it still asks the Allow once; a person's FAIL beside
+    it gives the person's NEXT (persons_fails reads the stopping set, as cli._chmod_beside_persons does); any
+    other blocking FAIL still skips the sync. blocking_fails and the closing status are unchanged."""
+    gate = doctor.CheckResult(
+        "last_run.land_gate", False, "run 4's commit was blocked by the land gate", fix="run sync, then again"
+    )
+    extra = {
+        "alone": [],
+        "tcc-pending": [],
+        "persons": [
+            doctor.CheckResult(
+                "source.alpha.path", False, "missing", fix="fix path in [[source]] alpha (made-up)"
+            )
+        ],
+        "other": [doctor.CheckResult("checkout.x", False, "made-up", fix="run something made-up")],
+    }[beside]
+    out = doctor.format_results([gate, *extra]) + (f"\n{TCC_PENDING_FAIL}" if beside == "tcc-pending" else "")
+    e = {**env, "STUB_DOCTOR_OUT": out, "STUB_DOCTOR_RC": "1"}
+    cp = install_sh(e, str(wheel), "--source-local", str(folder), "--confirm-install-agent")
+    logged = steps(install_log(env))
+    synced = ("first-sync", "done", "0", "") in logged
+    if beside in ("alone", "tcc-pending"):
+        assert cp.returncode == 0, cp.stdout + cp.stderr
+        assert ("status", "done", "1", "land-gate-held") in logged and synced, logged
+        assert ("agent", "done", "0", "simulated") in logged or ("agent", "done", "0", "") in logged, logged
+        actions = [ln for ln in cp.stdout.splitlines() if ln.startswith("ACTION:")]
+        assert actions == ([ACTION] if beside == "tcc-pending" else []), actions
+    else:
+        assert cp.returncode == 1 and not synced, logged
+        assert ("first-sync", "skipped", "0", "status-failed") in logged, logged
+        if beside == "persons":
+            assert last_line(cp).startswith(PERSONS_NEXT), last_line(cp)
+    rows = [(step, {"result": res, "rc": rc, "note": note, "seconds": "0"}) for step, res, rc, note in logged]
+    if beside == "alone":
+        assert "| done, rc 1 (its only stopping [FAIL] lines were the land gate's" in "\n".join(
+            setup_report._step_table(rows)
+        )
+
+
 def test_doctors_persons_fix_words_are_install_shs(sample_config: Config) -> None:
     """B13 round 14 Q1, Q9, Q33: status's NEXT names a [FAIL] fix as the person's by
     ``doctor.PERSONS_FIX_RE``, and install.sh's persons_fails by its own copy (it runs the older installed

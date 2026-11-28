@@ -8302,6 +8302,12 @@ _STATUS_NOTE_WORDS = {
     # the same lines to a run that asks for none (B13 round 15 S35)
     "tcc-pending": "its only [FAIL] lines were a macOS Allow still to be clicked (the [FAIL] line names it)",
     "status-error": "agentsync status exited with no [FAIL] line",
+    # B13 round 49 ruling 238 (C3611, C3625, C3641, C3662, C3711): install.sh's step 5 lets the first sync run
+    # when every stopping [FAIL] is one cli._blocks_install exempts (last_run.land_gate, last_run.cycle)
+    "land-gate-held": (
+        "its only stopping [FAIL] lines were the land gate's or the last cycle's, which a sync clears, so "
+        "the first sync ran"
+    ),
     # B13 round 38 C1434; never read for this renderer's own table (rc 143 drops the note, _step_table), but
     # kept as the source of install.sh's STOPPED_STEP_WORDS, whose shim maps an older renderer's "(timeout)"
     # bracket in a stopped copy (B13 round 39 C1632)
