@@ -15006,7 +15006,9 @@ print(sum(1 for t in s if isinstance(t, dict) and not (isinstance(t.get("kind"),
 # folder's item names its path as load_config holds it, canonical_source_root of the expanded path (the path
 # expanded alone on a build without it, and in the line reader), escaped as list_plain escapes a row, so no raw
 # newline reaches a NEXT and the agent can match it to step 1's marked row; setup_report._install_sh_said_no_folder
-# builds the same items (B13 round 47 C3332). Each reader prints one "<id> (<state>)[US<path>]" record a line, a
+# builds the same items, home-relative under this home (`~/...`) where this writes the path absolute, so the two
+# agree byte for byte outside the home and, under it, once the report's home cut has run (B13 round 47 C3332; round
+# 48 C3504; round 49 C3607). Each reader prints one "<id> (<state>)[US<path>]" record a line, a
 # newline in the path as RS, and one awk joins them.
 held_sources_clause() { # $1: sources.toml
 	local l=""

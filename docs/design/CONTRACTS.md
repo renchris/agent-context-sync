@@ -51392,6 +51392,13 @@ install.out read `--source-local <folder-N> it so:`. redact_stream's fuzzy cut l
 them), as setup_report._in_fixed_phrase does, and cuts the word everywhere else; private only unchanged. Test:
 `tests/test_report_redaction.py::test_the_shell_leaves_its_own_source_local_phrase_whole_beside_a_word_named_folder_c3682`.
 
+**held_sources_clause's comment says the report writes the path home-relative** (C3607's install.sh half; ruling
+241, lane RA's NOT_LIVE_CLAUSE docstring the other). The comment said setup_report._install_sh_said_no_folder
+builds the same items, though the report writes a path under the home as `~/...` where install.sh writes it
+absolute; it says so, and that the two agree byte for byte outside the home and, under it, once the report's home
+cut has run. Test:
+`tests/test_install_oneshot.py::test_held_sources_clauses_comment_says_the_report_writes_the_path_home_relative_c3607`.
+
 
 ### 16.303 Round 49: a mirror page put back from the copy the run owns, a blocked or failed run stored whole with every finding and its command, git's own error, the person's entries answered in one set of words, and a cache serve counted only across runs (2026-11-28, wave B13 round 49 lane B)
 

@@ -1956,6 +1956,19 @@ def test_no_folder_records_the_persons_none_and_exits_0_c2658(env: dict[str, str
     assert last_line(bare).startswith("NEXT: no folder is synced yet: "), "a bare re-run keeps C2401's NEXT"
 
 
+def test_held_sources_clauses_comment_says_the_report_writes_the_path_home_relative_c3607() -> None:
+    """B13 round 49 ruling 241 (C3607; lane RA's NOT_LIVE_CLAUSE docstring the other half): install.sh's
+    comment said setup_report._install_sh_said_no_folder builds the same items, though the report writes a
+    path under the home as `~/...` where install.sh writes it absolute. It says so now."""
+    text = INSTALL_SH.read_text(encoding="utf-8")
+    at = text.index("setup_report._install_sh_said_no_folder\n# builds the same items")
+    comment = " ".join(ln.lstrip("# ") for ln in text[at:].splitlines()[:4])
+    assert (
+        "builds the same items, home-relative under this home (`~/...`) where this writes the path absolute"
+        in (comment)
+    ), comment
+
+
 def test_the_inbox_only_comment_keeps_its_order_claim_and_names_the_completed_none_c3605() -> None:
     """B13 round 49 ruling 241 (C3605; makes worse True for rewording it to the new order): install.sh's
     comment said status puts its skill rule before its no-folder rule, which C3546 made false after a
