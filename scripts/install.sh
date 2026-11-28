@@ -6950,8 +6950,9 @@ fallback_sync_stops() { # [late|claimed]
 	local f s w v mt late="${1:-}" skip=" " snap
 	f="$(friction_read_path)"
 	s="${SETUP_LOG%/*}/sync-stops.log"
-	# beside a setup log it reads only (B13 round 49 ruling 240, C3603)
-	setup_log_read && [ -f "$f" ] && [ -f "$s" ] || return 0
+	# never beside a refused setup log (B13 round 49 ruling 240, C3603): `./~name/sync-stops.log` is no file of
+	# this run's; one beside a setup log with no install run yet is still read, as before
+	! log_refused "$SETUP_LOG" && [ -f "$f" ] && [ -f "$s" ] || return 0
 	w="$(friction_attempt_bounds)"
 	case "$w" in [0-9]*) ;; *) return 0 ;; esac
 	# Attempt.version: the first "v?N" of up to three digits that stands as a word in its Prompt: value
@@ -7386,7 +7387,7 @@ fallback_outcome_line() { # [RC of this run]
 		esac
 		if [ "$hdr" -eq 1 ]; then bracket="${note:+ (${note#; })}"; else bracket=" (from the step 1 error line$note)"; fi
 		say "$OUTCOME_LINE_HEAD$n$bracket · run: $(run_type_label) (computed: $(run_type_why))${agent:+ · agent: $agent}"
-	elif ! friction_attempt_stopped >/dev/null && fail="$(attempt_install_failure "${1:-}")" && [ -n "$fail" ]; then
+	elif ! attempt_ran_no_install && ! friction_attempt_stopped >/dev/null && fail="$(attempt_install_failure "${1:-}")" && [ -n "$fail" ]; then
 		# B13 round 49 ruling 241 (C3709): the latest attempt's last install run ended non-zero or has no end
 		# line, which compute_outcome scores failed at the layout's install step (2, or 3 for prompt v5 and
 		# older), never from the friction log's error lines; its Prompt and Agent from the attempt's headers.
@@ -14721,10 +14722,11 @@ config_failed() { # MESSAGE (the failed agentsync call's status is $?)
 	local rc=$? once=""
 	# a config this account cannot reach, first, for init and each add-source, whatever the exit (C3701), in
 	# C2728's form: the person's fix, never a re-run of the same command
-	if [ "${CONFIG_UNREACHABLE:-0}" -eq 1 ] && [ -z "$FAIL_NEXT" ]; then
-		FAIL_NEXT="the config $CONFIG is in a folder this account cannot search (not checked: this account cannot reach it: Permission denied): opening that folder to this account, or setting AGENTSYNC_CONFIG to a config it can reach where the person starts their shell, is the person's, not a step for the agent, so show them the error and go on to the report; once it is fixed, the next run is: $SELF$RERUN_ARGS"
+	if [ "${CONFIG_UNREACHABLE:-0}" -eq 1 ]; then
+		second_stop_words ""
+		FAIL_NEXT="the config $CONFIG is in a folder this account cannot search (not checked: this account cannot reach it: Permission denied$SECOND): opening that folder to this account, or setting AGENTSYNC_CONFIG to a config it can reach where the person starts their shell, is the person's, not a step for the agent, so show them the error and go on to the report; $ONCE, the next run is: $SELF$RERUN_ARGS"
 	fi
-	if [ "$rc" -eq 78 ] && [ -z "$FAIL_NEXT" ]; then
+	if [ "$rc" -eq 78 ] && [ "${CONFIG_UNREACHABLE:-0}" -eq 0 ]; then
 		if [ -n "$(synced_count)" ]; then
 			second_stop_words ""
 			FAIL_NEXT="the config $CONFIG loads, but agentsync refuses a value in it or in policy.toml beside it (the configuration error above names the file; ~/.local/bin/agentsync status prints it again$SECOND): fixing it is the person's, not a step for the agent, so show them the error and go on to the report; $ONCE, the next run is: $SELF$RERUN_ARGS"

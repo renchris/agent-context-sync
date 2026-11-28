@@ -17542,14 +17542,15 @@ def test_every_config_failed_next_that_waits_for_a_fix_names_the_stop_that_follo
     body = text.split("\nconfig_failed() {", 1)[1].split("\n}\n", 1)[0]
     assert "once it is fixed, the next run is" not in body
     nexts = [ln for ln in body.splitlines() if 'FAIL_NEXT="' in ln and "$ONCE, the next run is: " in ln]
-    assert len(nexts) == 10, nexts  # B13 round 47 C3236: the docs repo that is not a folder
+    # B13 round 47 C3236: the docs repo that is not a folder; B13 round 49 C3701: a config it cannot reach
+    assert len(nexts) == 11, nexts
     assert (
         "$once, the next run is: " in body
         and "once it is settled" in body
         and "once both are settled" in body
     )
     assert all("$SECOND)" in ln for ln in nexts), nexts
-    assert body.count('second_stop_words "') == 11, "each branch asks, once, before its words"
+    assert body.count('second_stop_words "') == 12, "each branch asks, once, before its words"
     hbmode = next(ln for ln in body.splitlines() if "so the fix is the agent's first" in ln)
     assert "$SECOND)" in hbmode and "$ONCE" not in hbmode, hbmode
 
