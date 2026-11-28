@@ -542,6 +542,53 @@ def test_a_failing_item_is_a_row_not_a_crash(
     assert [c.path for c in retry.changes] == [f"mirror/{SID}/projects/sample.pdf.md"]
 
 
+def test_a_failed_fetch_quotes_the_name_so_the_report_cuts_it_whole_ruling_232(
+    sample_config: Config,
+    local_source_dir: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """B13 round 49 ruling 232 (C3634 with C3646; privacy): the fetch warning, ``<sid>: fetch of %s failed``,
+    and the sync's ``<rel_path>: <error>`` line put the name in raw, so a ``: `` inside it (a mail subject
+    ``RE: Fabrikam acquisition: draft terms``) was read by the report's cut as a field break and the middle
+    of the name reached the report. Both name it quoted (``%r``): the report's quoted-span pass cuts it whole,
+    from the cycle's own lines to the report's."""
+    name = "RE: Fabrikam acquisition: draft terms.txt"
+    (local_source_dir / "projects" / name).write_text("terms\n", encoding="utf-8")
+    real_fetch = LocalArm.fetch
+
+    def fetch(self: LocalArm, item: Any, dest_dir: Path, budget: Any) -> Any:
+        if item.name == name:
+            raise OSError(5, "Input/output error")
+        return real_fetch(self, item, dest_dir, budget)
+
+    monkeypatch.setattr(LocalArm, "fetch", fetch)
+    with caplog.at_level(logging.WARNING, "agentsync"):
+        report = run(sample_config)
+    rel = f"projects/{name}"
+    [error] = [e for e in report.sources[0].errors if "Fabrikam" in e]
+    assert error == f"{rel!r}: OSError: [Errno 5] Input/output error", error
+    [warned] = [r.getMessage() for r in caplog.records if "fetch of" in r.getMessage()]
+    assert warned == f"{SID}: fetch of {rel!r} failed: [Errno 5] Input/output error", warned
+    for said in (f"2026-11-28 10:00:00,000 WARNING agentsync.cycle: {warned}", f"    error: {error}"):
+        cut = setup_report._scrub_item_paths(said)
+        assert "Fabrikam" not in cut and "draft" not in cut and "'<path>'" in cut, cut
+
+
+def test_a_long_quoted_name_keeps_its_closing_quote_when_its_line_is_cut_ruling_232() -> None:
+    """B13 round 49 ruling 232 (lane RA's find): ``_one_line`` cut an error line at 300 characters, so a long
+    rel_path given ``!r`` lost its closing quote, the report's quoted-span pass did not match, and the part of
+    the name before its first ``: `` printed in clear. The cut falls after a leading quoted name, which stays
+    whole, and the report cuts it whole."""
+    rel = "Zephyr Kestrel: Board Papers/" + "Contoso quarterly minutes " * 12 + "/minutes.docx"
+    said = cycle_mod._one_line(f"{rel!r}: MaterialiseError: " + "x " * 200)
+    assert said == repr(rel) + "…", said  # the cut falls right after the name's closing quote
+    assert cycle_mod._one_line("a" * 400).endswith("…") and len(cycle_mod._one_line("a" * 400)) == 300
+    cut = setup_report._scrub_item_paths(f"    error: {said}")
+    assert "Zephyr" not in cut and "Kestrel" not in cut and "'<path>'" in cut, cut
+    assert cycle_mod._one_line(f"{rel!r}") == repr(rel)  # a line that is all name keeps it, no mark
+
+
 def test_lock_held_raises_lock_held_error(sample_config: Config) -> None:
     lock = SingleWriterLock(sample_config.state_paths.lock, "other")
     lock.acquire()
@@ -3850,7 +3897,7 @@ def test_an_image_read_by_ocr_keeps_its_page_once_it_is_online_only_whatever_que
     [rep] = named.sources
     assert (named.exit_code, named.commit_sha, fetched) == (0, None, [])
     assert rep.alarms == (
-        f"{SITE_PLAN}: an online-only image is not downloaded for OCR; its page is kept as it was",
+        f"{SITE_PLAN!r}: an online-only image is not downloaded for OCR; its page is kept as it was",
     )
     assert _mirror_bytes(sample_config, SITE_PLAN) == before and len(reads(engine.helper)) == 1
     row = _file_rows(sample_config)[SITE_PLAN]
@@ -5227,7 +5274,7 @@ def test_a_file_whose_converter_could_not_start_is_converted_once_it_starts(
         report = run(broken)
         assert (rel in fetched) is (n == 0), "nothing reads its bytes while pandoc cannot start"
         [error] = [e for s in report.sources for e in s.errors]
-        assert error.startswith(f"{rel}: conversion failed: converter unavailable: "), error
+        assert error.startswith(f"{rel!r}: conversion failed: converter unavailable: "), error
         with Manifest(sample_config.state_paths.db) as m:
             row = m.item_by_path(SID, rel)
         assert row is not None and row.last_verdict is Verdict.ERROR, row
@@ -5348,9 +5395,11 @@ def test_a_waiting_stubs_error_line_names_why_its_converter_cannot_start_now(
         )
 
     [first] = [e for s in run(missing("contoso-first")).sources for e in s.errors]
-    assert first.startswith(f"{rel}: conversion failed: converter unavailable: ") and "contoso-first" in first
+    assert (
+        first.startswith(f"{rel!r}: conversion failed: converter unavailable: ") and "contoso-first" in first
+    )
     [second] = [e for s in run(missing("contoso-second")).sources for e in s.errors]
-    assert second.startswith(f"{rel}: conversion failed: converter unavailable: "), second
+    assert second.startswith(f"{rel!r}: conversion failed: converter unavailable: "), second
     assert "contoso-second" in second and "contoso-first" not in second, second
     assert "contoso-first" in _quarantine_reason(sample_config, rel), "the stub's row keeps its reason"
 
@@ -5476,7 +5525,7 @@ def test_a_converter_that_answers_after_failing_to_start_counts_no_ocr_failure(
     report = run(sample_config)
     assert failed, "convert_file's version() failed once"
     [error] = [e for s in report.sources for e in s.errors]
-    assert error.startswith(f"{rel}: conversion failed: converter unavailable: pandoc timed out"), error
+    assert error.startswith(f"{rel!r}: conversion failed: converter unavailable: pandoc timed out"), error
     record = _run_record(sample_config)
     assert not {"ocr_failed", "ocr_without_budget", "ocr_without_down"} & set(record), record
     run(sample_config)

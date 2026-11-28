@@ -860,8 +860,31 @@ def _rescreen_suffixes(pending: str | None) -> Sequence[str]:
 
 
 def _one_line(text: str, limit: int = 300) -> str:
+    """``text`` on one line, cut to ``limit`` characters with ``…``; a quoted name that leads it (a rel_path
+    given ``!r``) is kept whole, the cut falling after it, so the report's quoted-span pass still finds its
+    closing quote and cuts the name whole (B13 round 49 ruling 232, lane RA's find: a long name lost its
+    closing quote and the part before its first ``: `` reached the report)."""
     flat = " ".join(str(text).split())
-    return flat if len(flat) <= limit else flat[: limit - 1] + "…"
+    if len(flat) <= limit:
+        return flat
+    keep = max(limit - 1, _leading_quoted(flat))
+    return flat if keep >= len(flat) else flat[:keep] + "…"
+
+
+def _leading_quoted(text: str) -> int:
+    """The length of the quoted span ``text`` opens with, its closing quote included (a repr's: a backslash
+    escapes the next character), else 0."""
+    if not text or text[0] not in "'\"":
+        return 0
+    at = 1
+    while at < len(text):
+        if text[at] == "\\":
+            at += 2
+            continue
+        if text[at] == text[0]:
+            return at + 1
+        at += 1
+    return 0
 
 
 def _scope_change_alarm(count: int) -> str:
@@ -6826,7 +6849,7 @@ class _Cycle:
                 if _manifest_unreadable(exc):  # the manifest's damage is no recording's
                     raise
                 log.warning("%s: a recording's read failed (%s)", sid, type(exc).__name__)
-                acc.errors.append(_one_line(f"{row.rel_path}: {type(exc).__name__}: {exc}"))
+                acc.errors.append(_one_line(f"{row.rel_path!r}: {type(exc).__name__}: {exc}"))
                 self.manifest.set_verdict(sid, stable, Verdict.MAYBE_CHANGED)
                 self._recording_failed(src, row, acc)
             else:
@@ -7358,7 +7381,8 @@ class _Cycle:
         self.manifest.set_verdict(row.source_id, row.stable_id, settled)
         if self.forced_paths and not self._recording(row.name):
             acc.alarms.append(
-                f"{row.rel_path}: an online-only image is not downloaded for OCR; its page is kept as it was"
+                f"{row.rel_path!r}: an online-only image is not downloaded for OCR; its page is kept as it "
+                "was"
             )
 
     def _keeps_ocr_page(
@@ -7627,7 +7651,7 @@ class _Cycle:
                 self.manifest.set_state(sid, stable, row.state, HYDRATION_REFUSED)
             acc.deferred_ids.add(stable)
             acc.deferred_online_ids.add(stable)
-            acc.alarms.append(f"{row.rel_path}: hydration refused by the OS ({exc}); deferred")
+            acc.alarms.append(f"{row.rel_path!r}: hydration refused by the OS ({exc}); deferred")
             return
         except AuthRequiredError:
             raise
@@ -7639,8 +7663,10 @@ class _Cycle:
         except Exception as exc:  # per-item failure: a row, never a crash of the source
             self.manifest.set_verdict(sid, stable, Verdict.ERROR)
             acc.settle(stable, Verdict.ERROR)
-            acc.errors.append(_one_line(f"{row.rel_path}: {type(exc).__name__}: {exc}"))
-            log.warning("%s: fetch of %s failed: %s", sid, row.rel_path, exc)
+            acc.errors.append(_one_line(f"{row.rel_path!r}: {type(exc).__name__}: {exc}"))
+            # the name quoted (%r), so a ": " inside it (a mail subject) is never read as a field break by
+            # the report's cut, and a newline in a local name is escaped (B13 round 49 ruling 232, C3634)
+            log.warning("%s: fetch of %r failed: %s", sid, row.rel_path, exc)
             return
         try:
             self._after_fetch(src, row, fetched, acc)
@@ -7687,7 +7713,7 @@ class _Cycle:
         cap = self.budget_bytes if self.budget_bytes is not None else src.max_materialise_bytes
         if online_only and size > cap:
             acc.alarms.append(
-                f"{row.rel_path}: online-only, {size} bytes exceeds the per-cycle budget ({cap}); raise "
+                f"{row.rel_path!r}: online-only, {size} bytes exceeds the per-cycle budget ({cap}); raise "
                 f"max_materialise_bytes or run `{skill.AGENTSYNC_BIN} materialise --budget BYTES PATH`"
             )
 
@@ -8184,7 +8210,7 @@ class _Cycle:
         key = (row.source_id, row.stable_id)
         if key not in self._waiting_ids:
             self._waiting_ids.add(key)
-            acc.errors.append(_one_line(f"{row.rel_path}: {now}"))
+            acc.errors.append(_one_line(f"{row.rel_path!r}: {now}"))
             acc.converter_waiting += 1
             self._tally["converter_waiting"] += 1
         return True
@@ -8429,7 +8455,7 @@ class _Cycle:
             self.manifest.set_state(sid, stable, RowState.QUARANTINED, reason)
             self.manifest.set_verdict(sid, stable, Verdict.ERROR)  # not cached: retried next cycle
             acc.settle(stable, Verdict.ERROR)
-            acc.errors.append(_one_line(f"{row.rel_path}: {full}"))
+            acc.errors.append(_one_line(f"{row.rel_path!r}: {full}"))
         else:
             self.manifest.set_state(sid, stable, RowState.QUARANTINED, reason)
             self.manifest.set_verdict(sid, stable, Verdict.QUARANTINED)

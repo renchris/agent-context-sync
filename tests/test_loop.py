@@ -4987,7 +4987,7 @@ def test_a_purge_leaves_the_purged_files_name_in_neither_state_md_nor_its_carrie
     with monkeypatch.context() as mp:
         mp.setattr(cycle_module, "convert_file", failing)
         cli.main(["sync", "--config", cfg])
-    shown = "error: `Contoso Layoffs Plan.txt: conversion failed: x`"
+    shown = "error: `'Contoso Layoffs Plan.txt': conversion failed: x`"  # the name quoted (ruling 232)
 
     def section(sid: str) -> list[str]:
         return (
