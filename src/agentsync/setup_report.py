@@ -16223,6 +16223,31 @@ words: the outcome counted both FAILs unexpected and scored the attempt worked w
 _DOCS_NOT_FOLDER_UNCHECKED = " (not checked: the docs repo path is not a folder)"
 """An older doctor's docs_repo.permissions FAIL beside it: lane B's doctor gives that check ``not checked: the
 docs repo path is not a folder (see docs_repo.git)`` there (B13 round 48 C3529, C3545)."""
+STATE_NOT_MADE_YET = (
+    " (not made yet: step 2 stopped on the docs path; its re-run after the person's fix makes it)"
+)
+"""A state_dir warn in the docs-path bucket (:data:`_DOCS_NOT_FOLDER_WORDS`), when the report's own lstat of
+the state folder finds nothing there (:func:`_state_dir_missing`): init raises on the docs path before it
+makes the state folder, so a failed none leaves doctor's warn, which no other bucket takes (B13 round 49
+C3723). Never in ``fails``: the outcome is unchanged. A state folder that is there (shut, another account's,
+at 0755) keeps its own line."""
+
+
+def _state_dir_missing(c: Config | None) -> bool:
+    """Whether the state folder of ``c`` is missing by the report's own lstat (FileNotFoundError): not a
+    folder that is shut, another account's or too open, nor anything :func:`_not_a_folder_at` finds (B13
+    round 49 C3723). Any other error, or no config, says no."""
+    if c is None:
+        return False
+    try:
+        os.lstat(expand(c.state_paths.root))
+    except FileNotFoundError:
+        return True
+    except (OSError, ValueError, AccountHomeError):
+        return False
+    return False
+
+
 _STATE_NOT_FILE_WORDS = "from the state file that is not a file"
 """The Doctor line's bucket for something other than a file where the manifest belongs (B13 round 22 Z12; B13
 round 25 ruling 12, D23, D78): the person's, as Doctor's state_dir.manifest FAIL and the report's other lines
@@ -17400,6 +17425,11 @@ def _sort_doctor(r: _Run, runs: Sequence[InstallRun]) -> _DoctorSort:
             whose_words = _PERSONS if name == "docs_repo.git" else _DOCS_NOT_FOLDER_UNCHECKED
             from_docs_notfolder.append(f"{name} {tag}{whose_words}")
             fails.append((name, _DOCS_NOT_FOLDER_WORDS))
+            continue
+        # B13 round 49 C3723: a failed none's state_dir warn beside it, the folder not made yet (init raised
+        # on the docs path before its mkdir), by the report's own lstat; never a FAIL: the outcome unchanged
+        if docs_notfolder and tag == "warn" and name == "state_dir" and _state_dir_missing(r.config):
+            from_docs_notfolder.append(f"{name} {tag}{STATE_NOT_MADE_YET}")
             continue
         if tag == "FAIL" and name in signed_out:  # B13 round 13 O13: the stop's, not unexpected
             from_stop.append(name)

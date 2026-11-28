@@ -51195,6 +51195,23 @@ agent-name clause for a configured folder, and drop the Agent: line clause while
 Tests: `test_a_coding_agent_folder_inside_a_configured_source_is_no_folder_no_source_syncs_c3693` (the ALLMARKED
 shape), and the X18 tests in the new words.
 
+**A failed none's state_dir warn is filed beside the docs FAIL as not made yet** (C3723; the round 49 rulings' report
+cluster; `agentsync.setup_report`; makes worse False). With a file at the docs path, or a docs path whose folder
+above it this account cannot write, `agentsync init` raises on the docs path (`gitops.ensure_repo`) before it makes
+the state folder, and status warns `state_dir ... does not exist; the first sync creates it` (true: even a sync
+that fails on the docs path makes the folder, so doctor's words stay). The Summary's doctor line read `from the docs
+repo path that is not a folder or cannot be created (1 check): docs_repo.git FAIL (the person's; see Doctor) ·
+unexpected 1: state_dir warn`: no bucket took the warn. `_sort_doctor` files it in the docs-path bucket as
+`state_dir warn (not made yet: step 2 stopped on the docs path; its re-run after the person's fix makes it)`
+(`setup_report.STATE_NOT_MADE_YET`) only when the report's own docs read (`_docs_repo_not_folder`) says not a
+folder or uncreatable and its own lstat of the state folder raises FileNotFoundError (`_state_dir_missing`), never
+into `fails`, so the outcome is unchanged; a state folder that is there (shut, another account's, at 0755) keeps
+its own line, and a docs folder keeps the warn unexpected. Test:
+`test_a_failed_nones_state_dir_warn_is_filed_beside_the_docs_fail_as_not_made_yet_c3723` (real init then the
+report: a docs file and an uncreatable docs path read `(2 checks)` and `unexpected 0`; a docs folder with the state
+folder moved away keeps the warn unexpected; a docs file beside a state folder at 0755 keeps that FAIL in its own
+bucket).
+
 ### 16.302 Round 49: the installer: every spelling a folder has had registered, a bare path inside a held folder refused, a status held only by the land gate lets the re-run sync, the logs read as the agentsync report reads them with no FIFO waited on, and C2060 waits on the operator's settings step (2026-11-28, wave B13 round 49 lane RB)
 
 Reserved for round 49 lane RB of B13.

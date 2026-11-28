@@ -22015,6 +22015,71 @@ def test_the_on_disk_reads_of_the_gone_and_sign_in_buckets_are_bounded_c3677(
         }
 
 
+@pytest.mark.parametrize("case", ["docs-file", "docs-uncreatable", "docs-folder", "state-0755"])
+def test_a_failed_nones_state_dir_warn_is_filed_beside_the_docs_fail_as_not_made_yet_c3723(
+    tmp_path: Path, case: str
+) -> None:
+    """B13 round 49 C3723: with a file at the docs path (or a docs path whose folder above it this account
+    cannot write), ``agentsync init`` exits 1 on the docs path before it makes the state folder, and real
+    status warns ``state_dir ... does not exist; the first sync creates it``, which the report filed as
+    ``unexpected 1: state_dir warn`` beside the docs FAIL's bucket. By the report's own lstat of the state
+    folder (missing), the warn joins that bucket as not made yet, never a FAIL, so the outcome is unchanged.
+    Controls: a docs folder with the state folder missing keeps the warn unexpected, and a docs file beside a
+    state folder at 0755 keeps that FAIL in its own bucket, never the docs path's."""
+    if case == "docs-uncreatable" and os.geteuid() == 0:
+        pytest.skip("root writes a folder at mode 0500")
+    home = Path.home()
+    cfg = home / "agent-context" / "sources.toml"
+    cfg.parent.mkdir(parents=True, exist_ok=True)
+    docs = home / "agent-context" / "docs"
+    locked = home / "Locked"
+    if case == "docs-uncreatable":
+        locked.mkdir(mode=0o700)
+        docs = locked / "docs"
+        cfg.write_text(f'[agentsync]\ndocs_repo = "{docs}"\n', encoding="utf-8")
+        locked.chmod(0o500)
+    elif case in ("docs-file", "state-0755"):
+        docs.write_text("not a folder\n", encoding="utf-8")
+    state = setup_report.default_state_dir()
+    try:
+        rc = cli.main(["init", "--config", str(cfg)])
+        assert rc == (0 if case == "docs-folder" else 1), rc
+        if case == "docs-folder":
+            state.rename(state.with_name("moved-state"))
+        if case == "state-0755":
+            state.mkdir(parents=True, mode=0o755)
+            state.chmod(0o755)
+        assert state.exists() == (case == "state-0755"), case
+        setup = home / "agent-context" / "setup"
+        setup.mkdir(mode=0o700, exist_ok=True)
+        (setup / "install.log").write_text(_R202_LOGS["f-fail0-h"][0], encoding="utf-8")
+        _rc, text, _ = report(tmp_path, cfg)
+    finally:
+        if locked.exists():
+            locked.chmod(0o700)
+    summary = section(text, "Summary")
+    line = _line(summary, "- doctor: ")
+    outcome = _line(summary, "- **outcome")
+    warn = f"state_dir warn{setup_report.STATE_NOT_MADE_YET}"
+    if case in ("docs-file", "docs-uncreatable"):
+        assert (
+            f" · {setup_report._DOCS_NOT_FOLDER_WORDS} (2 checks): docs_repo.git FAIL "
+            f"(the person's; see Doctor), {warn} · unexpected 0" in line
+        ), line
+        assert line.startswith("- doctor: 1 FAIL, 1 warn "), line
+        assert "unexpected doctor" not in outcome and "2 doctor FAIL" not in outcome, outcome
+    elif case == "docs-folder":
+        assert setup_report.STATE_NOT_MADE_YET not in text, line
+        assert "state_dir warn" in line.split(" · unexpected ", 1)[1], line
+    else:  # a state folder at 0755 is there: its FAIL keeps its own bucket, never the docs path's
+        assert setup_report.STATE_NOT_MADE_YET not in text, line
+        assert (
+            f" · {setup_report._DOCS_NOT_FOLDER_WORDS} (1 check): docs_repo.git FAIL (the person's; see "
+            "Doctor) · " in line
+        ), line
+        assert "state_dir FAIL (the agent's; see Doctor)" in line, line
+
+
 def test_docs_repo_permissions_is_filed_only_when_it_names_the_docs_path_c3529(
     fake_mac: dict[str, Path],
 ) -> None:
