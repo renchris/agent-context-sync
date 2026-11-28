@@ -51138,6 +51138,16 @@ line and Items; mode 000 skipped as root),
 `test_an_install_log_at_mode_000_is_not_read_never_a_log_with_no_run_c3617`, and the C3404 reader table's
 dangling-link and link-through-a-file rows, which `read_friction` now raises.
 
+**The C3436 words say only an older install.sh wrote a `~name` log** (C3606; ruling 240; `agentsync.setup_report`;
+words only). The comment beside `_build_redactor`'s cut-only read of a refused `$AGENTSYNC_SETUP_LOG`, and the
+docstring of `test_a_refused_setup_log_gives_no_fact_from_a_working_directory_file_and_still_cuts_c3436`, said
+install.sh writes a `~name` value as that literal relative path, which no install.sh since C3468 does (`log_refused`
+guards `log_at`, `finish_setup_log` and `friction_append`). Both now say an install.sh older than C3468 wrote it, a
+log that outlives that installer, which is why the read stays (C3436, makes worse True for gating it); the read and
+every assertion are unchanged. Test:
+`test_the_c3436_words_say_only_an_older_install_sh_wrote_a_tilde_name_log_c3606` (the comment's source and the
+docstring).
+
 ### 16.302 Round 49: the installer: every spelling a folder has had registered, a bare path inside a held folder refused, a status held only by the land gate lets the re-run sync, the logs read as the agentsync report reads them with no FIFO waited on, and C2060 waits on the operator's settings step (2026-11-28, wave B13 round 49 lane RB)
 
 Reserved for round 49 lane RB of B13.

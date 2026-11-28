@@ -32920,8 +32920,8 @@ def test_a_refused_setup_log_gives_no_fact_from_a_working_directory_file_and_sti
     `AGENTSYNC_SETUP_LOG=~kestrel/install.log` is a relative path, so a real `./~kestrel/install.log` gave the
     install-source line its commit while the Summary said the log was not read, and the Installer section
     said it had no install.sh lines. Every fact reader names the refusal and reads nothing; the redactor's
-    cut-only read stays (install.sh writes that literal path itself), so a friction mention of a folder only
-    that log names is still cut."""
+    cut-only read stays (an install.sh older than C3468 wrote that literal path, and the log outlives it), so
+    a friction mention of a folder only that log names is still cut."""
     work = tmp_path / "work"
     (work / "~kestrel").mkdir(parents=True)
     monkeypatch.chdir(work)
@@ -32983,6 +32983,21 @@ def test_an_unknown_outcome_names_a_refused_log_as_not_read_c3403(
     as not read, and why; with nothing refused the old reason stands."""
     outcome = setup_report.compute_outcome(None, [], not_read=not_read)
     assert (outcome.kind, outcome.why) == ("unknown", why)
+
+
+def test_the_c3436_words_say_only_an_older_install_sh_wrote_a_tilde_name_log_c3606() -> None:
+    """B13 round 49 C3606 (ruling 240): the C3436 comment beside the redactor's cut-only read of a refused
+    install log, and its test's docstring, said in the present tense that install.sh writes a ``~name`` log
+    as that literal path, which no install.sh since C3468 does (log_refused guards log_at, finish_setup_log
+    and friction_append). The words say an older install.sh wrote it, the reason the cut-only read stays."""
+    comment = " ".join(inspect.getsource(setup_report._build_redactor).replace("#", " ").split())
+    held = test_a_refused_setup_log_gives_no_fact_from_a_working_directory_file_and_still_cuts_c3436
+    doc = " ".join((held.__doc__ or "").split())
+    assert "an install.sh older than C3468 wrote a ~name value as that literal relative path" in comment
+    assert "install.sh now writes none there (log_refused)" in comment
+    assert "install.sh writes a ~name value" not in comment
+    assert "an install.sh older than C3468 wrote that literal path, and the log outlives it" in doc, doc
+    assert "install.sh writes that literal path itself" not in doc, doc
 
 
 @pytest.mark.usefixtures("clean_doctor")

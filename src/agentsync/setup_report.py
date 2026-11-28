@@ -7069,9 +7069,11 @@ def _build_redactor(r: _Run) -> Redactor:
     # where this one printed it whole
     with contextlib.suppress(Exception):
         # B13 round 48 C3436 (ruling 228; makes worse True for gating it): read even when
-        # $AGENTSYNC_SETUP_LOG was refused. This read only adds cuts and prints nothing, and install.sh writes
-        # a ~name value as that literal relative path (bash expands no ~ inside a variable), so the file it
-        # reads can be the real log; every reader that prints a fact from the log checks setup_log_refused.
+        # $AGENTSYNC_SETUP_LOG was refused. This read only adds cuts and prints nothing, and an install.sh
+        # older than C3468 wrote a ~name value as that literal relative path (bash expands no ~ inside a
+        # variable), a log that outlives that installer, so the file it reads can be the real log; install.sh
+        # now writes none there (log_refused). Every reader that prints a fact from the log checks
+        # setup_log_refused. B13 round 49 C3606 (ruling 240): said in the past tense
         for comps, library in _logged_cloud_folders(r.install_log):
             for i, c in enumerate(comps):
                 if c in _GENERIC_FOLDERS or _agent_words(c):
