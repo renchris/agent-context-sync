@@ -15231,7 +15231,7 @@ _ROOT_BOTH = frozenset({"listable", "volume"})
 _ROOT_LISTABLE = frozenset({"listable"})
 
 
-def _source_root_unusable(root: Path) -> frozenset[str]:
+def _source_root_unusable(root: Path, *, inbox: bool = False) -> frozenset[str]:
     """Which of a [[source]]'s checks (``listable``, ``volume``) are the person's because its root is there
     but no folder this account can list (B13 round 48 C3513, ruling 226), as doctor's listable row reads it
     with the person's fix: both when it is not a folder (a file, a link to a file, a fifo, a dangling link,
@@ -15240,20 +15240,27 @@ def _source_root_unusable(root: Path) -> frozenset[str]:
     row there is ``not checked`` and a volume FAIL beside it is some other fault's (B13 round 48, the
     cross-vendor review of ruling 226). Nothing inside a File Provider tree is listed here, where a hidden
     Allow prompt holds it, and an EACCES there says no: an unreadable provider folder counts as signed in
-    (B13 round 12 N61), its FAILs unexpected. A looping link says no, as doctor gives it the generic
-    look-in-Finder fix, not the person's (the kept inbox's loop is :func:`_source_root_fails`' config test),
-    and so do a missing root (its own fix) and EPERM, macOS privacy's."""
+    (B13 round 12 N61), its FAILs unexpected. A looping link at a local source says no, as doctor gives it
+    the generic look-in-Finder fix, not the person's; at any other ``inbox`` source, its root or a folder
+    above it, ``listable`` alone, as doctor's row there reads "is not a folder" with the person's fix and its
+    volume row ``not checked`` (B13 round 49 C3651, C3658, doctor's C3511); the kept inbox's loop is
+    :func:`_source_root_fails`' config test. A missing root says no (its own fix), and so does EPERM, macOS
+    privacy's."""
     cloud = _cloud_parts(root) is not None
     refused = frozenset() if cloud else _ROOT_LISTABLE
     try:
         root.lstat()
-    except OSError as exc:  # a folder above refuses a search, or one above is a file
+    except OSError as exc:  # a folder above refuses a search, or one above is a file or loops
+        if inbox and exc.errno == errno.ELOOP:
+            return _ROOT_LISTABLE
         if exc.errno == errno.ENOTDIR:
             return _ROOT_BOTH
         return refused if exc.errno == errno.EACCES else frozenset()
     try:
         st = root.stat()
     except OSError as exc:  # a dangling link, a link through a file or into a folder that refuses a search
+        if inbox and exc.errno == errno.ELOOP:  # a link to itself, or two that point at each other
+            return _ROOT_LISTABLE
         if exc.errno in (errno.ENOENT, errno.ENOTDIR):
             return _ROOT_BOTH
         return refused if exc.errno == errno.EACCES else frozenset()
@@ -15299,7 +15306,7 @@ def _source_root_reads(r: _Run) -> dict[str, Callable[[], frozenset[str]]]:
             if kept_inbox_not_a_folder(c, src) is not None:
                 return _ROOT_BOTH
             assert src.path is not None
-            return _source_root_unusable(expand(src.path))
+            return _source_root_unusable(expand(src.path), inbox=src.kind is SourceKind.INBOX)
 
         reads[f"source\0{src.id}\0{src.path}"] = read
     return reads

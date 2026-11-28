@@ -49140,6 +49140,10 @@ FAIL, so the bucket reads `... (1 check): source.inbox.listable FAIL (the person
 line's `unexpected 2` is `unexpected 0`; a volume FAIL is filed beside listable only for a source whose volume probe
 still FAILs, such as a local root that is a link through a file (ENOTDIR), while a file, a link to a file or a fifo at
 a plain source's root keeps a probed `[ok]` UUID.
+Amended 2026-11-28, §16.301 C3651, C3658: a looping link at a local source stays unexpected, doctor giving it the
+generic look-in-Finder fix; one at any other `inbox` source's root, or a folder above that root that loops, is the
+person's, listable alone, as doctor's C3511 row reads it (`is not a folder`, the person's fix, its volume row `not
+checked`).
 
 **C3245's loop pin and C3288's rows bite on their own fixes** (C3473; ruling 206 and ruling 208;
 `tests/test_report_redaction.py`). With ae8f777c7's install.sh hunk reversed, all 8 rows of `test_the_shell_report_cuts_a_looped_inbox_links_target_c3245`
@@ -51054,6 +51058,23 @@ the run before it`, one index row either way),
 (`test_one_repeat_conversion_is_it_never_them` now one serve in run 5 or run 4,
 `test_repeat_conversions_part_reads_the_run_records_and_the_cache` `0 serves ...; and 4 cache entries`,
 `test_a_zero_byte_conversion_is_no_converter_cache_serve_c1821` `and 1 cache entry`).
+
+**A second inbox that loops is the person's on the Doctor line, listable alone** (C3651 with C3658; ruling 237;
+`agentsync.setup_report`; dated line at §16.295 C3513). Since C3511 doctor gives an `inbox` source other than the kept inbox whose root is a link to
+itself, one of two links that point at each other, or under a folder above it that loops, `<path> is not a folder` in
+its listable row with the person's fix (`other_inbox_not_a_folder_fix`) and an [ok] `not checked` volume row, while
+`_source_root_unusable` took ELOOP from its lstat or stat as no answer, so the Doctor line counted that FAIL
+unexpected and the outcome an unexpected doctor FAIL. `_source_root_reads` passes `inbox=` (the source's kind is
+`SourceKind.INBOX`), and ELOOP at an inbox source, from the root's lstat (a folder above loops) or its stat (the root
+loops), returns `_ROOT_LISTABLE` before any other errno test and before the cloud check: listable alone, as with a
+refused search, since a volume FAIL beside it is another fault's. A looping local source keeps no answer and stays
+unexpected, doctor's generic row (ruling 204); the report keys on the source's kind and errno, never on doctor's fix
+text, and lists nothing (no scandir in a File Provider tree, N61). The kept inbox's loop stays config's
+`kept_inbox_not_a_folder` test, both checks. C3513's paragraph takes a dated line. Tests: `test_setup_report.py`'s
+`test_a_looping_second_inbox_is_the_persons_listable_alone_c3658` (a link to itself, a two-link loop and a loop
+above, each at an `inbox` source, filed listable alone with nothing unexpected, and at a `local` source, unexpected,
+under a 20 s alarm), and `test_loop.py::test_a_second_inbox_that_loops_reads_not_a_folder_with_the_persons_fix_c3511`'s
+self-link and two-link rows, now also read by `_source_root_fails` and `_sort_doctor`.
 
 ### 16.302 Round 49: the installer: every spelling a folder has had registered, a bare path inside a held folder refused, a status held only by the land gate lets the re-run sync, the logs read as the agentsync report reads them with no FIFO waited on, and C2060 waits on the operator's settings step (2026-11-28, wave B13 round 49 lane RB)
 

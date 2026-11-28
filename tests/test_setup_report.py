@@ -21707,6 +21707,69 @@ def test_each_entry_kind_at_a_source_root_is_bucketed_as_doctor_says_it_c3513(ki
         assert sort.from_source_root == [] and len(sort.unexpected) == len(names), sort
 
 
+@pytest.mark.parametrize("layout", ["link to itself", "two-link loop", "loop above"])
+@pytest.mark.parametrize("kind", ["inbox", "local"])
+def test_a_looping_second_inbox_is_the_persons_listable_alone_c3658(kind: str, layout: str) -> None:
+    """B13 round 49 C3651 with C3658 (ruling 237): a second ``inbox`` source whose root is a link to itself,
+    one of two links that point at each other, or under a folder above it that loops, reads ``is not a
+    folder`` in doctor's listable row with the person's fix and an [ok] volume row (C3511), while the report
+    read the loop as no answer and counted that FAIL unexpected. It is filed listable alone, the person's;
+    a ``local`` source looping the same way keeps doctor's generic look-in-Finder row and stays unexpected."""
+    import signal  # noqa: PLC0415 - as the C3513 test above imports it
+
+    home = Path.home()
+    area = home / "Contoso area"
+    root = area / "drop" if layout == "loop above" else home / "Contoso drop"
+    other = home / "Contoso other"
+    cfg = home / "contoso.toml"
+    cfg.write_text(
+        f"[agentsync]\ndocs_repo = {toml_string(str(home / 'agent-context' / 'docs'))}\n\n"
+        f'[[source]]\nid = "contoso-drop"\nkind = "{kind}"\npath = {toml_string(str(root))}\n',
+        encoding="utf-8",
+    )
+    if layout == "link to itself":
+        root.symlink_to(root.name)
+    elif layout == "two-link loop":
+        other.symlink_to(root)
+        root.symlink_to(other)
+    else:
+        area.symlink_to(area.name)
+
+    def hung(_signum: int, _frame: object) -> None:
+        raise TimeoutError(f"_source_root_fails hung on {kind} {layout}")
+
+    old = signal.signal(signal.SIGALRM, hung)
+    signal.alarm(20)
+    try:
+        config = load_config(cfg)
+        src = next(s for s in config.sources if s.id == "contoso-drop")
+        assert (src.kind is SourceKind.INBOX) is (kind == "inbox")
+        rows = {c.name: c for c in doctor._check_local_source(config, src, Path(sys.executable))}
+        fails = [c for c in rows.values() if not c.ok and c.severity is doctor.Severity.ERROR]
+        r = setup_report._Run(cfg, setup_report.ReportHooks(), 12.0)
+        r.facts.doctor = Counter({"FAIL": len(fails)})
+        r.facts.doctor_problems = [("FAIL", c.name, f"{c.detail} (fix: {c.fix})") for c in fails]
+        got = setup_report._source_root_fails(r)
+        sort = setup_report._sort_doctor(r, [])
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, old)
+    listable = rows["source.contoso-drop.listable"]
+    assert [c.name for c in fails] == ["source.contoso-drop.listable"], fails
+    if kind == "inbox":
+        assert listable.detail.endswith(" is not a folder"), listable
+        assert listable.fix == doctor.other_inbox_not_a_folder_fix(config, src), listable
+        assert doctor.is_persons_fix(listable.fix), listable
+        assert rows["source.contoso-drop.volume"].ok, rows
+        assert got == {"source.contoso-drop.listable"}, got
+        assert sort.unexpected == [] and len(sort.from_source_root) == 1, sort
+        assert sort.from_source_root[0].startswith("source.contoso-drop.listable FAIL "), sort
+    else:
+        assert "is not a" not in listable.detail and not doctor.is_persons_fix(listable.fix or ""), listable
+        assert got == set(), got
+        assert sort.from_source_root == [] and sort.unexpected == ["source.contoso-drop.listable FAIL"], sort
+
+
 def test_a_docs_repo_path_that_is_not_a_folder_is_the_persons_c3529(
     fake_mac: dict[str, Path], tmp_path: Path
 ) -> None:

@@ -3921,6 +3921,13 @@ def test_a_second_inbox_that_loops_reads_not_a_folder_with_the_persons_fix_c3511
     for row in rows.values():
         for words in ("Too many levels", "opens in Finder", "is a symlink", "does not exist", "is missing"):
             assert words not in row.detail + (row.fix or ""), row
+    # the report files that FAIL as doctor does: the person's, listable alone (B13 round 49 C3651, C3658)
+    r = setup_report._Run(cfg, setup_report.ReportHooks(), 12.0)
+    r.facts.doctor_problems = [("FAIL", listable.name, f"{listable.detail} (fix: {listable.fix})")]
+    with _bounded(60):
+        assert setup_report._source_root_fails(r) == {"source.zz-drop.listable"}
+        sort = setup_report._sort_doctor(r, [])
+    assert sort.unexpected == [] and len(sort.from_source_root) == 1, sort
 
 
 @pytest.mark.parametrize("entry", ["self-link", "two-link-loop"])
