@@ -658,7 +658,7 @@ def test_a_hand_edited_page_whose_name_holds_backticks_gives_its_whole_checkout_
     rel = "mirror/source/projects/contoso-`draft`-plan.txt.md"
     word = "$'mirror/source/projects/contoso-\\140draft\\140-plan.txt.md'"
     assert gate["command"] == (
-        f"(umask 077 && git --literal-pathspecs -C {doctor._shell_path(repo)} checkout -- {word})"
+        f"(umask 077 && git --literal-pathspecs -C {doctor._shell_path(repo)} checkout HEAD -- {word})"
     ), gate
     assert gate["argv"] == ["/bin/sh", "-c", gate["command"]], gate
     assert f"``{rel}``: " in gate["when"] and f"`{gate['command']}`" in gate["when"], gate

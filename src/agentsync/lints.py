@@ -288,12 +288,27 @@ def _checkout_advice(repo: Path, path: str) -> str:
     ruling 212). Both paths are written as doctor writes a path in a fix, a backtick as :func:`_fix_word`
     writes it. ``--literal-pathspecs`` makes the page's name a path, never a glob: ``mirror/src/a[b].md`` put
     back ``mirror/src/ab.md`` too (B13 round 48 C3448, ruling 223). The finding keeps it as its ``command``
-    (B13 round 49 C3612 with C3644, ruling 239)."""
+    (B13 round 49 C3612 with C3644, ruling 239). It restores from HEAD, the index entry and the file in one
+    command: ``checkout --`` read the index, so a hand edit the person had staged (``git add``) came back as
+    the "restored" page (B13 round 49 C3663, ruling 236)."""
     return f"{_CHECKOUT_HEAD}{_fix_path(repo)}{_CHECKOUT_MID}{_fix_word(path)})"
 
 
+def _in_head(repo: Path, path: str) -> bool:
+    """Whether HEAD holds ``path`` (``git cat-file -e HEAD:<path>``), so the checkout has a copy to put back;
+    True when git cannot say, which keeps the command as before (B13 round 49 C3663)."""
+    try:
+        return gitops.run_git(repo, "cat-file", "-e", f"HEAD:{path}", check=False).returncode == 0
+    except AgentSyncError:
+        return True
+
+
+NO_COMMITTED_COPY = "it has no committed copy to put back, so this finding names no command"
+"""The hand-edit finding's tail for a page HEAD does not hold: no checkout is given, since one would fail with
+a pathspec error, and the gate step ends on its no-fix words (B13 round 49 C3663)."""
+
 _CHECKOUT_HEAD = "(umask 077 && git --literal-pathspecs -C "
-_CHECKOUT_MID = " checkout -- "
+_CHECKOUT_MID = " checkout HEAD -- "
 """How :func:`_checkout_advice`'s command reads around its two words: the docs repo, then the page."""
 _CHMOD_600 = "chmod 600 "
 """How the unreadable page's command starts, its page's word after it (:func:`_unreadable_page`)."""
@@ -355,7 +370,8 @@ class FixGroup(NamedTuple):
 def fix_groups(findings: Sequence[LintFinding]) -> list[FixGroup]:
     """The commands of ``findings`` (those that have one), one per kind: every unreadable page's chmod as
     one ``chmod 600 <p1> <p2> ...``, then every hand-edited page's checkout in one docs repo as one
-    ``(umask 077 && git --literal-pathspecs -C <docs> checkout -- <p1> <p2> ...)``, each word as this module
+    ``(umask 077 && git --literal-pathspecs -C <docs> checkout HEAD -- <p1> <p2> ...)``, each word as this
+    module
     wrote it, a page named once; any other command as it is, in order. Never chmod and checkout joined with
     ``&&`` (B13 round 49 C3713, ruling 239: the step gave the first page's command only, so the agent fixed
     one page a run)."""
@@ -431,16 +447,19 @@ def _lint_one_page(repo: Path, path: str) -> list[LintFinding]:
         )
     rendered = data.get("rendered_sha256")
     if status is not PageStatus.DELETED and rendered is not None and not _body_matches(body, str(rendered)):
-        checkout = _checkout_advice(repo, path)
-        findings.append(
-            LintFinding(
-                "FRONTMATTER",
-                path,
-                f"{_HAND_EDITED}{top}/ is written only by agentsync (hand edit?); "
-                f"restore it with `{checkout}` {CHECKOUT_OWNER}",
-                command=checkout,
+        edited = f"{_HAND_EDITED}{top}/ is written only by agentsync (hand edit?); "
+        if _in_head(repo, path):
+            checkout = _checkout_advice(repo, path)
+            findings.append(
+                LintFinding(
+                    "FRONTMATTER",
+                    path,
+                    f"{edited}restore it with `{checkout}` {CHECKOUT_OWNER}",
+                    command=checkout,
+                )
             )
-        )
+        else:
+            findings.append(LintFinding("FRONTMATTER", path, edited + NO_COMMITTED_COPY))
     # A tombstone opens with the banner, then its heading (B13 round 4 Q9); one written before that opens
     # with the heading. Both are tombstones. A replaced page reads ``# [REPLACED]`` (B13 round 45 C2812); one
     # committed before it keeps ``# [NO LONGER PRODUCED]``, still a tombstone.

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import stat
 import subprocess
 import unicodedata
 from collections.abc import Callable
@@ -208,14 +209,22 @@ def test_page_without_frontmatter_or_with_unknown_keys(repo: Path) -> None:
     assert "converted_at" in found[0].message
 
 
+def _commit_all(repo: Path) -> None:
+    subprocess.run(["git", "-C", str(repo), "add", "-A"], check=True, capture_output=True)
+    who = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
+    subprocess.run(["git", "-C", str(repo), *who, "commit", "-qm", "pages"], check=True, capture_output=True)
+
+
 def test_hand_edited_body_is_blocking(repo: Path) -> None:
+    write(repo, "mirror/src/a.docx.md", page())
+    _commit_all(repo)  # HEAD holds the page, so the checkout has a copy to put back (C3663)
     write(repo, "mirror/src/a.docx.md", page().replace("hello", "hello, edited by an agent"))
     [finding] = lints.lint_mirror_frontmatter(repo)
     assert finding.blocking and "rendered_sha256" in finding.message
     # B13 round 47 C3226, ruling 212: git writes the page under the shell's umask, so the command sets 077
     # B13 round 48 C3448, ruling 223: the page's name is a literal pathspec, never a glob
     command = (
-        f"(umask 077 && git --literal-pathspecs -C {doctor._shell_path(repo)} checkout -- "
+        f"(umask 077 && git --literal-pathspecs -C {doctor._shell_path(repo)} checkout HEAD -- "
         "'mirror/src/a.docx.md')"
     )
     # B13 round 48 C3421, ruling 223: the checkout names its owner and what it discards
@@ -245,6 +254,45 @@ def test_the_checkout_puts_back_only_the_page_it_names_c3448(repo: Path) -> None
     subprocess.run(["/bin/sh", "-c", command], check=True, capture_output=True)
     assert (repo / "mirror/src/a[b].md").read_text(encoding="utf-8") == page()
     assert (repo / "mirror/src/ab.md").read_text(encoding="utf-8") == edited
+
+
+@pytest.mark.parametrize("how", ["staged", "staged then edited again"])
+def test_the_checkout_puts_back_heads_page_over_a_staged_hand_edit_c3663(repo: Path, how: str) -> None:
+    """B13 round 49 C3663 (ruling 236): the advised ``checkout -- <page>`` read the index, so a hand edit the
+    person had staged (``git add``) came back as the "restored" page and the gate blocked again. The command
+    restores from HEAD, the index entry and the file in one, umask 077 kept: run through ``sh -c`` it puts
+    back the committed page at mode 600, and the gate is clear."""
+    rel = "mirror/src/a.docx.md"
+    write(repo, rel, page())
+    _commit_all(repo)
+    write(repo, rel, page().replace("hello", "hello, staged edit"))
+    subprocess.run(["git", "-C", str(repo), "add", rel], check=True, capture_output=True)
+    if how != "staged":
+        write(repo, rel, page().replace("hello", "hello, staged edit, then an unstaged one"))
+    [finding] = lints.lint_mirror_frontmatter(repo)
+    assert finding.command is not None and " checkout HEAD -- " in finding.command, finding
+    subprocess.run(["/bin/sh", "-c", finding.command], check=True, capture_output=True)
+    assert (repo / rel).read_text(encoding="utf-8") == page()
+    assert stat.S_IMODE((repo / rel).stat().st_mode) == 0o600
+    assert lints.lint_mirror_frontmatter(repo) == []
+    staged = subprocess.run(
+        ["git", "-C", str(repo), "diff", "--cached", "--name-only"],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    assert staged.stdout == ""
+
+
+def test_a_hand_edited_page_head_never_held_names_no_command_c3663(repo: Path) -> None:
+    """B13 round 49 C3663: a page HEAD does not hold has no copy to put back, so the checkout would fail
+    with a pathspec error; the finding names no command and says why, and the gate step ends on its no-fix
+    words."""
+    write(repo, "mirror/src/a.docx.md", page().replace("hello", "hello, edited by an agent"))
+    [finding] = lints.lint_mirror_frontmatter(repo)
+    assert finding.blocking and finding.command is None, finding
+    assert finding.message.endswith(lints.NO_COMMITTED_COPY), finding.message
+    assert "`" not in finding.message
 
 
 def test_body_without_trailing_newline_hash_is_accepted(repo: Path) -> None:
@@ -799,7 +847,9 @@ def test_the_gates_fix_commands_are_the_findings_own_and_its_messages_whole_span
     finally:
         (repo / locked).chmod(0o600)
     assert found[edited].command == lints._checkout_advice(repo, edited)
-    assert found[edited].command.endswith(" checkout -- $'mirror/src/a-\\140b\\140.docx.md')"), found[edited]
+    assert found[edited].command.endswith(" checkout HEAD -- $'mirror/src/a-\\140b\\140.docx.md')"), found[
+        edited
+    ]
     assert found[locked].command == f"chmod 600 $'{repo}/mirror/src/c-\\140d\\140.docx.md'", found[locked]
     for rel in (edited, locked):
         command = found[rel].command

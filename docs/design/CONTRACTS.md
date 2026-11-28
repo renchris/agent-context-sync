@@ -49345,6 +49345,9 @@ Amended 2026-11-28, §16.303 C3612: the sync follows only when the first blockin
 (LintFinding.command, set by lints), never on a backtick span of its fix.
 Amended 2026-11-28, §16.303 C3713: with several blocking findings the step names every one's command, grouped
 (lints.fix_groups), the first 20 then `and N more`, and the sync only when each has a command.
+Amended 2026-11-28, §16.303 C3663: the checkout restores from HEAD, `(umask 077 && git --literal-pathspecs -C
+<docs_repo> checkout HEAD -- '<page>')`, the index entry and the file in one, so a staged hand edit is not put back as
+the page; a page HEAD does not hold gets no command (`lints.NO_COMMITTED_COPY`).
 
 **add-source never writes over a config link it cannot read** (C3469; ruling 225; data integrity; makes worse True
 for the not-found advice). add-source decided a fresh config by `exists()`, which follows a link, so it wrote the
@@ -51033,7 +51036,7 @@ status's fix gave the first page's command alone, so the agent fixed one page a 
 every blocking finding but CYCLE ones. One finding keeps C3227's words (its page and fix, then the sync only when it
 has a command). Several give one step: `lints.fix_groups` (a `lints.FixGroup` per kind: command, owner, pages)
 joins every unreadable page's chmod into one `chmod 600 <p1> <p2> ...` and every hand-edited page's checkout into
-one `(umask 077 && git --literal-pathspecs -C <docs> checkout -- <p1> <p2> ...)`, each page once, never chmod and
+one `(umask 077 && git --literal-pathspecs -C <docs> checkout HEAD -- <p1> <p2> ...)`, each page once, never chmod and
 checkout joined with `&&`; the clauses read ``restore the read bit of N page(s) with `<chmod>` (the person's or the
 agent's step; the content is untouched)`` and ``put back N hand-edited page(s) with `<checkout>` (the agent's step:
 it puts back agentsync's own page and discards only the hand edit)``. Past `loop.LAND_GATE_SHOWN` (20) findings the
@@ -51080,6 +51083,17 @@ block and a stale skill copy, status's NEXT is the skill's step (the order the s
 on) while Doctor's `last_run.land_gate` [FAIL] line still prints. Tests:
 `test_cli.py::test_a_page_both_unreadable_and_hand_edited_takes_its_chmod_then_its_checkout_c3656` and
 `test_status_after_a_blocked_sync_with_a_stale_skill_leads_with_the_skill_and_keeps_the_fail_c3659`.
+
+**The hand-edit checkout restores from HEAD** (C3663; ruling 236). `lints._checkout_advice` gave `checkout --
+'<page>'`, which reads the index, so a hand edit the person had staged (`git add`) came back as the "restored" page and
+the gate blocked again. It gives `(umask 077 && git --literal-pathspecs -C <docs_repo> checkout HEAD -- '<page>')`,
+the form `gitops.restore_from_head` uses, umask 077 and literal pathspecs kept, and `lints.fix_groups`' grouped
+checkout reads the same; `CHECKOUT_OWNER` is unchanged. A page HEAD does not hold (`git cat-file -e HEAD:<page>`,
+`lints._in_head`; True when git cannot say) gets no command: its finding ends `lints.NO_COMMITTED_COPY`, `it has no
+committed copy to put back, so this finding names no command`, and the gate step ends on its no-fix words. Tests:
+`test_lints.py::test_the_checkout_puts_back_heads_page_over_a_staged_hand_edit_c3663` (staged, and staged then edited
+again: run through `sh -c`, the page is HEAD's at mode 600, nothing staged, the gate clear) and
+`test_a_hand_edited_page_head_never_held_names_no_command_c3663`.
 
 ### 16.304 Round 49: the converters: every part of a message reaches its page as text or as an Attachments row, no control character in any field, a page published before C3532 and C3533 read again once (eml's emitter 1.1.6), and the speech seed on its own clock (2026-11-28, wave B13 round 49 lane E)
 

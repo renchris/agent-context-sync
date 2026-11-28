@@ -5325,7 +5325,9 @@ def test_the_gate_step_groups_every_pages_command_and_says_how_many_more_c3713()
     held = loop.land_gate_held([*_gate_findings(repo, 2, 1), LintFinding("CYCLE", "-", "cycle failed: x")])
     assert held is not None
     chmod = "chmod 600 '/tmp/contoso-docs/mirror/s/p00.md' '/tmp/contoso-docs/mirror/s/p01.md'"
-    checkout = "(umask 077 && git --literal-pathspecs -C '/tmp/contoso-docs' checkout -- 'mirror/s/q00.md')"
+    checkout = (
+        "(umask 077 && git --literal-pathspecs -C '/tmp/contoso-docs' checkout HEAD -- 'mirror/s/q00.md')"
+    )
     assert held == loop.HeldStep(
         "the land gate blocked this sync's commit (4 blocking findings, the BLOCKING lines above): "
         f"restore the read bit of 2 pages with `{chmod}` (the person's or the agent's step; the content is "
@@ -5337,7 +5339,7 @@ def test_the_gate_step_groups_every_pages_command_and_says_how_many_more_c3713()
     many = loop.land_gate_held(_gate_findings(repo, 0, 23))
     assert many is not None and many.sync and len(many.commands) == 1, many
     words = [f"'mirror/s/q{i:02}.md'" for i in range(20)]
-    assert many.commands[0].endswith(" checkout -- " + " ".join(words) + ")"), many
+    assert many.commands[0].endswith(" checkout HEAD -- " + " ".join(words) + ")"), many
     assert "'mirror/s/q20.md'" not in many.text
     assert many.text.endswith(
         "and 3 more: the BLOCKING lines above give each one's fix; then run `~/.local/bin/agentsync sync`"

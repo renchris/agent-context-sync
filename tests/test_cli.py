@@ -1043,7 +1043,7 @@ def test_status_names_the_finding_the_blocked_syncs_next_named_c3643(
     [sync_next] = [x for x in out if x.startswith(loop.NEXT_PREFIX)]
     # B13 round 49 C3713: the step names both, the page's checkout first, then the symlink's no-fix words
     assert "lines above): put back 1 hand-edited page with " in sync_next, sync_next
-    assert f"checkout -- '{rel}')" in sync_next and "; topics/escape: " in sync_next, sync_next
+    assert f"checkout HEAD -- '{rel}')" in sync_next and "; topics/escape: " in sync_next, sync_next
     with manifest_mod.Manifest(initialised.state_paths.db) as manifest:
         block = cycle_mod.LandGateBlock.from_meta(manifest.get_meta(cycle_mod.LAND_GATE_BLOCK_META))
     assert block is not None and (block.code, block.path, block.count) == ("FRONTMATTER", rel, 2), block
@@ -1089,7 +1089,9 @@ def test_a_blocked_run_names_every_page_and_command_in_every_output_c3713(
         locked.chmod(0o600)
     rel = edited.relative_to(repo).as_posix()
     chmod = f"chmod 600 {doctor._shell_path(locked)}"
-    checkout = f"(umask 077 && git --literal-pathspecs -C {doctor._shell_path(repo)} checkout -- '{rel}')"
+    checkout = (
+        f"(umask 077 && git --literal-pathspecs -C {doctor._shell_path(repo)} checkout HEAD -- '{rel}')"
+    )
     step = (
         "the land gate blocked this sync's commit (2 blocking findings, the BLOCKING lines above): "
         f"restore the read bit of 1 page with `{chmod}` (the person's or the agent's step; the content is "
@@ -1318,7 +1320,9 @@ def test_a_page_both_unreadable_and_hand_edited_takes_its_chmod_then_its_checkou
     assert [s["command"] for s in steps] == [chmod, "~/.local/bin/agentsync sync"], steps
     subprocess.run(steps[0]["argv"], check=True)
     second, steps = held()
-    checkout = f"(umask 077 && git --literal-pathspecs -C {doctor._shell_path(repo)} checkout -- '{rel}')"
+    checkout = (
+        f"(umask 077 && git --literal-pathspecs -C {doctor._shell_path(repo)} checkout HEAD -- '{rel}')"
+    )
     assert f"`{checkout}`" in second and chmod not in second, second
     assert [s["command"] for s in steps] == [checkout, "~/.local/bin/agentsync sync"], steps
     subprocess.run(steps[0]["argv"], check=True)
