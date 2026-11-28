@@ -51384,6 +51384,14 @@ setting AGENTSYNC_CONFIG to a config it can reach where the person starts their 
 for the agent, ...`. Test:
 `tests/test_install_oneshot.py::test_step_2_names_a_config_this_account_cannot_reach_as_the_persons_c3701`.
 
+**The shell leaves its own --source-local phrases whole beside a word-named folder** (C3682's shell half; ruling
+232, lane RA's agentsync-report half in §16.301). A configured folder named `leaves` was cut inside install.sh's
+own `--source-local leaves it so: setting a folder to live is` phrase, so the NEXT the shell report quoted from
+install.out read `--source-local <folder-N> it so:`. redact_stream's fuzzy cut leaves a match whole inside
+`--source-local ` and a CUT_SOURCE_LOCAL_KEPT row written out in full (HELD_INSIDE_TAIL's `leaves it so too` among
+them), as setup_report._in_fixed_phrase does, and cuts the word everywhere else; private only unchanged. Test:
+`tests/test_report_redaction.py::test_the_shell_leaves_its_own_source_local_phrase_whole_beside_a_word_named_folder_c3682`.
+
 
 ### 16.303 Round 49: a mirror page put back from the copy the run owns, a blocked or failed run stored whole with every finding and its command, git's own error, the person's entries answered in one set of words, and a cache serve counted only across runs (2026-11-28, wave B13 round 49 lane B)
 

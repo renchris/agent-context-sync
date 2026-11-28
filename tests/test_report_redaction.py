@@ -3820,6 +3820,30 @@ def test_the_shell_report_goes_private_over_an_escaped_listed_folder_gone_from_d
         assert not [ln for ln in texts[0].splitlines() if "Kestrel" in ln], texts[0]
 
 
+@pytest.mark.parametrize("locale", ["C", "en_US.UTF-8"])
+def test_the_shell_leaves_its_own_source_local_phrase_whole_beside_a_word_named_folder_c3682(
+    env: dict[str, str],  # noqa: F811
+    locale: str,
+) -> None:
+    """B13 round 49 (C3682's shell half; ruling 232, lane RA's agentsync-report half): a configured folder
+    named `leaves` was cut inside install.sh's own `--source-local leaves it so: setting a folder to live is`
+    phrase, so the NEXT the shell report quoted from install.out read `--source-local <folder-N> it so:`.
+    redact_stream's fuzzy cut leaves a match whole inside `--source-local ` and a CUT_SOURCE_LOCAL_KEPT row
+    written out in full, and cuts the word everywhere else."""
+    said = [
+        "NEXT said --source-local leaves it so: setting a folder to live is the person's own edit",
+        "a folder marked [inside a paused folder] above is inside such a folder, and"
+        " --source-local leaves it so too",
+        "my leaves folder and Leaves again",
+    ]
+    texts: list[str] = []
+    shell, _python, _sp, _pp = _both_reports(env, ["Contoso Notes/leaves"], said, locale, texts_out=texts)
+    assert len(shell) == 3, texts[0]
+    assert "--source-local leaves it so: setting a folder to live is" in shell[0], shell
+    assert shell[1].endswith("--source-local leaves it so too"), shell
+    assert "leaves" not in shell[2].lower() and shell[2].startswith("my <folder-"), shell
+
+
 def _list_47(name: str) -> str:
     """``name`` as round 47's step 1 listed it (C3333): every non-ASCII blank escaped anywhere, an ASCII space
     never, each character by arm_local.LIST_ESCAPED_CHAR_RE, built directly (B13 round 49 C3602)."""
@@ -6777,7 +6801,6 @@ def test_both_reports_cut_a_folder_doctor_writes_unquoted_in_prose_c3008(
     assert shell == python and shell_private == python_private, (shell, python)
 
 
-@pytest.mark.xfail(reason="C3682's shell half is lane RB's (§16.302)", strict=True)
 def test_both_reports_keep_install_shs_source_local_phrase_beside_a_folder_named_leaves_c3682(
     env: dict[str, str],  # noqa: F811
 ) -> None:
@@ -6785,7 +6808,8 @@ def test_both_reports_keep_install_shs_source_local_phrase_beside_a_folder_named
     install run's NEXT from install.out (fallback_next_line), and its whole-word folder cut read a paused
     ``OneDrive-Contoso/leaves/Wombat``'s held tail as ``--source-local <folder-1> it so:``, where the
     agentsync report keeps install.sh's own ``--source-local leaves it so:``. Both keep it; the shell half is
-    lane RB's (§16.302), so this is a strict xfail on lane RA's branch until it lands."""
+    lane RB's (§16.302), which since lane RB's C3682 commit passes this row (its strict xfail dropped
+    there)."""
     folder = _cloud(env) / "OneDrive-Contoso" / "leaves" / "Wombat"
     held = local_source_table("wombat", folder).replace('kind = "local"', 'kind = "local"\nstate = "paused"')
     run = "20261128T100000Z-4240"
