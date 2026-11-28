@@ -1907,6 +1907,27 @@ def _in_fixed_phrase(m: re.Match[str]) -> bool:
     return any(f.start() <= start and end <= f.end() for f in found)
 
 
+_SOURCE_LOCAL_PHRASES = tuple(f"--source-local {kept}" for kept in report_cuts.SOURCE_LOCAL_KEPT)
+"""install.sh's own ``--source-local`` phrases, each :data:`report_cuts.SOURCE_LOCAL_KEPT` row after its head
+written out in full (the held-folder tail's ``--source-local leaves it so: setting a folder to live is``,
+HELD_INSIDE_TAIL's ``--source-local leaves it so too``): a word-named folder inside one is install.sh's word,
+not the folder (B13 round 49 C3682, ruling 232; makes worse True for cutting path-shaped words only), so a
+folder named ``leaves`` no longer reads ``--source-local <folder-1> it so``."""
+_SOURCE_LOCAL_PHRASE_RES = tuple(re.compile(re.escape(p) + r"(?=$|[\s;,.])") for p in _SOURCE_LOCAL_PHRASES)
+_SOURCE_LOCAL_REACH = max(map(len, _SOURCE_LOCAL_PHRASES))
+
+
+def _in_source_local_phrase(m: re.Match[str]) -> bool:
+    """Whether ``m`` sits inside one of :data:`_SOURCE_LOCAL_PHRASES` written out in full around it, where
+    the phrase ends (the text's end, a blank, ``;``, ``,`` or ``.``, as :data:`report_cuts.SOURCE_LOCAL_KEPT`
+    reads it), by :func:`_in_fixed_phrase`'s reach window: ``--source-local leaves/Wombat`` and a partial
+    ``--source-local leaves it so`` are still cut."""
+    text, start, end = m.string, m.start(), m.end()
+    lo, hi = max(0, start - _SOURCE_LOCAL_REACH), min(len(text), end + _SOURCE_LOCAL_REACH)
+    found = (f for rx in _SOURCE_LOCAL_PHRASE_RES for f in rx.finditer(text, lo, hi))
+    return any(f.start() <= start and end <= f.end() for f in found)
+
+
 def _a_whole_word(m: re.Match[str]) -> bool:
     """Whether ``m`` stands as a word of its own: what is on each side of it is the text's edge, a space or
     sentence punctuation, never a path separator, a ``~`` or another word character (B13 round 19 W17). A
@@ -2499,6 +2520,12 @@ class Redactor:
                 return text
             if (  # B13 round 27 P107: the report's own fixed phrase, not the value
                 placeholder == "<value>" and _bare(text).lower() in self._value_words and _in_fixed_phrase(m)
+            ):
+                return text
+            if (  # B13 round 49 C3682: install.sh's own --source-local phrase, not the folder (F92)
+                placeholder in self._word_named
+                and self._kind_of.get(placeholder) in ("folder", "library")
+                and _in_source_local_phrase(m)
             ):
                 return text
         if placeholder != text and self._counting:

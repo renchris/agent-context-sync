@@ -32248,6 +32248,58 @@ def test_every_source_local_clause_install_sh_writes_is_a_kept_row_or_a_placehol
     ]
 
 
+def test_a_folder_named_like_install_shs_held_clause_word_leaves_the_clause_whole_c3682(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """B13 round 49 C3682 (ruling 232; makes worse True for cutting path-shaped words only): a configured
+    folder `leaves` (rehearsal r-rep-h, leaves/Wombat paused) was cut as a whole word inside install.sh's own
+    held-folder tail, so every list NEXT read `--source-local <folder-1> it so:`. A word-named folder inside
+    one of install.sh's `--source-local` phrases written out in full is install.sh's word; the [paused] row's
+    path, a person's `--source-local leaves/Wombat`, a prose `my leaves folder` and a partial `--source-local
+    leaves it so` are still cut, and the report stays private only (F92)."""
+    assert "leaves" in setup_report.report_words()
+    folder = Path.home() / "Library" / "CloudStorage" / f"OneDrive-{ORG}" / "leaves" / "Wombat"
+    folder.mkdir(parents=True)
+    cfg = Path.home() / "agent-context" / "sources.toml"
+    assert cli.main(["add-source", str(folder), "--config", str(cfg)]) == 0
+    for name, value in (
+        ("_login_name", lambda: LOGIN),
+        ("_full_name", lambda: FULL_NAME),
+        ("_serial_number", lambda run: SERIAL),
+        ("_host_names", lambda: [f"{HOST}.local", HOST]),
+        ("_computer_names", lambda run: []),
+        ("_launchctl_print", lambda run, label: NOT_LOADED),
+    ):
+        monkeypatch.setattr(setup_report, name, value)
+    setup = Path.home() / "agent-context" / "setup"
+    setup.mkdir(mode=0o700)
+    next_ = _install_shs_choose_next()
+    lines: list[str] = []
+    for n in range(4):
+        lines += [
+            f"# run=20261128T10000{n}Z-424{n} 2026-11-28T10:00:0{n}Z install.sh",
+            f"  [paused] {folder}",
+            f"NEXT: {next_}",
+        ]
+    said = (
+        "I ran 'install.sh --source-local leaves/Wombat' first",
+        "Agent: my leaves folder holds the plans",
+        "and --source-local leaves it so",
+    )
+    (setup / "install.out").write_text("\n".join([*lines, *said]) + "\n", encoding="utf-8")
+    _rc, text, _ = report(tmp_path, cfg)
+    inst = section(text, "Installer")
+    assert inst.count("--source-local leaves it so: setting a folder to live is") == 4, inst
+    assert inst.count("  [paused] ~/Library/CloudStorage/OneDrive-<org-1>/<folder-1>/<folder-2>\n") == 4, inst
+    for shown in (
+        "I ran 'install.sh --source-local <folder-1>/<folder-2>' first\n",
+        "Agent: my <folder-1> folder holds the plans\n",
+        "and --source-local <folder-1> it so\n",
+    ):
+        assert shown in inst, shown
+    assert "Wombat" not in text and setup_report.issue_link(text) is None  # private only (F92)
+
+
 @pytest.mark.parametrize(
     ("place", "shown"),
     [

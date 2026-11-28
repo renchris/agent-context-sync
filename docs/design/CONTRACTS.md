@@ -15983,6 +15983,10 @@ Amended 2026-10-13, §16.69 H75: the agentsync report's `Send it:` line reads `p
 in the agentsync repository), never as a public issue: it would show that name. Nothing is sent automatically.`, and
 the report ends after its Redaction section with no issue link, as the shell report does.
 Amended 2026-10-15, §16.92 M36: `Private only: one of your folder, library or organization names ...`.
+Amended 2026-11-28, §16.301 C3682: a one-word folder or library inside one of install.sh's own `--source-local`
+phrases written out in full (`--source-local ` and a `report_cuts.SOURCE_LOCAL_KEPT` row, where the phrase ends) is
+install.sh's word and stays, so a folder `leaves` no longer reads `--source-local <folder-1> it so:`; it is cut
+everywhere else, and the report still goes private only.
 
 **F7, F19: built by lane RB (§16.59).** The stopped copy's issue link and its "Read the report before sending it"
 sentence are rewritten in install.sh's `stopped_report_note`, lane RB's file, together with RB's F16 (one defect),
@@ -50893,6 +50897,23 @@ suffix, both `%r` quote marks, and Recent errors and the install.out tail of a r
 `test_an_old_fetch_name_that_opens_with_a_quoted_word_is_cut_whole_c3634` and
 `test_a_quoted_name_cut_off_at_300_characters_is_cut_to_the_line_end_c3634` (through `cycle._one_line`, indented,
 labelled and in the fetch warning).
+
+**A word-named folder inside install.sh's own `--source-local` phrase stays install.sh's word** (C3682; ruling
+232; makes worse True for cutting path-shaped words only; `agentsync.setup_report`; dated line at §16.58 F92). A
+configured folder `leaves` (rehearsal r-rep-h, `leaves/Wombat` paused) is a report word, so `Redactor._replace` cut
+it as a whole word everywhere, inside install.sh's held-folder tail too: every list NEXT read `and --source-local
+<folder-1> it so: setting a folder to live is ...`. C3499's `<path>` recut was not the cause; F92's whole-word cut
+was. `_replace` now returns a word-named folder or library match unchanged when `_in_source_local_phrase` finds it
+inside one of `_SOURCE_LOCAL_PHRASES` written out in full around it, by `_in_fixed_phrase`'s reach window: `--source-local `
+and each `report_cuts.SOURCE_LOCAL_KEPT` row (the held tail's `leaves it so: setting a folder to live is`,
+HELD_INSIDE_TAIL's `leaves it so too`), only where the phrase ends (the line's end, a blank, `;`, `,` or `.`).
+Never a word list, a first-word skip or a path-shaped-only cut: the [paused] row still reads
+`~/Library/CloudStorage/OneDrive-<org-1>/<folder-1>/<folder-2>`, and a person's `--source-local leaves/Wombat`, a
+prose `my leaves folder` and a partial `--source-local leaves it so` are still cut. `private_only` is unchanged: the
+path rows still show `<folder-N>`, so the report stays private only. install.sh's fallback_redaction embeds no list
+NEXT today, so the shell report has no twin to change. Test: `test_setup_report.py`'s
+`test_a_folder_named_like_install_shs_held_clause_word_leaves_the_clause_whole_c3682` (four NEXTs from install.sh's
+own text, each keeping the phrase).
 
 ### 16.302 Round 49: the installer: every spelling a folder has had registered, a bare path inside a held folder refused, a status held only by the land gate lets the re-run sync, the logs read as the agentsync report reads them with no FIFO waited on, and C2060 waits on the operator's settings step (2026-11-28, wave B13 round 49 lane RB)
 
