@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import argparse
 import ast
+import contextlib
 import dataclasses
 import errno
 import functools
@@ -10530,6 +10532,50 @@ def test_every_caller_of_ensure_repo_gives_its_refusal_as_exit_1_c3678(
     if verb == "add-source":
         assert "added source 'contoso-plans'" in out, out
         assert 'id = "contoso-plans"' in cfg.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("entry", ["fifo with no reader", "fifo with a reader", "folder"])
+def test_a_sync_stop_never_waits_on_or_writes_into_a_log_that_is_not_a_file_ruling_240(
+    initialised: Config, entry: str
+) -> None:
+    """B13 round 49 ruling 240 (C3610's twin): cli._record_sync_stop opened sync-stops.log with a blocking
+    open, so a FIFO at its name held the stop until a reader came, and wrote into whatever was there. It
+    opens with O_NONBLOCK and writes only into a regular file, read back by fstat: the stop returns at once
+    and the entry is left as it is; a regular file still takes the line."""
+    stops = setup_report.default_setup_log().parent / cli.SYNC_STOPS_LOG
+    stops.parent.mkdir(parents=True, exist_ok=True)
+    args = argparse.Namespace(config=str(initialised.config_path))
+    said = "state: x (fix: chmod 600 x)"
+    reader: int | None = None
+    if entry == "folder":
+        stops.mkdir()
+    else:
+        os.mkfifo(stops)
+        if entry == "fifo with a reader":
+            reader = os.open(stops, os.O_RDONLY | os.O_NONBLOCK)
+    done = threading.Event()
+    worker = threading.Thread(
+        target=lambda: (cli._record_sync_stop(args, said, initialised.state_paths.lock), done.set()),
+        daemon=True,
+    )
+    worker.start()
+    try:
+        assert done.wait(20), f"the stop waited on a {entry}"
+        if reader is not None:
+            with contextlib.suppress(BlockingIOError):
+                assert os.read(reader, 4096) == b"", "nothing written into the fifo"
+    finally:
+        if reader is not None:
+            os.close(reader)
+    assert stops.is_dir() if entry == "folder" else stat.S_ISFIFO(os.lstat(stops).st_mode)
+    if entry == "folder":
+        assert list(stops.iterdir()) == []
+    if entry == "folder":
+        stops.rmdir()
+    else:
+        stops.unlink()
+    cli._record_sync_stop(args, said, initialised.state_paths.lock)
+    assert " sync-stop file=" in stops.read_text(encoding="utf-8")
 
 
 def test_a_sync_over_a_corrupt_heartbeat_warns_of_it_once_c3004(

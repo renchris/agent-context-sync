@@ -5476,8 +5476,14 @@ def _record_sync_stop(
         if detail is not None:
             text += f"{at} sync-stop-detail lost={detail}\n"
         line = text.encode()
-        fd = os.open(folder / SYNC_STOPS_LOG, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+        # O_NONBLOCK, so a FIFO at the log's name never holds the stop for a reader, and nothing but a
+        # regular file is written, read back by fstat (B13 round 49 ruling 240, C3610's twin; O_NOFOLLOW is
+        # not used: a link to the person's own log keeps taking the line)
+        fd = os.open(folder / SYNC_STOPS_LOG, os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_NONBLOCK, 0o600)
         try:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                _log.debug("sync stop not recorded: %s is not a regular file", SYNC_STOPS_LOG)
+                return
             os.write(fd, line)
         finally:
             os.close(fd)
