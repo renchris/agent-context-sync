@@ -14,6 +14,7 @@ import sys
 import time
 import tomllib
 import unicodedata
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -1959,9 +1960,12 @@ _HOSTILE_CHARS = (
     [chr(c) for c in range(1, 32)]
     + ["\x7f", "\x85", "\u2028", "\u2029"]
     + ["\u00ad", "\u0890", "\U000110bd", "\U00013430", "\U0001d173"]
+    + ["\u00a0", "\u3000"]
 )
 """Ruling 133's characters, each between two made-up words: each C0 control, DEL, each break str.splitlines()
-honours, and Cf characters safe_shown once kept (U+00AD, U+0890, U+110BD, U+13430, U+1D173)."""
+honours, and Cf characters safe_shown once kept (U+00AD, U+0890, U+110BD, U+13430, U+1D173); since B13 round
+49 ruling 233 (C3602, C3637) a mid-name U+00A0 and U+3000, which round 47's list escaped and today's list
+prints plain."""
 _HOSTILE_WORDS = (
     "\u200bStatus",
     "\u2060Status",
@@ -2246,6 +2250,7 @@ def _both_reports(
     config_body: str | None = None,
     texts_out: list[str] | None = None,
     vanish: bool = False,
+    relist: Callable[[str], str] | None = None,
 ) -> tuple[list[str], list[str], bool, bool]:
     """Each of ``said``, a friction row of its own, as the shell report and this checkout's agentsync report
     print it, with ``folders`` configured under ``provider`` (ids ``ids``, else s<n>), install.sh under
@@ -2256,7 +2261,8 @@ def _both_reports(
     when it is relative, both reports run from ``cwd`` and install.sh with ``--cwd`` (C2063 with C2083),
     holding ``config_body`` in place of the tables, none at all when it is ``""``; ``texts_out`` takes the two
     whole reports; ``vanish``, each ``listed`` folder gone from disk once step 1 listed it, so only
-    install.out's list names it (B13 round 44: both reports list CloudStorage, C2669)."""
+    install.out's list names it (B13 round 44: both reports list CloudStorage, C2669); ``relist``,
+    install.out's text once step 1 listed, rewritten (an older build's list spelling, B13 round 49 C3608)."""
     lib = _cloud(env) / provider
     lib.mkdir(parents=True, exist_ok=True)
     tables = []
@@ -2282,6 +2288,9 @@ def _both_reports(
         )
         for name in listed if vanish else []:
             (lib / name).rmdir()
+        if relist is not None:
+            out = friction_path(env).parent / "install.out"
+            out.write_text(relist(out.read_text(encoding="utf-8")), encoding="utf-8")
     rows = "".join(
         f"2026-10-10T00:00:{n % 60:02d}Z | step 1 | deviation | {ln} | -\n" for n, ln in enumerate(said)
     )
@@ -3809,6 +3818,149 @@ def test_the_shell_report_goes_private_over_an_escaped_listed_folder_gone_from_d
     assert line not in texts[1] and not python_private, texts[1]
     if not vanish:
         assert not [ln for ln in texts[0].splitlines() if "Kestrel" in ln], texts[0]
+
+
+def _list_47(name: str) -> str:
+    """``name`` as round 47's step 1 listed it (C3333): every non-ASCII blank escaped anywhere, an ASCII space
+    never, each character by arm_local.LIST_ESCAPED_CHAR_RE, built directly (B13 round 49 C3602)."""
+    return arm_local.LIST_ESCAPED_CHAR_RE.sub(arm_local.list_escaped_char, name)
+
+
+def _list_per_char_old(name: str, *, blanks: bool = True) -> str:
+    """``name`` in the per-character ``?`` form: every blank too with ``blanks`` (round 47's alias), else
+    the controls alone, a blank plain, as rounds 36 to 39 wrote it (B13 round 49 C3602)."""
+    table = setup_report._LIST_ESCAPES_OLD
+    rx = arm_local.LIST_ESCAPED_CHAR_RE if blanks else re.compile(arm_local._LIST_ESCAPED_ANY)
+    return rx.sub(lambda m: table.get(m.group(), "?"), name)
+
+
+@pytest.mark.parametrize("locale", ["C", "en_US.UTF-8"])
+def test_both_reports_cut_a_mid_name_blank_in_round_47s_and_the_older_spellings_c3602_c3637(
+    env: dict[str, str],  # noqa: F811
+    locale: str,
+) -> None:
+    """B13 round 49 ruling 233 (C3602 with C3637; privacy): ruling 220 lists a blank inside a name plain, and
+    install.sh's add_forms kept only today's list spelling and its `?` form, so round 47's
+    `Wombat\\302\\240Ledger` and `Wombat?Ledger` printed in clear in the shell report alone while it stayed
+    public. LIST_ESC_AWK's esc() takes a blank rule now, and list_alias registers round 47's and rounds 40 to
+    46's spellings after today's; setup_report.folder_spellings gains the rounds 36 to 39 per-character form,
+    whose `Alder?Wombat<U+00A0>` the agentsync report printed (C3602's Python sibling). Both reports print one
+    line and one verdict."""
+    names = ["Wombat\u00a0Ledger", "Kestrel\u3000Quarry", "Juniper\u3000Marsh ", "Alder\x7fBirch\u00a0Larch"]
+    root = "~/Library/CloudStorage/OneDrive-Contoso"
+    said = [
+        line
+        for name in names
+        for spelled in dict.fromkeys(
+            [_list_47(name), _list_per_char_old(name), _list_per_char_old(name, blanks=False)]
+        )
+        for line in (f"source-local: {root}/{spelled}", f"saw {spelled} here")
+    ]
+    assert "saw Wombat\\302\\240Ledger here" in said and "saw Alder?Birch\u00a0Larch here" in said, said
+    shell, python, shell_private, python_private = _both_reports(env, names, said, locale)
+    assert len(shell) == len(python) == len(said), (len(shell), len(python), len(said))
+    words = ("Wombat", "Ledger", "Kestrel", "Quarry", "Juniper", "Marsh", "Alder", "Birch", "Larch")
+    leaks = [(who, ln) for who, got in (("shell", shell), ("python", python)) for ln in got]
+    assert not [(who, ln) for who, ln in leaks if any(w in ln for w in words)], leaks
+    assert shell == python and shell_private == python_private, [
+        (a, b) for a, b in zip(shell, python, strict=True) if a != b
+    ]
+
+
+def test_folder_spellings_lists_round_47s_and_the_blankless_spellings_c3602() -> None:
+    """B13 round 49 ruling 233 (C3602): folder_spellings keeps round 47's spelling and its `?` form, and adds
+    the rounds 40 to 46 octal and rounds 36 to 39 `?` forms, which escaped no blank, per character."""
+    got = setup_report.folder_spellings("Alder\x7fBirch\u00a0Larch ")
+    assert got[:5] == [
+        "Alder\\177Birch\u00a0Larch\\040",
+        "Alder\\177Birch\\302\\240Larch ",
+        "Alder?Birch?Larch ",
+        "Alder\\177Birch\u00a0Larch ",
+        "Alder?Birch\u00a0Larch ",
+    ], got
+
+
+@pytest.mark.parametrize("locale", ["C", "en_US.UTF-8"])
+def test_both_reports_cut_an_ascii_edge_space_list_spelling_and_keep_a_question_mark_c3609(
+    env: dict[str, str],  # noqa: F811
+    locale: str,
+) -> None:
+    """B13 round 49 ruling 233 (C3609; makes worse True without the escq rule): add_forms' ASCII fast path
+    returned before the list alias, so `saw Wombat Ledger\\040 row` left `<folder-N>\\040` in the shell report
+    alone, and escq made up a `?` form of an ASCII edge space that cut `saw Café Ledger? row` to `<folder-N>`
+    where the agentsync report keeps its `?`. The fast path now runs list_alias only for a name with a space
+    at a part's edge, and escq never escapes a lone U+0020: `did you see Wombat Ledger?` keeps its `?`."""
+    names = ["Wombat Ledger ", " Kestrel Plans", "Quarry Notes\u00a0", "Café Ledger "]
+    said = [
+        "saw Wombat Ledger\\040 row",
+        "saw \\040Kestrel Plans row",
+        "saw Wombat Ledger\\040/Sub row",
+        "did you see Wombat Ledger?",
+        "saw Café Ledger? row",
+        "saw Café Ledger\\040 row",
+        "saw Quarry Notes\\302\\240 row",
+    ]
+    shell, python, shell_private, python_private = _both_reports(env, names, said, locale, listed=None)
+    assert len(shell) == len(python) == len(said), (len(shell), len(python), len(said))
+    assert not [ln for ln in shell + python if re.search(r">\\040|\\040<|Wombat|Kestrel|Quarry|Café", ln)], (
+        shell,
+        python,
+    )
+    assert shell[3].endswith(">?") and shell[4].endswith(">? row"), shell
+    assert shell == python and shell_private == python_private, [
+        (a, b) for a, b in zip(shell, python, strict=True) if a != b
+    ]
+
+
+@pytest.mark.parametrize("locale", ["C", "en_US.UTF-8"])
+@pytest.mark.parametrize(
+    ("name", "spelled"),
+    [
+        ("Kestrel\u00a0Plans", "Kestrel\\302\\240Plans"),  # round 47's mid-name escape
+        ("Kestrel\u3000Plans", "Kestrel\\343\\200\\200Plans"),
+        (
+            "Kestrel\x1fPlans ",
+            "Kestrel\\037Plans ",
+        ),  # round 47's and rounds 40 to 46's: no ASCII space escaped
+        ("Kestrel\x1fPlans\u00a0", "Kestrel\\037Plans\u00a0"),  # rounds 40 to 46's: no blank escaped
+    ],
+)
+@pytest.mark.parametrize("vanish", [False, True])
+def test_a_folder_on_disk_listed_in_an_older_lossless_spelling_is_not_gone_c3608(
+    env: dict[str, str],  # noqa: F811
+    vanish: bool,
+    name: str,
+    spelled: str,
+    locale: str,
+) -> None:
+    """B13 round 49 ruling 233 (C3608): listed_escaped_gone compared an install.out row with today's list
+    spelling of each folder on disk only, so a row round 47's step 1 wrote (`Kestrel\\302\\240Plans`, a
+    mid-name blank escaped) or rounds 40 to 46's (no blank escaped) for a folder still on disk read as gone,
+    and the shell report went private only while the agentsync report stayed public. It compares every
+    lossless spelling step 1 has used now, never the lossy `?` one; a gone folder still makes the report
+    private."""
+    escaped = "[name holds a hidden or control character: rename it to sync it] "
+
+    def relist(text: str) -> str:
+        rows = [
+            ln
+            for ln in text.splitlines()
+            if ln.endswith("/" + setup_report._LIST_ESCAPED_RE.sub(arm_local.list_escaped_char, name))
+        ]
+        assert len(rows) == 1, text
+        row = rows[0]
+        old = row[row.index("/") :].removesuffix(row[row.rindex("/") + 1 :]) + spelled
+        return text.replace(row, escaped + old)
+
+    said = ["the person named the folder", "saw ~/Library/CloudStorage/OneDrive-Contoso/ something"]
+    texts: list[str] = []
+    _both_reports(
+        env, ["Juniper Notes"], said, locale, listed=[name], vanish=vanish, texts_out=texts, relist=relist
+    )
+    line = "Private only: a folder step 1 listed with an escaped character is no longer in"
+    assert (line in texts[0]) == vanish, texts[0]
+    assert line not in texts[1], texts[1]
+    assert not [ln for ln in texts[0].splitlines() if "Kestrel" in ln], texts[0]
 
 
 @pytest.mark.parametrize("locale", ["C", "en_US.UTF-8"])

@@ -150,6 +150,7 @@ from urllib.parse import parse_qs, quote, unquote, urlencode, urlsplit
 
 from agentsync import __version__, gitops, net, report_cuts
 from agentsync.arm_local import (
+    _LIST_ESCAPED_ANY,
     _LIST_ESCAPED_RE,
     LIST_ESCAPED_CHAR_RE,
     CallTimedOutError,
@@ -6204,7 +6205,9 @@ def folder_spellings(value: str) -> list[str]:
     byte, B13 round 40 C1802), which install.sh's ``source-local:`` line and doctor's ``source.<id>.listable``
     details print, then round 47's (C3333), which escaped a non-ASCII blank wherever it stood (B13 round 48
     ruling 220 escapes one only at a path part's edge), then the older list spelling, ``?`` for each such
-    character (``\\n`` for 0x1E), both kept so an older install.out or friction log is still cut (C1802);
+    character (``\\n`` for 0x1E), both kept so an older install.out or friction log is still cut (C1802),
+    then rounds 40 to 46's, which escaped no blank, in octal and in the ``?`` form rounds 36 to 39 wrote
+    (B13 round 49 ruling 233, C3602 with C3637: install.sh's ``list_alias`` registers the same six);
     then the body of the ``$'...'`` word doctor's fix commands write (:data:`_DOCTOR_LETTERS`); then the
     bodies of the one install.sh's ``printf %q`` writes
     (:data:`_PRINTF_LETTERS`), each with ``\\E`` and then ``\\e`` for an ESC: under ``LC_ALL=C``, where every
@@ -6228,6 +6231,10 @@ def folder_spellings(value: str) -> list[str]:
     listed = _LIST_ESCAPED_RE.sub(list_escaped_char, value)
     listed_47 = LIST_ESCAPED_CHAR_RE.sub(list_escaped_char, value)
     listed_old = LIST_ESCAPED_CHAR_RE.sub(lambda m: _LIST_ESCAPES_OLD.get(m.group(), "?"), value)
+    # B13 round 49 ruling 233 (C3602 with C3637): and the spellings that escaped no blank, rounds 40 to 46's
+    # octal and rounds 36 to 39's `?` (`Alder?Wombat<U+00A0>Ledger`), per character, beside listed_old
+    listed_40 = _LIST_UNBLANKED_RE.sub(list_escaped_char, value)
+    listed_36 = _LIST_UNBLANKED_RE.sub(lambda m: _LIST_ESCAPES_OLD.get(m.group(), "?"), value)
     escs = ("E", "e")
     bodies = [
         _ansi_c_body(value, _DOCTOR_LETTERS),
@@ -6235,8 +6242,12 @@ def folder_spellings(value: str) -> list[str]:
         *(_bash32_body(value, {**_PRINTF_LETTERS, "\x1b": esc}) for esc in escs),
         *(_ansi_c_body(value, {**_PRINTF_LETTERS, "\x1b": esc}) for esc in escs),
     ]
-    return list(dict.fromkeys([listed, listed_47, listed_old, *bodies]))
+    return list(dict.fromkeys([listed, listed_47, listed_old, listed_40, listed_36, *bodies]))
 
+
+_LIST_UNBLANKED_RE = re.compile(_LIST_ESCAPED_ANY)
+"""One character step 1's list escaped before B13 round 47 C3333 and still escapes anywhere: every character
+:data:`_LIST_ESCAPED_RE` matches but a blank (B13 round 49 ruling 233, C3602)."""
 
 _LIST_ESCAPES_OLD = {"\n": "\\n", "\x1e": "\\n", "\t": "\\t", "\r": "\\r"}
 """Step 1's list spelling before B13 round 40 C1802, ``?`` for every character not here: a frozen snapshot of

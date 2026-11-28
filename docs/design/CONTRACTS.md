@@ -51218,7 +51218,30 @@ bucket).
 
 ### 16.302 Round 49: the installer: every spelling a folder has had registered, a bare path inside a held folder refused, a status held only by the land gate lets the re-run sync, the logs read as the agentsync report reads them with no FIFO waited on, and C2060 waits on the operator's settings step (2026-11-28, wave B13 round 49 lane RB)
 
-Reserved for round 49 lane RB of B13.
+Round 49's lane RB items (`round49/items/<id>.md`, each verifier's corrected fix built, as the lead's rulings 232 to
+245 settle it). A dated line this round writes reads `Amended 2026-11-28, §16.302 C<n>`.
+
+**The shell registers every spelling step 1's list has given a folder** (C3602 with C3637, C3608, C3609; ruling 233;
+privacy). Ruling 220 lists a blank inside a name plain, and add_forms' alias kept only today's spelling and its `?`
+form, so round 47's `Wombat\302\240Ledger` and its `?` form printed in clear in the shell report alone, which stayed
+public. LIST_ESC_AWK's esc() takes one blank-rule variable, `blankrule`, set only by add_forms' alias awk
+(`list_alias`) and `list_plain_spellings`, so step 1's list stays byte for byte: unset, today's edge rule; `r47`,
+round 47's (every non-ASCII blank anywhere, an ASCII space never); `none`, rounds 40 to 46's (no blank). list_alias
+registers today's octal and `?` forms, then round 47's, then the blankless ones, ruling 217's alias order kept, and
+setup_report.folder_spellings lists the rounds 40 to 46 octal and rounds 36 to 39 `?` forms (`Alder?Wombat<U+00A0>`,
+per character) beside listed_old in the same commit. listed_escaped_gone and redaction_pairs' cshown compare a listed
+row with all three lossless spellings of each folder on disk (`list_plain_spellings`), never the lossy `?` one, so a
+round 47 row of a folder still on disk no longer reads as gone and makes the shell report private only, and it shares
+the folder's number. Under escq a lone U+0020 is never escaped, and add_forms' ASCII fast path runs list_alias only
+for a name with a space at a part's edge, so `saw Wombat Ledger\040 row` leaves no `\040` after its placeholder and
+`did you see Wombat Ledger?` keeps its `?` in both reports (makes worse True without the escq rule: the alias for
+every ASCII name ate that `?` in the shell report alone). None of these decodes a listed name. Tests:
+`tests/test_report_redaction.py::test_both_reports_cut_a_mid_name_blank_in_round_47s_and_the_older_spellings_c3602_c3637`,
+`::test_folder_spellings_lists_round_47s_and_the_blankless_spellings_c3602`,
+`::test_both_reports_cut_an_ascii_edge_space_list_spelling_and_keep_a_question_mark_c3609`,
+`::test_a_folder_on_disk_listed_in_an_older_lossless_spelling_is_not_gone_c3608`, and ruling 133's hostile set with
+a mid-name U+00A0 and U+3000 (`::test_both_reports_print_one_line_over_a_hostile_name_set_ruling_133`).
+
 
 ### 16.303 Round 49: a mirror page put back from the copy the run owns, a blocked or failed run stored whole with every finding and its command, git's own error, the person's entries answered in one set of words, and a cache serve counted only across runs (2026-11-28, wave B13 round 49 lane B)
 

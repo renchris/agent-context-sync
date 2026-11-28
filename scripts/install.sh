@@ -3080,7 +3080,8 @@ listed_folder_lines() {
 # octal digits, \t, \n or \r, as LIST_ESC_AWK writes one) in its folder parts and no CloudStorage folder on disk
 # spells it, as redaction_pairs skips a row that spells one (cshown): its name is then known only escaped, and
 # the shell decodes no listed name while decision c0777e12a523 is open. A folder still on disk is registered by
-# its own bytes, so it never counts.
+# its own bytes, so it never counts: since B13 round 49 ruling 233 (C3608) a row spelling it in any lossless
+# spelling step 1's list has used (list_plain_spellings: today's, round 47's or rounds 40 to 46's) is that folder.
 listed_escaped_gone() {
 	local line rows shown="" cs="$HOME/Library/CloudStorage/"
 	local -a cl=()
@@ -3090,8 +3091,8 @@ listed_escaped_gone() {
 		printf -v line '%b' "$line"
 		cl+=("$line")
 	done < <(cloud_listed | LC_ALL=C sed 1d)
-	if [ "${#cl[@]}" -gt 0 ] && command -v list_plain >/dev/null 2>&1; then
-		shown="$(for line in "${cl[@]}"; do printf '%s\n' "${line//$'\n'/$LIST_RS}"; done | list_plain 2>/dev/null)" || shown=""
+	if [ "${#cl[@]}" -gt 0 ] && command -v list_plain_spellings >/dev/null 2>&1; then
+		shown="$(for line in "${cl[@]}"; do printf '%s\n' "${line//$'\n'/$LIST_RS}"; done | list_plain_spellings 2>/dev/null)" || shown=""
 	fi
 	while IFS= read -r line; do
 		case $'\n'"$shown"$'\n' in *$'\n'"$line"$'\n'*) continue ;; esac
@@ -3757,8 +3758,10 @@ redaction_pairs() {
 	done < <(cloud_listed | LC_ALL=C sed 1d)
 	# a row of step 1's list that spells a listed folder (its escaped form: a control byte, a backslash) is that
 	# folder, which the agentsync report decodes to the same name: skipped, so it takes no second number (C2669)
-	if [ "${#clisted[@]}" -gt 0 ] && command -v list_plain >/dev/null 2>&1; then
-		cshown="$(for line in "${clisted[@]}"; do printf '%s\n' "${line//$'\n'/$LIST_RS}"; done | list_plain 2>/dev/null)" || cshown=""
+	# B13 round 49 ruling 233 (C3608): in every lossless spelling step 1 has used (list_plain_spellings), so a
+	# round 47 row of a folder on disk shares its number, as the agentsync report numbers it
+	if [ "${#clisted[@]}" -gt 0 ] && command -v list_plain_spellings >/dev/null 2>&1; then
+		cshown="$(for line in "${clisted[@]}"; do printf '%s\n' "${line//$'\n'/$LIST_RS}"; done | list_plain_spellings 2>/dev/null)" || cshown=""
 	fi
 	while IFS= read -r line; do
 		case $'\n'"$cshown"$'\n' in *$'\n'"$line"$'\n'*) continue ;; esac
@@ -3856,6 +3859,39 @@ redaction_pairs() {
 		done <<<"$esc_later"
 		esc_later=""
 	}
+	# A folder name VALUE as step 1's list, the source-local line and the refusals print it (list_name's escapes:
+	# \n, \t, \r, else \ooo per UTF-8 byte), as setup_report.folder_spellings has it (B13 round 38 C1414, ruling
+	# 126; round 40 C1802), and in the "?" form an older install.out or friction log holds; LIST_ESC_AWK is set
+	# before any report is written. B13 round 49 ruling 233 (C3602, C3637): after today's two, round 47's
+	# spellings (C3333: every non-ASCII blank escaped anywhere, octal and "?") and rounds 40 to 46's (no blank:
+	# octal, and the "?" form rounds 36 to 39 wrote), ruling 217's order kept: each through esc_alias, as
+	# setup_report.folder_spellings lists listed_47, listed_old and the rounds 36 to 46 forms
+	list_alias() { # VALUE PLACEHOLDER FLAG
+		local v
+		[ -n "${LIST_ESC_AWK:-}" ] || return 0
+		# one per line: no spelling holds a newline, which each escapes
+		while IFS= read -r v; do
+			[ -z "$v" ] || [ "$v" = "$1" ] || esc_alias "$v" "$2" "$(spelled_flag "$v" "${3:-}")"
+		done <<<"$(LIST_NAME="$1" LC_ALL=C awk "$LIST_ESC_AWK"'BEGIN { s = ENVIRON["LIST_NAME"]; gsub(/\n/, "\036", s)
+			for (r = 1; r <= 3; r++) {
+				blankrule = (r == 1) ? "" : (r == 2) ? "r47" : "none"
+				for (escq = 0; escq <= 1; escq++) {
+					v = esc(s)
+					# its blanks at either end gone, as Redactor.alias strips a spelling (str.strip): round 47\047s
+					# and the blankless forms leave an ASCII space there plain
+					while ((k = blank(v, 1)) > 0) v = substr(v, k + 1)
+					while ((n = length(v)) > 0) {
+						if (substr(v, n, 1) == " ") k = 1
+						else if (n >= 2 && blank(v, n - 1) == 2) k = 2
+						else if (n >= 3 && blank(v, n - 2) == 3) k = 3
+						else break
+						v = substr(v, 1, n - k)
+					}
+					if (v != "" && !(v in seen)) { seen[v] = 1; print v }
+				}
+			}
+			escq = 0; blankrule = "" }')"
+	}
 	add_forms() { # VALUE PLACEHOLDER [w]: emit_pair for the value as written, in NFC and in NFD, as the Python
 		# report matches it: a Finder-made name is NFD on disk and an agent types it NFC, or the reverse.
 		# iconv's UTF-8-MAC is macOS's decomposed form; a value that is not UTF-8 adds no other form. Printable
@@ -3912,7 +3948,16 @@ redaction_pairs() {
 			}')"
 			;;
 		esac
-		case "$1" in *[!"$ascii"]*) ;; *) emit_pair "$@" && return 0 ;; esac
+		# B13 round 49 C3609: an ASCII name with a space at a part's edge has the list's `\040` spelling too,
+		# so it takes list_alias; any other ASCII name has no list spelling and spawns no awk for one
+		case "$1" in
+		*[!"$ascii"]*) ;;
+		*)
+			emit_pair "$@" || return
+			case "/$1/" in */\ * | *\ /*) list_alias "$1" "$2" "${3:-}" ;; esac
+			return 0
+			;;
+		esac
 		emit_pair "$1" "$2" "${3:-}" utf8
 		nfd="$(printf '%s' "$1" | LC_ALL=C /usr/bin/iconv -f UTF-8 -t UTF-8-MAC 2>/dev/null)" || nfd=""
 		nfc="$(printf '%s' "$1" | LC_ALL=C /usr/bin/iconv -f UTF-8-MAC -t UTF-8 2>/dev/null)" || nfc=""
@@ -3925,17 +3970,7 @@ redaction_pairs() {
 		for v in "$nfd" "$nfc" "$bare"; do
 			[ -z "$v" ] || [ "$v" = "$1" ] || emit_pair "$v" "$2" "${3:-}" utf8
 		done
-		# and as step 1's list, the source-local line and the refusals print it (list_name's escapes: \n, \t, \r,
-		# else \ooo per UTF-8 byte), as setup_report.folder_spellings has it (B13 round 38 C1414, ruling 126;
-		# round 40 C1802), and in the "?" form an older install.out or friction log holds; LIST_ESC_AWK is set
-		# before any report is written
-		if [ -n "${LIST_ESC_AWK:-}" ]; then
-			# one per line: neither spelling holds a newline, which each escapes
-			while IFS= read -r v; do
-				[ -z "$v" ] || [ "$v" = "$1" ] || esc_alias "$v" "$2" "$(spelled_flag "$v" "${3:-}")"
-			done <<<"$(LIST_NAME="$1" LC_ALL=C awk "$LIST_ESC_AWK"'BEGIN { s = ENVIRON["LIST_NAME"]; gsub(/\n/, "\036", s)
-				o = esc(s); escq = 1; q = esc(s); print o; if (q != o) print q }')"
-		fi
+		list_alias "$1" "$2" "${3:-}"
 		# and as text.safe_text prints it, its blanks at either end gone, as setup_report._alias_escaped aliases
 		# it (B13 round 38 C1439, ruling 126): one word that is a generic folder or product word (C1635, checked
 		# first: the report stays public) or a report word (fallback_redaction makes it private only) is no pair
@@ -11864,7 +11899,7 @@ LIST_ESC_AWK='function blank(s, i,    c, t) { # the bytes of a blank str.isspace
 	if (c == "\343") return (t == "\200\200") ? 3 : 0
 	return 0
 }
-function esc(s,    o, i, c, j, k, e) {
+function esc(s,    o, i, c, j, k, e, x) {
 	o = ""
 	for (i = 1; i <= length(s); i++) {
 		c = substr(s, i, 1)
@@ -11872,12 +11907,21 @@ function esc(s,    o, i, c, j, k, e) {
 		# U+2000-U+200A, U+202F, U+205F, U+3000) only at a path part\047s start or end, next to a slash or either end
 		# of the text, where a trim or the eye can drop it, every blank of that run, a space as \040: so a folder
 		# ending in one is never listed as the folder without it (C3333), and a blank inside a name is listed
-		# plain, the folder step 2 adds by its path
+		# plain, the folder step 2 adds by its path. B13 round 49 ruling 233 (C3602, C3637, C3608, C3609): the
+		# blank rule blankrule names, set only by add_forms\047 alias awk and list_plain_spellings, so step 1\047s
+		# list stays byte for byte: unset, today\047s edge rule; r47, round 47\047s (C3333: every non-ASCII blank
+		# anywhere, an ASCII space never); none, rounds 40 to 46 (no blank). Under escq a lone U+0020 is never
+		# escaped, so no "?" is made up for an ASCII space, as setup_report.folder_spellings makes none
 		if (blank(s, i)) {
 			j = i
 			while ((k = blank(s, j)) > 0) j += k
 			e = (i == 1 || substr(s, i - 1, 1) == "/" || j > length(s) || substr(s, j, 1) == "/")
-			while (i < j) { k = blank(s, i); o = o (e ? oct(s, i, k) : substr(s, i, k)); i += k }
+			while (i < j) {
+				k = blank(s, i)
+				x = (blankrule == "") ? e : (blankrule == "r47" && k > 1)
+				o = o ((x && !(escq && k == 1)) ? oct(s, i, k) : substr(s, i, k))
+				i += k
+			}
 			i--
 			continue
 		}
@@ -11963,6 +12007,13 @@ list_twins() {
 }
 list_plain() { # rows on stdin, escaped as list_shown escapes them, with no mark
 	LC_ALL=C awk -v mark="" "$LIST_ESC_AWK"'{ print shown($0) }'
+}
+# B13 round 49 ruling 233 (C3608): rows on stdin in every lossless spelling step 1's list has given them, with no
+# mark: today's edge rule, round 47's (every non-ASCII blank escaped anywhere) and rounds 40 to 46's (no blank),
+# each row's three lines in that order; never the lossy "?" form, under which a gone folder could read as one on
+# disk. Encoded from the names on disk, so no listed name is decoded (C2060).
+list_plain_spellings() {
+	LC_ALL=C awk -v mark="" "$LIST_ESC_AWK"'{ print shown($0); blankrule = "r47"; print shown($0); blankrule = "none"; print shown($0); blankrule = "" }'
 }
 list_esc() { # PATH: as its row shows, a twin's mark included
 	local t
