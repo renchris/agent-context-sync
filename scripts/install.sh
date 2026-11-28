@@ -13971,7 +13971,12 @@ TICKER=$!
 # add-source and the flagless init each create whatever is missing (sources.toml, the docs repo and its
 # scaffold, the inbox, the state dir) and are idempotent (KISS K14). Opening the manifest migrates it, so an
 # upgrade (step 2) needs no separate migrate call.
-if [ -f "$CONFIG" ]; then
+# B13 round 49 ruling 237 (turn C3701, with lane B's cli._config_absent): a config in a folder this account cannot
+# search read as absent here, CONFIG_STATE created, and init's traceback left the generic NEXT; stat -L names the
+# refusal, and such a config is never created, config_failed naming the person's fix first for any exit
+CONFIG_UNREACHABLE=0
+case "$(LC_ALL=C /usr/bin/stat -L "$CONFIG" 2>&1 >/dev/null || :)" in *": Permission denied") CONFIG_UNREACHABLE=1 ;; esac
+if [ -f "$CONFIG" ] || [ "$CONFIG_UNREACHABLE" -eq 1 ]; then
 	CONFIG_STATE="present"
 else
 	CONFIG_STATE="created"
@@ -14691,7 +14696,12 @@ second_stop_words() { # EXCLUDE
 }
 config_failed() { # MESSAGE (the failed agentsync call's status is $?)
 	local rc=$? once=""
-	if [ "$rc" -eq 78 ]; then
+	# a config this account cannot reach, first, for init and each add-source, whatever the exit (C3701), in
+	# C2728's form: the person's fix, never a re-run of the same command
+	if [ "${CONFIG_UNREACHABLE:-0}" -eq 1 ] && [ -z "$FAIL_NEXT" ]; then
+		FAIL_NEXT="the config $CONFIG is in a folder this account cannot search (not checked: this account cannot reach it: Permission denied): opening that folder to this account, or setting AGENTSYNC_CONFIG to a config it can reach where the person starts their shell, is the person's, not a step for the agent, so show them the error and go on to the report; once it is fixed, the next run is: $SELF$RERUN_ARGS"
+	fi
+	if [ "$rc" -eq 78 ] && [ -z "$FAIL_NEXT" ]; then
 		if [ -n "$(synced_count)" ]; then
 			second_stop_words ""
 			FAIL_NEXT="the config $CONFIG loads, but agentsync refuses a value in it or in policy.toml beside it (the configuration error above names the file; ~/.local/bin/agentsync status prints it again$SECOND): fixing it is the person's, not a step for the agent, so show them the error and go on to the report; $ONCE, the next run is: $SELF$RERUN_ARGS"

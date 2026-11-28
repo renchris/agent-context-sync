@@ -51374,6 +51374,16 @@ every folder in the list above is marked)`, the held, gone and other tails after
 unmarked or rename-marked row keep today's words, and the marks section takes a dated line. Test:
 `tests/test_install_list.py::test_a_list_with_no_folder_to_add_says_so_c3694`.
 
+**Step 2 names a config this account cannot reach as the person's** (turn C3701, install.sh's half; ruling 237;
+lane B's half is cli._config_absent in §16.303). A config in a folder this account cannot search read as absent to
+`[ -f ]`, so step 2 called it created and init's failure left the generic NEXT. Before CONFIG_STATE, `stat -L`
+names the refusal (`: Permission denied`); such a config is never `created`, and config_failed gives, first and
+for any exit of init or each add-source, C2728's form: `the config <path> is in a folder this account cannot
+search (not checked: this account cannot reach it: Permission denied): opening that folder to this account, or
+setting AGENTSYNC_CONFIG to a config it can reach where the person starts their shell, is the person's, not a step
+for the agent, ...`. Test:
+`tests/test_install_oneshot.py::test_step_2_names_a_config_this_account_cannot_reach_as_the_persons_c3701`.
+
 
 ### 16.303 Round 49: a mirror page put back from the copy the run owns, a blocked or failed run stored whole with every finding and its command, git's own error, the person's entries answered in one set of words, and a cache serve counted only across runs (2026-11-28, wave B13 round 49 lane B)
 

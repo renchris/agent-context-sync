@@ -7681,6 +7681,41 @@ def test_no_writer_or_reader_of_a_log_waits_on_a_fifo_c3700_c3610_c3667(
         ], cp.stderr
 
 
+@pytest.mark.parametrize("folders", [False, True], ids=["bare", "source-local"])
+def test_step_2_names_a_config_this_account_cannot_reach_as_the_persons_c3701(
+    env: dict[str, str], tmp_path: Path, folder: Path, wheel: Path, folders: bool
+) -> None:
+    """B13 round 49 ruling 237 (turn C3701; install.sh's half, lane B's cli._config_absent the other): a
+    config in a folder this account cannot search read as absent in step 2, so the run called it created and
+    init's failure left the generic NEXT. stat -L names the refusal now: the config is never `created`, and
+    step 2's one NEXT names the person's fix in C2728's form, for a bare run and a --source-local run
+    alike."""
+    shut = tmp_path / "shut"
+    shut.mkdir()
+    cfg = shut / "sources.toml"
+    shut.chmod(0)
+    try:
+        args = (str(wheel), "--source-local", str(folder)) if folders else (str(wheel),)
+        # the installed agentsync exits 78 with load_config's `cannot read` words, as lane B's init and
+        # add-source do since C3701 (the stub's own config error stands in for them)
+        stub = {"STUB_INIT_RC": "78", "STUB_ADD_SOURCE_RC": "78"}
+        cp = install_sh({**env, "AGENTSYNC_CONFIG": str(cfg), **stub}, *args)
+    finally:
+        shut.chmod(0o755)
+    assert cp.returncode != 0 and "Traceback" not in cp.stdout + cp.stderr, cp.stdout + cp.stderr
+    nexts = [ln for ln in cp.stdout.splitlines() + cp.stderr.splitlines() if ln.startswith("NEXT: ")]
+    assert len(nexts) == 1, nexts
+    assert nexts[0].startswith(
+        f"NEXT: the config {cfg} is in a folder this account cannot search (not checked: this account cannot"
+        " reach it: Permission denied): opening that folder to this account, or setting AGENTSYNC_CONFIG"
+    ), nexts[0]
+    assert (
+        "is the person's, not a step for the agent, so show them the error and go on to the report"
+        in nexts[0]
+    )
+    assert "config: created" not in cp.stdout, cp.stdout
+
+
 def test_bring_back_does_not_count_the_report_of_a_stopped_copy(env: dict[str, str]) -> None:
     """An attempt ``--log-start`` stopped (a copy of the prompt that is not this installer's) closes itself,
     and its report's NEXT says not to bring it back. So its end line is no report that took the patch."""
