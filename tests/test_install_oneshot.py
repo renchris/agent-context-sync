@@ -1236,29 +1236,58 @@ def test_a_first_sync_the_land_gate_blocked_names_its_first_blocking_line_c3227(
         "`chmod 600 ~/agent-context/docs/alpha/Wombat.md` (the person's or the agent's step; the content is "
         "untouched)"
     )
-    # B13 round 48 rulings 222 and 223 (C3455 with C3465, C3539): only with the run line's gate verdict, a
-    # BLOCKING CYCLE line never quoted, counted as loop.land_gate_step counts them
-    for lines, count in ((2, "2 blocking findings"), (1, "1 blocking finding")):
+    # B13 round 49 ruling 239 (C3713, install.sh's half): the steps sync's own NEXT gives, taken whole, every
+    # blocking finding's group and command (lane B's form) or round 48's one page (an older installed build),
+    # its `then run ... sync` this run's re-run; a step with no command for the agent gets no re-run, and with
+    # no NEXT line from sync the bare words stay. Only with the run line's gate verdict (C3455, C3465)
+    chmod = (
+        "restore the read bit of 1 page with `chmod 600 ~/'agent-context/docs/alpha/Wombat.md'` (the person's"
+    )
+    chmod += " or the agent's step; the content is untouched)"
+    checkout = (
+        "put back 1 hand-edited page with `(umask 077 && git --literal-pathspecs -C ~/'agent-context/docs'"
+    )
+    checkout += (
+        " checkout -- 'alpha/Kestrel.md')` (the agent's step: it puts back agentsync's own page and discards"
+    )
+    checkout += " only the hand edit)"
+    nofix = (
+        "alpha/Wombat.md: this finding has no fix for the agent: show the BLOCKING lines to the person and go"
+    )
+    nofix += " to the report"
+    for count, steps, then in (
+        ("2 blocking findings", f"{chmod}; {checkout}", True),
+        ("1 blocking finding", f"alpha/Wombat.md: {fix}", True),
+        ("1 blocking finding", nofix, False),
+        ("1 blocking finding", None, False),
+    ):
+        next_line = (
+            []
+            if steps is None
+            else [
+                f"NEXT: the land gate blocked this sync's commit ({count}, the BLOCKING lines above): {steps}"
+                + ("; then run `~/.local/bin/agentsync sync`" if then else "")
+            ]
+        )
         out = "\n".join(
             [
                 "run 2 · mode poll · commit none (blocked by the land gate) · 1 change",
                 "  alpha: converted 1, deferred 0 online-only",
                 f"  BLOCKING FRONTMATTER alpha/Wombat.md: {fix}, then sync again",
-                *(
-                    ["  BLOCKING SECRET alpha/Kestrel.md: a made-up second finding, then sync again"]
-                    * (lines - 1)
-                ),
+                *next_line,
             ]
         )
         cp = install_sh(
             {**env, "STUB_SYNC_RC": "1", "STUB_SYNC_OUT": out}, str(wheel), "--source-local", str(folder)
         )
         assert cp.returncode == 1, cp.stdout + cp.stderr
-        assert last_line(cp) == (
-            "NEXT: fix what the first sync printed above (failed): the land gate blocked its commit "
-            f"({count}, the BLOCKING lines above); the first: alpha/Wombat.md: {fix}; then re-run: "
-            f"{INSTALL_SH} {wheel} [setup report: {report_path(env)}]"
-        ), last_line(cp)
+        head = "NEXT: fix what the first sync printed above (failed)"
+        rerun = f"{INSTALL_SH} {wheel} [setup report: {report_path(env)}]"
+        gate = f"{head}: the land gate blocked its commit ({count}, the BLOCKING lines above): {steps}"
+        want = f"{gate}; then re-run: {rerun}" if then else f"{gate} [setup report: {report_path(env)}]"
+        if steps is None:
+            want = f"{head}, then re-run: {rerun}"
+        assert last_line(cp) == want, last_line(cp)
 
 
 def test_a_first_sync_that_exits_0_shows_each_file_it_could_not_read_c3537(

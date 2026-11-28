@@ -48176,6 +48176,11 @@ none (blocked by the land gate)`, a `BLOCKING CYCLE` line never quoted, so a cyc
 after the gate passed keeps the words unchanged; it reads `: the land gate blocked its commit (<n> blocking
 findings, the BLOCKING lines above); the first: <page>: <fix>; then re-run: ...`, `1 blocking finding` for one, as
 loop.land_gate_step counts them.
+Amended 2026-11-28, §16.302 C3713: install.sh takes the gate step from sync's own NEXT, never a BLOCKING line re-cut
+by sed: `: the land gate blocked its commit (<sync's count clause>): <sync's steps>; then re-run: ...`, every
+blocking finding's group and command as sync words them (lane B's C3713 form, or an older build's one page), its
+`then run <agentsync> sync` this run's re-run; a step with no command for the agent keeps sync's words and gets no
+re-run, and with no such NEXT line the bare words stay.
 
 **Three halves need no installer change** (measured). C3241's `:14780` case passes the person's-choice NEXT through:
 it matches only `no folder is synced yet: ask the operator*`, and NO_FOLDER_CHOSEN_NEXT opens `the person chose no
@@ -51403,6 +51408,14 @@ cut has run. Test:
 source path reads as a blank in both reports, so its slug id shares its folder's number and a later id takes the
 same `<source-N>` in both; neither report's numbering of a refused `~name` path or id changes. Test:
 `tests/test_report_redaction.py::test_both_reports_number_an_lf_escaped_path_and_a_later_id_alike_c3707`.
+
+**Step 2 takes the land gate's step from sync's own output** (C3713, install.sh's half; ruling 239, lane B's gate
+step in §16.303). install.sh re-cut the first BLOCKING line with `sed '1{...}'`, so it named one page where sync
+now names every blocking finding's group and command. It reads sync's own `NEXT: the land gate blocked this sync's
+commit (...): <steps>` line and quotes the count clause and the steps whole, its closing `then run <agentsync> sync`
+replaced by this run's re-run; a step that names no command for the agent keeps sync's words with no re-run, and a
+sync that printed no such line keeps the bare words. Only with the run line's `commit none (blocked by the land
+gate)`, as before. Test: `tests/test_install_oneshot.py::test_a_first_sync_the_land_gate_blocked_names_its_first_blocking_line_c3227`.
 
 
 ### 16.303 Round 49: a mirror page put back from the copy the run owns, a blocked or failed run stored whole with every finding and its command, git's own error, the person's entries answered in one set of words, and a cache serve counted only across runs (2026-11-28, wave B13 round 49 lane B)

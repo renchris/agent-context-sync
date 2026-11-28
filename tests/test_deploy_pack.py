@@ -10951,6 +10951,11 @@ _ROUND_49_RB_PARAGRAPH_AMENDS = (
         "§16.302 C3626",
     ),
     ("16.296", "**C2060's shell half still waits on the operator** (C3474; ruling 219)", "§16.302 C3676"),
+    (
+        "16.291",
+        "**A first sync the land gate blocked names its first BLOCKING line** (C3227",
+        "§16.302 C3713",
+    ),
 )
 """Round 49 lane RB's dated lines no one claim holds alone: C3694's under the `install.sh --list-folders`
 marks section, C3709's at §16.70's H24 outcome bullet (reversed for a failed last install run, ruling 241),

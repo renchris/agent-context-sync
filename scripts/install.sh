@@ -15584,22 +15584,27 @@ else
 		step_end failed "$SYNC_RC"
 		LAST_ERROR="the first sync (agentsync sync --once) exited $SYNC_RC$(rc_aside "$SYNC_RC")"
 		printf 'error: %s\n' "$LAST_ERROR" >&2
-		# a commit the land gate held: its first BLOCKING line's page and fix, quoted as sync's own NEXT quotes
-		# them (loop.land_gate_step, its ", then sync again" left for this re-run), so the fix is named where
-		# "fix what the first sync printed above" named none (B13 round 47 C3227, ruling 212). Only when the
-		# run line says the land gate blocked the commit, and never a BLOCKING CYCLE line, so a sync that failed
-		# after the gate passed keeps the bare words (B13 round 48 ruling 222, C3455 with C3465); counted as
-		# loop.land_gate_step counts them, plural() alike (ruling 223, C3539)
-		BLOCKED_LINE="" BLOCKED_N=0
+		# a commit the land gate held: its fix, as sync's own NEXT gives it (loop.land_gate_step), so the fix is
+		# named where "fix what the first sync printed above" named none (B13 round 47 C3227, ruling 212). Only
+		# when the run line says the land gate blocked the commit, so a sync that failed after the gate passed
+		# keeps the bare words (B13 round 48 ruling 222, C3455 with C3465), its count sync's own (ruling 223,
+		# C3539)
+		# B13 round 49 ruling 239 (C3713, install.sh's half; lane B's gate step): the steps sync's own NEXT gives,
+		# taken whole from its output, every blocking finding's group and command as sync words them, never a
+		# BLOCKING line re-cut by sed; its closing `then run <agentsync> sync` is this run's re-run, and a step that
+		# names no command for the agent (sync's own words send the agent to the report) gets no re-run
+		BLOCKED_STEPS="" BLOCKED_HEAD=""
 		if LC_ALL=C grep -qF ' · commit none (blocked by the land gate)' "$SYNC_OUT" 2>/dev/null; then
-			BLOCKED_LINE="$(LC_ALL=C sed -n '/^  BLOCKING CYCLE /d; s/^  BLOCKING [^ ][^ ]* //p' "$SYNC_OUT" 2>/dev/null | LC_ALL=C sed -n '1{s/, then sync again$//;p;}')"
-			BLOCKED_N="$(LC_ALL=C grep -c '^  BLOCKING [^ ][^ ]* ' "$SYNC_OUT" 2>/dev/null)" || BLOCKED_N=0
-			BLOCKED_N="$((BLOCKED_N - $(LC_ALL=C grep -c '^  BLOCKING CYCLE ' "$SYNC_OUT" 2>/dev/null || true)))"
+			BLOCKED_STEPS="$(LC_ALL=C sed -n "s/^NEXT: the land gate blocked this sync's commit (//p" "$SYNC_OUT" 2>/dev/null | LC_ALL=C head -n 1)" || BLOCKED_STEPS=""
+			case "$BLOCKED_STEPS" in *"): "*) BLOCKED_HEAD="${BLOCKED_STEPS%%"): "*}" BLOCKED_STEPS="${BLOCKED_STEPS#*"): "}" ;; *) BLOCKED_STEPS="" ;; esac
 		fi
-		if [ -n "$BLOCKED_LINE" ]; then
-			BLOCKED_COUNT="$BLOCKED_N blocking findings"
-			[ "$BLOCKED_N" -ne 1 ] || BLOCKED_COUNT="1 blocking finding"
-			NEXT_MSG="fix what the first sync printed above ($(rc_meaning "$SYNC_RC")): the land gate blocked its commit ($BLOCKED_COUNT, the BLOCKING lines above); the first: $BLOCKED_LINE; then re-run: $SELF$RERUN_ARGS"
+		if [ -n "$BLOCKED_STEPS" ]; then
+			case "$BLOCKED_STEPS" in
+			*"; then run \`"*" sync\`")
+				NEXT_MSG="fix what the first sync printed above ($(rc_meaning "$SYNC_RC")): the land gate blocked its commit ($BLOCKED_HEAD): ${BLOCKED_STEPS%"; then run \`"*}; then re-run: $SELF$RERUN_ARGS"
+				;;
+			*) NEXT_MSG="fix what the first sync printed above ($(rc_meaning "$SYNC_RC")): the land gate blocked its commit ($BLOCKED_HEAD): $BLOCKED_STEPS" ;;
+			esac
 		else
 			NEXT_MSG="fix what the first sync printed above ($(rc_meaning "$SYNC_RC")), then re-run: $SELF$RERUN_ARGS"
 		fi
