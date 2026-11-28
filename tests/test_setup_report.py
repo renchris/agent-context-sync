@@ -17966,6 +17966,10 @@ def test_every_unreadable_reason_is_a_class_the_repeat_conversions_note_names() 
     assert set(setup_report._UNREADABLE_CLASSES) <= set(setup_report.QUARANTINE_CLASSES)
 
 
+_NSC = setup_report.CACHE_NO_SERVE_COUNT
+"""The converter-cache split's words for a run whose record kept no serve count (ruling 243's review 9)."""
+
+
 @pytest.mark.usefixtures("roomy_calls")
 def test_the_earlier_build_brackets_are_said_only_where_an_earlier_builds_run_is(
     fake_mac: dict[str, Path],
@@ -17982,7 +17986,9 @@ def test_the_earlier_build_brackets_are_said_only_where_an_earlier_builds_run_is
         parts["OCR"]
     )
     assert "earlier build" not in parts["Repeat conversions"], parts["Repeat conversions"]
-    assert "0 in the run before it\n" in parts["Repeat conversions"] + "\n"
+    assert (
+        f"{_NSC} in the newest run (4), {_NSC} in the run before it\n" in parts["Repeat conversions"] + "\n"
+    )
     # the run before the newest is an earlier build's: B13 round 49 C3638 with C3650 (ruling 243's review 7),
     # the serves never hold for it, so no note follows them; an entry it used last is "(an earlier build's)"
     seed = Seed(fake_mac["config"])
@@ -17996,7 +18002,7 @@ def test_the_earlier_build_brackets_are_said_only_where_an_earlier_builds_run_is
     parts = status_parts(fake_mac)[1]
     assert "also holds for runs of an earlier build" not in parts["Repeat conversions"]
     assert (
-        f"0 in the run before it; and 1 cache entry {setup_report.CACHE_ENTRIES_ESTIMATE}\n"
+        f"{_NSC} in the run before it; and 1 cache entry {setup_report.CACHE_ENTRIES_ESTIMATE}\n"
         in parts["Repeat conversions"] + "\n"
     ), parts["Repeat conversions"]
     assert "3 recorded these counts (a run of an earlier build did not) and 3 had an engine" in parts["OCR"]
@@ -18022,8 +18028,8 @@ def test_a_running_or_crash_closed_run_is_no_earlier_builds(fake_mac: dict[str, 
         "recovery closed has none) and 1 had an engine" in parts["OCR"]
     ), parts["OCR"]
     assert (
-        "0 in the run before it; the newest run is still running, so its count can still grow"
-        in parts["Repeat conversions"]
+        f"{_NSC} in the newest run (12), {_NSC} in the run before it; the newest run is still running, so "
+        "its count can still grow" in parts["Repeat conversions"]
     ), parts["Repeat conversions"]
     seed = Seed(fake_mac["config"])
     seed.m._db.execute("UPDATE runs SET status = 'ok' WHERE run_id IN (10, 12)")
@@ -18031,7 +18037,7 @@ def test_a_running_or_crash_closed_run_is_no_earlier_builds(fake_mac: dict[str, 
     parts = status_parts(fake_mac)[1]
     assert "1 recorded these counts (a run of an earlier build did not) and 1 had an engine" in parts["OCR"]
     # B13 round 49 C3638 with C3650 (ruling 243's review 7): the serves carry no earlier-build note
-    assert "0 in the run before it\n" in parts["Repeat conversions"] + "\n", parts["Repeat conversions"]
+    assert f"{_NSC} in the run before it\n" in parts["Repeat conversions"] + "\n", parts["Repeat conversions"]
 
 
 @pytest.mark.usefixtures("clean_doctor")
@@ -18291,8 +18297,8 @@ def test_repeat_conversions_part_reads_the_run_records_and_the_cache(fake_mac: d
     # B13 round 49 C3638 with C3650 (ruling 243): no run record keeps a serve count, so the rows used again
     # are the index's entries, each once by the run that used it last, in a clause of their own
     assert (
-        f"- converter cache: 0 serves {setup_report.CACHE_SERVES_FROM}; 0 in the newest run (5), 0 in the "
-        f"run before it; and 4 cache entries {setup_report.CACHE_ENTRIES_ESTIMATE}\n" in part
+        f"- converter cache: 0 serves {setup_report.CACHE_SERVES_FROM}; {_NSC} in the newest run (5), "
+        f"{_NSC} in the run before it; and 4 cache entries {setup_report.CACHE_ENTRIES_ESTIMATE}\n" in part
     ), part
     # Run 5 has a failed conversion: the part says what a later run without one does not mean.
     # B13 round 17 U3: a failed conversion is tried again, as many times as the cycle does
@@ -30042,8 +30048,8 @@ def test_a_zero_byte_conversion_is_no_converter_cache_serve_c1821(fake_mac: dict
     line = next(ln for ln in part.splitlines() if ln.startswith("- converter cache: "))
     # B13 round 49 C3638 with C3650: no run record keeps a serve count, so the one row is an index entry
     assert line == (
-        f"- converter cache: 0 serves {setup_report.CACHE_SERVES_FROM}; 0 in the newest run (5), 0 in the "
-        f"run before it; and 1 cache entry {setup_report.CACHE_ENTRIES_ESTIMATE}"
+        f"- converter cache: 0 serves {setup_report.CACHE_SERVES_FROM}; {_NSC} in the newest run (5), "
+        f"{_NSC} in the run before it; and 1 cache entry {setup_report.CACHE_ENTRIES_ESTIMATE}"
     ), line
 
 
@@ -30236,8 +30242,8 @@ def test_a_cache_entry_last_used_by_a_running_or_stopped_run_is_no_earlier_build
     words = setup_report.CACHE_ENTRIES_RUNNING if status == "running" else setup_report.CACHE_ENTRIES_STOPPED
     still = "; the newest run is still running, so its count can still grow" if status == "running" else ""
     assert line == (
-        f"- converter cache: 0 serves {setup_report.CACHE_SERVES_FROM}; 0 in the newest run (2), 0 in the "
-        f"run before it; and 1 cache entry {words}{still}"
+        f"- converter cache: 0 serves {setup_report.CACHE_SERVES_FROM}; {_NSC} in the newest run (2), 0 in "
+        f"the run before it; and 1 cache entry {words}{still}"
     ), line
     assert "earlier build" not in line, line
 
@@ -30255,8 +30261,8 @@ def test_the_serves_carry_no_earlier_build_note_c3638_c3650(fake_mac: dict[str, 
     seed.close()
     line = _cache_line(fake_mac)
     assert line == (
-        f"- converter cache: 0 serves {setup_report.CACHE_SERVES_FROM}; 0 in the newest run (5), 0 in the "
-        f"run before it; and 1 cache entry {setup_report.CACHE_ENTRIES_ESTIMATE}"
+        f"- converter cache: 0 serves {setup_report.CACHE_SERVES_FROM}; 0 in the newest run (5), "
+        f"{_NSC} in the run before it; and 1 cache entry {setup_report.CACHE_ENTRIES_ESTIMATE}"
     ), line
 
 

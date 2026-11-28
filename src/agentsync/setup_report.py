@@ -13128,6 +13128,15 @@ def _repeat_part(r: _Run, m: _Mirror, labels: _Labels) -> list[str]:
                 else CACHE_ENTRIES_ESTIMATE
             ] += int(files)
     one = total == 1  # "it", never "1 of them" (B13 round 16 T49, T63)
+
+    def served_in(run_id: int, where: str) -> str:
+        # B13 round 49 C3638 with C3650 (ruling 243's review 9): a run whose record kept no serve count (an
+        # earlier build's, one still running, one that stopped) is no 0 beside an entries clause that says
+        # it used an entry; ruling 243's ``X in the newest run`` stays for a run that kept one
+        if run_id in status and run_id not in keyed:
+            return f"{CACHE_NO_SERVE_COUNT} {where}"
+        return f"{again[run_id]} {where}"
+
     split = (
         (
             f"it was in the newest run ({newest})"
@@ -13137,7 +13146,8 @@ def _repeat_part(r: _Run, m: _Mirror, labels: _Labels) -> list[str]:
             else "it was in an earlier run"
         )
         if one
-        else f"{again[newest]} in the newest run ({newest}), {again[newest - 1]} in the run before it"
+        else f"{served_in(newest, f'in the newest run ({newest})')}, "
+        f"{served_in(newest - 1, 'in the run before it')}"
     )
     # B13 round 49 C3638 with C3650 (ruling 243's review 7): no "(a count that also holds for runs of an
     # earlier build)" after the serves, which an earlier build's run never adds to; the entries clause names
@@ -13161,6 +13171,12 @@ CACHE_SERVES_FROM = (
 """The converter-cache line's serves, after their count: each one a ``cache_served`` of a run record, an
 event (B13 round 49 C3638 with C3650, ruling 243), so one entry served in two runs, or twice in one, counts
 each time; split as ``X in the newest run (<id>), Y in the run before it``, ``in``, never ``used last``."""
+
+CACHE_NO_SERVE_COUNT = "no serve count"
+"""The converter-cache line's split for the newest run or the run before it when that run's record kept no
+``cache_served`` (an earlier build's run, one still running, one crash recovery closed): ``no serve count in
+the newest run (<id>)``, ``no serve count in the run before it``, never a bare ``0`` beside an entries clause
+that says such a run used an entry (B13 round 49 C3638 with C3650, ruling 243's review 9)."""
 
 CACHE_ENTRIES_ESTIMATE = (
     "last used by a run that kept no serve count (an earlier build's); an estimate, since such a run's "

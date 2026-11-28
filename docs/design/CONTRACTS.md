@@ -8942,7 +8942,9 @@ Amended 2026-11-28, §16.301 C3638: the converter-cache line counts serves, each
 from every run record (never only the newest 200), `<N> serves from the converter cache of a conversion an earlier
 run made (...); <X> in the newest run (<id>), <Y> in the run before it`, and the cache index's rows used again whose
 last run kept no serve count follow in their own clause, `; and <K> cache entries last used by a run that kept no
-serve count (an earlier build's); an estimate, ...`, each once, by the run that used it last (C3650, ruling 243).
+serve count (an earlier build's); an estimate, ...`, each once, by the run that used it last (C3650, ruling 243);
+the newest run or the run before it reads `no serve count in ...` in place of `<X>` or `<Y>` when its record kept
+none.
 
 **Background runs.** After the two job lines, for each job with a plist in this home folder: whether it is
 what this build would write (`launchd.render_plist` of `poll_spec` or `reconcile_spec`; doctor's line says
@@ -51071,7 +51073,10 @@ read from every run record (`json_extract(counts_json, '$.cache_served')` where 
 line reads `- converter cache: <N> serves from the converter cache of a conversion an earlier run made (the same
 bytes again, by the same file or by a copy of it); <X> in the newest run (<id>), <Y> in the run before it`
 (`setup_report.CACHE_SERVES_FROM`; `in`, never `used last`; one serve `1 serve ...; it was in the newest run
-(<id>)`, `the run before it` or `an earlier run`), then, only when the index holds rows used again whose last run
+(<id>)`, `the run before it` or `an earlier run`; a run whose record kept no serve count, an earlier build's, one
+still running or one that stopped, reads `no serve count in the newest run (<id>)` or `no serve count in the run
+before it`, `setup_report.CACHE_NO_SERVE_COUNT`, never a bare `0` beside an entries clause that says it used an
+entry, review 9), then, only when the index holds rows used again whose last run
 kept no serve count, `; and <K> cache entries last used by a run that kept no serve count (an earlier build's); an
 estimate, since such a run's uncached Office rejection also moved its entry` (`setup_report.CACHE_ENTRIES_ESTIMATE`;
 `1 cache entry` for one), each entry once, by the run that used it last, the empty file's hash left out (C1821) as
@@ -51097,7 +51102,8 @@ run 2 running or aborted with `{}`, one row moved by run 2) and
 `test_the_serves_carry_no_earlier_build_note_c3638_c3650` (runs 1 to 4 `{}`, run 5 `cache_served` 0, one row moved
 by run 4: no note after the serves), with the K6 and L42 tests
 (`test_the_earlier_build_brackets_are_said_only_where_an_earlier_builds_run_is`,
-`test_a_running_or_crash_closed_run_is_no_earlier_builds`) in the serve words.
+`test_a_running_or_crash_closed_run_is_no_earlier_builds`) in the serve words; review 9 moved every pin of a run that
+kept no serve count to `no serve count in ...`.
 
 **A second inbox that loops is the person's on the Doctor line, listable alone** (C3651 with C3658; ruling 237;
 `agentsync.setup_report`; dated line at §16.295 C3513). Since C3511 doctor gives an `inbox` source other than the kept inbox whose root is a link to
