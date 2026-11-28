@@ -683,6 +683,41 @@ def test_status_after_a_sync_the_land_gate_blocked_fails_with_the_syncs_step_c35
     assert not [ln for ln in lines if ln.startswith("[FAIL] ")], lines
 
 
+def test_status_names_the_finding_the_blocked_syncs_next_named_c3643(
+    initialised: Config, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """B13 round 49 C3643, ruling 239: the report sorts its findings blocking first, then by code and path,
+    and the sync's NEXT names the first, but the kept block took the first in collection order, where the
+    symlink lint runs first: a sync blocked by a symlink at ``topics/escape`` and a hand-edited page gave a
+    NEXT naming the page and a status naming the symlink. Both read one order, so the record names the page
+    and status's fix is the sync's NEXT for the last sync."""
+    cfg = str(initialised.config_path)
+    assert cli.main(["sync", "--once", "--config", cfg]) == cli.EXIT_OK
+    repo, page = initialised.docs_repo, _a_mirror_page(initialised)
+    rel = page.relative_to(repo).as_posix()
+    page.write_text(page.read_text(encoding="utf-8") + "hand edit\n", encoding="utf-8")
+    (repo / "topics").mkdir(exist_ok=True)
+    (repo / "topics" / "escape").symlink_to(Path.home())
+    capsys.readouterr()
+    assert cli.main(["sync", "--config", cfg]) == cli.EXIT_FAILED
+    out = capsys.readouterr().out.splitlines()
+    assert any(x.startswith("  BLOCKING SYMLINK topics/escape: ") for x in out), out
+    [sync_next] = [x for x in out if x.startswith(loop.NEXT_PREFIX)]
+    assert f"lines above): {rel}: body does not match rendered_sha256" in sync_next, sync_next
+    with manifest_mod.Manifest(initialised.state_paths.db) as manifest:
+        block = cycle_mod.LandGateBlock.from_meta(manifest.get_meta(cycle_mod.LAND_GATE_BLOCK_META))
+    assert block is not None and (block.code, block.path, block.count) == ("FRONTMATTER", rel, 2), block
+    _, lines = _status(cfg, capsys)
+    [fail] = [ln for ln in lines if ln.startswith("[FAIL] last_run.land_gate ")]
+    state = "~/" + (repo / "_sync" / "STATE.md").relative_to(Path.home()).as_posix()
+    assert fail.split(" (fix: ", 1)[1] == (
+        sync_next.removeprefix(loop.NEXT_PREFIX)
+        .replace("this sync's commit", "the last sync's commit")
+        .replace("the BLOCKING lines above", f"the BLOCKING lines under ## Lint findings in {state}")
+        + ")"
+    ), fail
+
+
 def test_a_commit_with_no_mirror_change_says_what_its_zero_counts(capsys: pytest.CaptureFixture[str]) -> None:
     """``N change(s)`` counts the mirror pages sources changed. A commit beside 0 holds other docs-repo files
     (a baseline flip in INDEX.md, the agent's _eval drafts), and the header says so; with no commit it reads

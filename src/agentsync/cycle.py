@@ -383,17 +383,19 @@ still names the staging or home folder, had it folded in place, row and page (``
 B13 round 32 C660): on a Mac whose re-read and escaped-fold keys were already written, nothing else reads
 them."""
 LAND_GATE_BLOCK_META = "land_gate_block"
-"""A JSON object ``{"run", "count", "code", "path", "message"}``: the last run the land gate blocked, its
-blocking count and its first blocking finding (:class:`LandGateBlock`). Written by the cycle the gate blocks,
-deleted by the next one whose gate passes or is skipped on a clean tree; a cycle that raises leaves it as it
-is and never writes it. Status's ``last_run.land_gate`` check FAILs while it stands (B13 round 48 C3531 with
-C3457, ruling 223)."""
+"""A JSON object ``{"run", "count", "code", "path", "message", "command"}``: the last run the land gate
+blocked, its blocking count and its first blocking finding in the report's order (:class:`LandGateBlock`; the
+order B13 round 49 C3643, the command C3612, ruling 239; a row an older build wrote has no ``command``).
+Written by the cycle the gate blocks, deleted by the next one whose gate passes or is skipped on a clean tree;
+a cycle that raises leaves it as it is and never writes it. Status's ``last_run.land_gate`` check FAILs while
+it stands (B13 round 48 C3531 with C3457, ruling 223)."""
 
 
 @dataclass(frozen=True, slots=True)
 class LandGateBlock:
     """The land gate's block of a run's commit, as :data:`LAND_GATE_BLOCK_META` keeps it: the run, how many
-    findings blocked it and the first of them (B13 round 48 C3531, ruling 223)."""
+    findings blocked it and the first of them in the report's order, the one the sync's NEXT names (B13 round
+    48 C3531, ruling 223; round 49 C3643, ruling 239)."""
 
     run: int
     count: int
@@ -4278,11 +4280,19 @@ class _Cycle:
     def _blocking_count(self) -> int:
         return sum(1 for f in self.findings if f.blocking)
 
+    def _ordered_findings(self) -> list[LintFinding]:
+        """This run's findings in the report's order, blocking ones first, then by code and path: the one
+        order :meth:`_report` and :meth:`_keep_land_gate_block` read, so the finding status names is the one
+        the sync's NEXT named (B13 round 49 C3643, ruling 239: the record kept the first in collection
+        order, a symlink ahead of a hand-edited page the screen led with)."""
+        return sorted(self.findings, key=lambda f: (not f.blocking, f.code, f.path))
+
     def _keep_land_gate_block(self) -> None:
         """Write :data:`LAND_GATE_BLOCK_META` for this run, which the land gate blocked: the run, the blocking
-        count and the first blocking finding, so status names the block after this sync's screen is gone (B13
-        round 48 C3531 with C3457, ruling 223)."""
-        first = next(f for f in self.findings if f.blocking)
+        count and the first blocking finding in the report's order (:meth:`_ordered_findings`), so status
+        names the block after this sync's screen is gone (B13 round 48 C3531 with C3457, ruling 223; round 49
+        C3643, ruling 239)."""
+        first = next(f for f in self._ordered_findings() if f.blocking)
         block = LandGateBlock(
             self.run_id, self._blocking_count(), first.code, first.path, first.message, first.command
         )
@@ -4313,7 +4323,7 @@ class _Cycle:
             sources=sources,
             changes=tuple(sorted(self.changes, key=lambda c: (c.path, c.op.value))),
             commit_sha=commit_sha,
-            lint_findings=tuple(sorted(self.findings, key=lambda f: (not f.blocking, f.code, f.path))),
+            lint_findings=tuple(self._ordered_findings()),
             broke_stale_lock=self.broke_stale,
             auth_required=auth_required,
             exit_code=exit_code,
