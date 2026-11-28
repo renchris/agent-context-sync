@@ -13065,50 +13065,76 @@ def _repeat_part(r: _Run, m: _Mirror, labels: _Labels) -> list[str]:
         x.run_id in again and "converted" not in x.counts and x.status not in _UNFINISHED for x in runs
     )
     running = runs[0].status == "running"
-    total = 0
     # B13 round 48 C3450 (lead call 12): a run that recorded a cache row says in its record how many it served
     # from the cache (``cache_served``), since an Office container rejection reads no cache and still moves
-    # the row's last run; the cache index below speaks for every other run, an earlier build's among them
-    keyed = {x.run_id: x.n("cache_served") for x in runs if "cache_served" in x.counts}
+    # the row's last run; the cache index below speaks for every other run, an earlier build's among them.
+    # B13 round 49 C3638 with C3650 (ruling 243; makes worse True for a served_run column, lead call 12): read
+    # from EVERY run record, never only the newest :data:`_RUNS_READ`, so a run of this build never falls back
+    # to the index's estimate as it ages; and worded as serves, a count of events (one entry served in two
+    # runs, or twice in one, counts each time), never as entries a run used last
+    keyed = {
+        int(run_id): int(served)
+        for run_id, served in m.rows(
+            "SELECT run_id, json_extract(counts_json, '$.cache_served') FROM runs "
+            "WHERE json_valid(counts_json) AND json_type(counts_json, '$.cache_served') = 'integer'"
+        )
+    }
+    total = 0
     for run_id, served in keyed.items():
         total += served
         if run_id in again:
             again[run_id] += served
     # B13 round 40 C1821 (ruling 141; makes worse True for the cycle dropping the row): a zero-byte file
     # never reads the cache (§16.248 C1466), so a row of the empty file's hash is no serve; record_cache
-    # still writes it, which converted_seen and converted_again read
+    # still writes it, which converted_seen and converted_again read. B13 round 49 C3638 with C3650: the rows
+    # a run with no serve count used last are entries, in their own clause, an estimate
+    entries = 0
     for last_used, files in m.rows(
         "SELECT last_used_run, COUNT(*) FROM cache WHERE last_used_run > created_run "
         "AND canonical_sha256 != ? GROUP BY 1",
         (hashlib.sha256(b"").hexdigest(),),
     ):
-        if int(last_used) in keyed:
-            continue
-        total += int(files)
-        if last_used in again:
-            again[int(last_used)] += int(files)
-    one = total == 1  # "made it" and which run used it last, never "1 of them" (B13 round 16 T49, T63)
+        if int(last_used) not in keyed:
+            entries += int(files)
+    one = total == 1  # "it", never "1 of them" (B13 round 16 T49, T63)
     split = (
         (
-            f"it was used last by the newest run ({newest})"
+            f"it was in the newest run ({newest})"
             if again[newest]
-            else "it was used last by the run before it"
+            else "it was in the run before it"
             if again[newest - 1]
-            else "it was used last by an earlier run"
+            else "it was in an earlier run"
         )
         if one
-        else f"{again[newest]} of them last by the newest run ({newest}), {again[newest - 1]} by the run "
-        "before it"
+        else f"{again[newest]} in the newest run ({newest}), {again[newest - 1]} in the run before it"
     )
+    index = f"; and {_plural(entries, 'cache entry', 'cache entries')} {CACHE_ENTRIES_ESTIMATE}"
     out += [
         "",
-        f"- converter cache: {_plural(total, 'conversion')} {'was' if one else 'were'} used again by a later "
-        f"run than the one that made {'it' if one else 'them'} (the same bytes converted again, by the same "
-        f"file or by a copy of it); {split}"
+        f"- converter cache: {_plural(total, 'serve')} {CACHE_SERVES_FROM}; {split}"
+        + (index if entries else "")
         + (" (a count that also holds for runs of an earlier build)" if earlier else "")
         + ("; the newest run is still running, so its count can still grow" if running else ""),
     ]
     return out
+
+
+CACHE_SERVES_FROM = (
+    "from the converter cache of a conversion an earlier run made (the same bytes again, by the same file or "
+    "by a copy of it)"
+)
+"""The converter-cache line's serves, after their count: each one a ``cache_served`` of a run record, an
+event (B13 round 49 C3638 with C3650, ruling 243), so one entry served in two runs, or twice in one, counts
+each time; split as ``X in the newest run (<id>), Y in the run before it``, ``in``, never ``used last``."""
+
+CACHE_ENTRIES_ESTIMATE = (
+    "last used by a run that kept no serve count (an earlier build's); an estimate, since such a run's "
+    "uncached Office rejection also moved its entry"
+)
+"""The converter-cache line's second clause, after ``; and <K> cache entries``, only when K > 0: the
+cache index's rows used again whose last run kept no ``cache_served`` (B13 round 49 C3638 with C3650, ruling
+243), in their own units, each counted once, by the run that used it last, and an estimate (B13 round 48
+C3450)."""
 
 
 def _evidence(r: _Run) -> list[str]:

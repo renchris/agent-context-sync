@@ -10906,10 +10906,14 @@ _ROUND_48_RA_PARAGRAPH_AMENDS = (
 file that is not a regular file raises NotARegularFileError), C3403's at its compute_outcome signature
 (``not_read``), C3508's under §16.290's C3209 sentence (any last run without ``--no-folder``), and C3499's
 under §16.290's C3203 paragraph (SOURCE_LOCAL_KEPT's rows) (B13 round 48 rulings 228, 227 and 221)."""
-_ROUND_49_RA_PARAGRAPH_AMENDS = (("16.26", "is all `_scrub_item_paths` has", "§16.301 C3646"),)
-"""Round 49 lane RA's dated line no one claim holds alone: C3646's at §16.26's setup-report paragraph, which
+_ROUND_49_RA_PARAGRAPH_AMENDS = (
+    ("16.26", "is all `_scrub_item_paths` has", "§16.301 C3646"),
+    ("16.28", "**Repeat conversions.** One row for each of the last five runs", "§16.301 C3638"),
+)
+"""Round 49 lane RA's dated lines no one claim holds alone: C3646's at §16.26's setup-report paragraph, which
 names no item (a failed fetch's name is cut whole, with or without a claimed suffix; B13 round 49 ruling
-232)."""
+232), and C3638's at §16.28's Repeat conversions paragraph (the converter-cache line counts serves, from every
+run record; ruling 243)."""
 _ROUND_45_RB_PARAGRAPH_AMENDS = (
     (
         "16.116",

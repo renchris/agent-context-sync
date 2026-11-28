@@ -8931,6 +8931,11 @@ same.
 Amended 2026-11-16, §16.255 C1821: the converter-cache line leaves out rows whose canonical hash is the empty file's
 (`governance._EMPTY_SHA256`): a zero-byte file never reads the cache (§16.248 C1466), so such a row is no serve.
 `manifest.record_cache` still writes it, so `converted_seen` and `converted_again` still count a zero-byte file.
+Amended 2026-11-28, §16.301 C3638: the converter-cache line counts serves, each run record's `cache_served` read
+from every run record (never only the newest 200), `<N> serves from the converter cache of a conversion an earlier
+run made (...); <X> in the newest run (<id>), <Y> in the run before it`, and the cache index's rows used again whose
+last run kept no serve count follow in their own clause, `; and <K> cache entries last used by a run that kept no
+serve count (an earlier build's); an estimate, ...`, each once, by the run that used it last (C3650, ruling 243).
 
 **Background runs.** After the two job lines, for each job with a plist in this home folder: whether it is
 what this build would write (`launchd.render_plist` of `poll_spec` or `reconcile_spec`; doctor's line says
@@ -49695,6 +49700,11 @@ in §16.297 or by a dated line; not edited by the builder). Tests:
 `tests/test_setup_report.py::test_an_uncached_office_rejection_is_no_converter_cache_serve_c3450` (both orders,
 the record still counting the file converted again, the row the clean page's, and a copy a run later one serve),
 `tests/test_manifest.py::test_record_cache_says_a_serve_by_a_later_run_and_a_stored_conversion_describes_the_row_c3450`.
+Amended 2026-11-28, §16.301 C3638: the line's words changed after all: they called serve events distinct
+conversions a run used last. It reads `<N> serves from the converter cache of a conversion an earlier run made
+(...); <X> in the newest run (<id>), <Y> in the run before it`, `cache_served` summed from every run record, never
+only the newest 200, and the index's count for runs that kept no serve count is a second clause, `cache entries
+... an estimate` (C3650, ruling 243).
 
 **exclude-empty says what the last sync
 stored** (C3547; makes worse True for the finder's one wording; amends §16.51 Q71). It reads the folders the source's last sync stored, never a folder, so empty folders made after that sync
@@ -51011,6 +51021,35 @@ words), and `test_report_redaction.py`'s
 install.log fed to the report; completed, status's choice, a paused folder, failed, status [FAIL], status
 time-out, unfinished and no install run) and `test_one_real_no_folder_runs_next_is_the_loop_lines_c2946` (whole
 again, past ` the run is: `).
+
+**The converter-cache line counts serves as serves, from every run record** (C3638 with C3650; ruling 243, lead call
+12 standing; makes worse True for both for a `served_run` column or table, a manifest migration every older build
+refuses; `agentsync.setup_report`; dated lines at §16.28 and §16.297 C3450). No schema change: MANIFEST_SCHEMA_VERSION
+stays 1, which `check_not_newer` makes every older build hold to; the line at §16.28 is under its Repeat conversions
+paragraph. Since C3450 `_repeat_part` summed each run's `cache_served`, a count of serve events,
+under words of distinct entries a run used last: one clean package served to a copy a run later and another two runs
+later (cache_served 0, 1, 1; one index row, made by run 1, used last by run 3) read `2 conversions were used again
+...; 1 of them last by the newest run (3), 1 by the run before it`, and `keyed` came from the newest 200 run records
+(`_run_rows`, `_RUNS_READ`) only, so a run of this build that moved a row with no serve (an uncached Office rejection)
+fell back to the index's count once it aged out, about 17 hours of background sync, C3450's bug back. `keyed` is
+read from every run record (`json_extract(counts_json, '$.cache_served')` where `json_type` is `integer`), and the
+line reads `- converter cache: <N> serves from the converter cache of a conversion an earlier run made (the same
+bytes again, by the same file or by a copy of it); <X> in the newest run (<id>), <Y> in the run before it`
+(`setup_report.CACHE_SERVES_FROM`; `in`, never `used last`; one serve `1 serve ...; it was in the newest run
+(<id>)`, `the run before it` or `an earlier run`), then, only when the index holds rows used again whose last run
+kept no serve count, `; and <K> cache entries last used by a run that kept no serve count (an earlier build's); an
+estimate, since such a run's uncached Office rejection also moved its entry` (`setup_report.CACHE_ENTRIES_ESTIMATE`;
+`1 cache entry` for one), each entry once, by the run that used it last, the empty file's hash left out (C1821) as
+before. The earlier-build note and the still-running note are unchanged. The cycle's tally, `record_cache` and the
+schema are unchanged (lane B's C3649 is its own). Tests: `test_setup_report.py`'s
+`test_the_converter_cache_line_counts_serves_in_each_run_c3638_c3650` (real syncs: a copy in each of two later runs
+reads `1 in the newest run (<id>), 1 in the run before it`, two copies in one run `2 in the newest run (<id>), 0 in
+the run before it`, one index row either way),
+`test_a_serve_count_older_than_the_newest_200_runs_still_keeps_its_runs_rows_out_c3638_c3650` (a row moved by a
+`cache_served` 0 run with 200 runs after it stays out), and the index-only and C3450 pins in the serve words
+(`test_one_repeat_conversion_is_it_never_them` now one serve in run 5 or run 4,
+`test_repeat_conversions_part_reads_the_run_records_and_the_cache` `0 serves ...; and 4 cache entries`,
+`test_a_zero_byte_conversion_is_no_converter_cache_serve_c1821` `and 1 cache entry`).
 
 ### 16.302 Round 49: the installer: every spelling a folder has had registered, a bare path inside a held folder refused, a status held only by the land gate lets the re-run sync, the logs read as the agentsync report reads them with no FIFO waited on, and C2060 waits on the operator's settings step (2026-11-28, wave B13 round 49 lane RB)
 

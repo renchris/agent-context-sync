@@ -18214,7 +18214,9 @@ def test_the_path_re_read_is_counted_and_its_history_said_c362_c319(fake_mac: di
 def test_one_repeat_conversion_is_it_never_them(fake_mac: dict[str, Path], last_used: int, said: str) -> None:
     """B13 round 16 T49, T63: the converter-cache line agreed its verb with a count of 1, then said "made
     them" and "1 of them last by the newest run". One conversion is "it", and the line says which run used
-    it last."""
+    it last. B13 round 49 C3638 with C3650 (ruling 243): the count is of serves, a run record's
+    cache_served, so one serve is "it" and the line says which run it was in; the index row that run used
+    last is not counted again."""
     seed_ocr(fake_mac)
     seed = Seed(fake_mac["config"])
     seed.n = next(SEED_NUMBERS)
@@ -18224,14 +18226,15 @@ def test_one_repeat_conversion_is_it_never_them(fake_mac: dict[str, Path], last_
         "VALUES (?, 'c', '1', 'o', 'c', 'ok', 1, 1, 1, ?)",
         (f"loop-{seed.n}", last_used),
     )
+    seed.m._db.execute(
+        "UPDATE runs SET counts_json = json_set(counts_json, '$.cache_served', 1) WHERE run_id = ?",
+        (last_used,),
+    )
     seed.close()
     part = status_parts(fake_mac)[1]["Repeat conversions"]
     line = next(ln for ln in part.splitlines() if ln.startswith("- converter cache: "))
-    assert line.startswith(
-        "- converter cache: 1 conversion was used again by a later run than the one that made it (the same "
-        f"bytes converted again, by the same file or by a copy of it); it was used last by {said}"
-    ), line
-    assert "made them" not in line and "1 of them" not in line, line
+    assert line == f"- converter cache: 1 serve {setup_report.CACHE_SERVES_FROM}; it was in {said}", line
+    assert "made them" not in line and "1 of them" not in line and "used last" not in line, line
 
 
 @pytest.mark.usefixtures("roomy_calls")
@@ -18279,11 +18282,12 @@ def test_repeat_conversions_part_reads_the_run_records_and_the_cache(fake_mac: d
     assert (
         '"image not readable", "too large", a "no text" class or "other"), never "conversion failed"' in part
     )
+    # B13 round 49 C3638 with C3650 (ruling 243): no run record keeps a serve count, so the rows used again
+    # are the index's entries, each once by the run that used it last, in a clause of their own
     assert (
-        "- converter cache: 4 conversions were used again by a later run than the one that made them (the "
-        "same bytes converted again, by the same file or by a copy of it); 2 of them last by the newest run "
-        "(5), 1 by the run before it" in part
-    )
+        f"- converter cache: 0 serves {setup_report.CACHE_SERVES_FROM}; 0 in the newest run (5), 0 in the "
+        f"run before it; and 4 cache entries {setup_report.CACHE_ENTRIES_ESTIMATE}\n" in part
+    ), part
     # Run 5 has a failed conversion: the part says what a later run without one does not mean.
     # B13 round 17 U3: a failed conversion is tried again, as many times as the cycle does
     note = "- a conversion that failed is counted in each run it failed in and is tried again from the same"
@@ -29967,7 +29971,11 @@ def test_a_zero_byte_conversion_is_no_converter_cache_serve_c1821(fake_mac: dict
     seed.close()
     part = status_parts(fake_mac)[1]["Repeat conversions"]
     line = next(ln for ln in part.splitlines() if ln.startswith("- converter cache: "))
-    assert line.startswith("- converter cache: 1 conversion was used again"), line
+    # B13 round 49 C3638 with C3650: no run record keeps a serve count, so the one row is an index entry
+    assert line == (
+        f"- converter cache: 0 serves {setup_report.CACHE_SERVES_FROM}; 0 in the newest run (5), 0 in the "
+        f"run before it; and 1 cache entry {setup_report.CACHE_ENTRIES_ESTIMATE}"
+    ), line
 
 
 def _cache_line(fake_mac: dict[str, Path]) -> str:
@@ -30006,7 +30014,8 @@ def test_an_uncached_office_rejection_is_no_converter_cache_serve_c3450(
         path.write_bytes(data)
         assert cli.main(["sync", "--config", str(cfg)]) == 0
     line = _cache_line(fake_mac)
-    assert line.startswith("- converter cache: 0 conversions were used again"), line
+    assert line.startswith("- converter cache: 0 serves from the converter cache"), line
+    assert "cache entr" not in line, line  # every run kept a serve count: no estimate clause
     counts = _newest_counts(cfg)
     assert (counts["converted_seen"], counts["converted_again"], counts["cache_served"]) == (1, 1, 0), counts
     with Manifest(expand(load_config(cfg).state_paths.db)) as m:
@@ -30017,8 +30026,7 @@ def test_an_uncached_office_rejection_is_no_converter_cache_serve_c3450(
     assert cli.main(["sync", "--config", str(cfg)]) == 0
     assert _newest_counts(cfg)["cache_served"] == 1
     assert _cache_line(fake_mac).startswith(
-        "- converter cache: 1 conversion was used again by a later run than the one that made it (the same "
-        "bytes converted again, by the same file or by a copy of it); it was used last by the newest run"
+        f"- converter cache: 1 serve {setup_report.CACHE_SERVES_FROM}; it was in the newest run"
     ), order
 
 
@@ -30053,7 +30061,88 @@ def test_a_serve_of_an_entry_this_run_stored_is_no_serve_across_runs_c3649(
     assert cli.main(["sync", "--config", str(cfg)]) == 0
     assert _newest_counts(cfg)["cache_served"] == 0
     line = _cache_line(fake_mac)
-    assert line.startswith("- converter cache: 0 conversions were used again"), line
+    assert line.startswith(f"- converter cache: 0 serves {setup_report.CACHE_SERVES_FROM}"), line
+
+
+@pytest.mark.parametrize("copies", ["a run apart", "in one run"])
+@pytest.mark.usefixtures("roomy_calls")
+def test_the_converter_cache_line_counts_serves_in_each_run_c3638_c3650(
+    fake_mac: dict[str, Path], monkeypatch: pytest.MonkeyPatch, copies: str
+) -> None:
+    """B13 round 49 C3638 with C3650 (ruling 243): the line summed each run's cache_served, a count of serve
+    events, under words of distinct entries a run used last: one clean package served to a copy in run 2 and
+    another in run 3 read "2 conversions were used again ...; 1 of them last by the newest run (3), 1 by the
+    run before it", though the one entry was used last by run 3. It counts serves, in the runs they were in;
+    two copies in one run are 2 serves in that run, and no run record leaves an index estimate."""
+    from openpyxl import Workbook  # noqa: PLC0415
+
+    _governance_only(monkeypatch)
+    cfg = fake_mac["config"]
+    book = Workbook()
+    book.active.append(["Contoso", "plan"])
+    book.save(fake_mac["home"] / "clean.xlsx")
+    clean = (fake_mac["home"] / "clean.xlsx").read_bytes()
+    (fake_mac["one"] / "Contoso book.xlsx").write_bytes(clean)
+    assert cli.main(["sync", "--config", str(cfg)]) == 0
+    first = _newest_run(cfg)
+    for name in ("Contoso copy A.xlsx", "Contoso copy B.xlsx"):
+        (fake_mac["one"] / name).write_bytes(clean)
+        if copies == "a run apart":
+            assert cli.main(["sync", "--config", str(cfg)]) == 0
+    if copies == "in one run":
+        assert cli.main(["sync", "--config", str(cfg)]) == 0
+    newest = _newest_run(cfg)
+    with Manifest(expand(load_config(cfg).state_paths.db)) as m:
+        rows = m._db.execute("SELECT created_run, last_used_run FROM cache").fetchall()
+        served = [
+            json.loads(raw).get("cache_served")
+            for (raw,) in m._db.execute(
+                "SELECT counts_json FROM runs WHERE run_id >= ? ORDER BY run_id", (first,)
+            )
+        ]
+    assert [tuple(row) for row in rows] == [(first, newest)], rows  # one entry, used last by the newest run
+    line = _cache_line(fake_mac)
+    if copies == "a run apart":
+        assert served == [0, 1, 1], served
+        split = f"1 in the newest run ({newest}), 1 in the run before it"
+    else:
+        assert served == [0, 2], served
+        split = f"2 in the newest run ({newest}), 0 in the run before it"
+    assert line == f"- converter cache: 2 serves {setup_report.CACHE_SERVES_FROM}; {split}", line
+    assert "last by" not in line and "used last" not in line and "conversions were" not in line, line
+
+
+@pytest.mark.usefixtures("roomy_calls")
+def test_a_serve_count_older_than_the_newest_200_runs_still_keeps_its_runs_rows_out_c3638_c3650(
+    fake_mac: dict[str, Path],
+) -> None:
+    """B13 round 49 C3650 (ruling 243): the line read cache_served only from the newest 200 runs, so a row
+    that a run of this build moved with no serve (an uncached Office rejection: cache_served 0) read as "1
+    conversion was used again" once that run aged out of the window, C3450's bug back after about 17 hours
+    of background sync. Every run record is read: the row stays out, and no estimate clause is added."""
+    seed = Seed(fake_mac["config"])
+    seed.run(1, {"converted": 1})
+    seed.run(2, {"converted": 1, "cache_served": 0})
+    for run_id in range(3, 3 + setup_report._RUNS_READ):
+        seed.run(run_id, {"converted": 0, "cache_served": 0})
+    seed.m._db.execute(
+        "INSERT INTO cache (action_key, converter_id, converter_version, options_hash, canonical_sha256, "
+        "status, unit_count, bytes, created_run, last_used_run) "
+        "VALUES ('rejected-1', 'c', '1', 'o', 'c', 'ok', 1, 1, 1, 2)"
+    )
+    seed.close()
+    newest = 2 + setup_report._RUNS_READ
+    line = _cache_line(fake_mac)
+    assert line == (
+        f"- converter cache: 0 serves {setup_report.CACHE_SERVES_FROM}; 0 in the newest run ({newest}), 0 in "
+        "the run before it"
+    ), line
+
+
+def _newest_run(cfg: Path) -> int:
+    with Manifest(expand(load_config(cfg).state_paths.db)) as m:
+        (run_id,) = m._db.execute("SELECT MAX(run_id) FROM runs").fetchone()
+    return int(run_id)
 
 
 def test_a_zero_byte_conversion_still_records_its_cache_row_c1821(tmp_path: Path) -> None:
