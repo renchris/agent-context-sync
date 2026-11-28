@@ -2637,7 +2637,7 @@ def test_both_reports_cut_a_cloud_folder_with_an_lf_alike_c3703(
 def test_both_reports_cut_a_name_with_a_line_break_and_an_lf_alike_c3669(
     env: dict[str, str],  # noqa: F811
 ) -> None:
-    """B13 round 49 C3669 with C3703 (review of 92c5457e1; privacy): ``Kestrel<U+2028>Pl\\nans`` had its LF
+    """B13 round 49 C3669 with C3703 (its review; privacy): ``Kestrel<U+2028>Pl\\nans`` had its LF
     reading registered but not that reading's safe_text spelling, so ``KestrelPl ans`` and its blank and
     underscore forms printed in clear in the agentsync report only. The reading's shown spelling is cut too,
     under the name's one number."""
@@ -2655,7 +2655,7 @@ def test_both_reports_cut_a_name_with_a_leading_line_break_alike_c3703(
     env: dict[str, str],  # noqa: F811
     lead: str,
 ) -> None:
-    """B13 round 49 C3703 (review of 92c5457e1; privacy, at its parent too): a folder ``\\nKestrel Plans``
+    """B13 round 49 C3703 (its review; privacy, at its parent too): a folder ``\\nKestrel Plans``
     was registered stripped while ``_alias_escaped`` looked its number up unstripped, found none and added no
     alias, so the agentsync report printed ``\\nKestrel Plans`` where the shell report cut it. Both cut the
     name to one number now; the agentsync report's TOML-escaped alias also takes the leading ``\\n``, which
@@ -2674,7 +2674,7 @@ def test_both_reports_cut_a_name_with_a_leading_line_break_alike_c3703(
 def test_both_reports_keep_a_non_fuzzy_lf_names_joined_spellings_alike_c3703(
     env: dict[str, str],  # noqa: F811
 ) -> None:
-    """B13 round 49 C3703 (review of 92c5457e1): the LF reading was registered fuzzy whatever its caller's
+    """B13 round 49 C3703 (its review): the LF reading was registered fuzzy whatever its caller's
     ``fuzzy``, so for an own folder (``state_dir = "~/Kestrel\\nPlans"``), which both reports cut only as
     written, the agentsync report also cut ``kestrel-plans`` and ``KestrelPlans`` and the shell kept them. A
     non-fuzzy caller's reading stays non-fuzzy, as a plain blank's does."""
@@ -6543,5 +6543,5 @@ def test_both_reports_keep_install_shs_source_local_phrase_beside_a_folder_named
     )
     shell, python = texts
     phrase = "--source-local leaves it so: setting a folder to live is"
-    assert phrase in python, python  # lane RA's half (ca9022593)
+    assert phrase in python, python  # lane RA's half
     assert phrase in shell, shell  # lane RB's half
