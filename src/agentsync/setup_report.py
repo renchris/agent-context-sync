@@ -4165,8 +4165,12 @@ def compute_outcome(
             )
         held = (NOT_LIVE_CLAUSE.removeprefix("; ").format(folders=", ".join(not_live)),) if not_live else ()
         # B13 round 49 C3666 with C3628 (ruling 241): a run that named --source-local folders, all of them
-        # paused or retired, says only that, never where its NEXT sends the agent (v45 sends it to the report)
-        no_live = NO_LIVE_HELD_WHY if last.named_source_local else NO_LIVE_FOLDER_WHY
+        # paused or retired, says only that, never where its NEXT sends the agent (v45 sends it to the
+        # report). Review of C3636: the run's own kept=0 added=0 reaches this branch whatever today's config
+        # says, so the held words need today's config read and holding held folders (``not_live`` a
+        # non-empty list); a config with a live folder, one that could not be read, or one with no folder
+        # but the inbox reads NO_LIVE_FOLDER_WHY, as a bare run does, never a claim sources.toml contradicts
+        no_live = NO_LIVE_HELD_WHY if last.named_source_local and not_live else NO_LIVE_FOLDER_WHY
         return Outcome("worked with help", None, ("install.sh exit 0", no_live, *held), version)
     if (
         last is not None
@@ -4443,7 +4447,9 @@ NO_LIVE_HELD_WHY = (
 """The worked-with-help reason of such a last run that named ``--source-local`` folders
 (:attr:`InstallRun.named_source_local`), each one paused or retired (B13 round 49 C3666 with C3628, ruling
 241): the fact alone, no claim of where its NEXT sends the agent, which v45 sends to the report, never back to
-the folder question, so it is true under every prompt version."""
+the folder question, so it is true under every prompt version. Only when today's sources.toml was read and
+lists held folders (``not_live`` non-empty); over a config with a live folder, one that could not be read, or
+one holding only the inbox, such a run reads :data:`NO_LIVE_FOLDER_WHY` (review of C3636)."""
 
 NO_LIVE_WHYS = (NO_LIVE_FOLDER_WHY, NO_LIVE_HELD_WHY)
 """Either no-live-folder reason, the one the Items list matches (B13 round 48 C3512; round 49 C3666)."""

@@ -31684,7 +31684,7 @@ def test_any_last_run_without_no_folder_that_ended_0_with_no_live_folder_worked_
     outcome = setup_report.compute_outcome(att, runs, not_live=not_live)
     assert outcome.kind == kind, (route, outcome)
     held_why, bare_why = setup_report.NO_LIVE_HELD_WHY, setup_report.NO_LIVE_FOLDER_WHY
-    why = held_why if route.startswith("source-local") else bare_why
+    why = held_why if route.startswith("source-local") and not_live else bare_why  # review of C3636
     reasons = [w for w in outcome.why if w in setup_report.NO_LIVE_WHYS]
     assert reasons == ([why] if kind == "worked with help" else []), outcome
     if kind == "worked with help" and not_live:
@@ -31743,7 +31743,8 @@ def test_a_source_local_run_over_held_folders_claims_nothing_of_its_next_c3666_c
     """B13 round 49 C3666 with C3628 (ruling 241): a last run that named --source-local and came back with
     every folder paused or retired read NO_LIVE_FOLDER_WHY, `its NEXT: sends the agent back to the folder
     question`, which v45 says it does not (it goes to the report). It takes NO_LIVE_HELD_WHY, the fact alone;
-    a bare run keeps NO_LIVE_FOLDER_WHY. The run kind is read from args='s shell words as --no-folder is,
+    a bare run keeps NO_LIVE_FOLDER_WHY, and so does a --source-local run over an inbox-only config, which
+    lists no held folder (review of C3636). The run kind is read from args='s shell words as --no-folder is,
     never a substring: a folder named like the option, or the option's word as another option's value, is no
     --source-local."""
     args, named = _C3666_ARGS[case]
@@ -31752,9 +31753,10 @@ def test_a_source_local_run_over_held_folders_claims_nothing_of_its_next_c3666_c
     assert runs[-1].named_source_local is named, (case, runs[-1].args)
     [att] = setup_report.parse_friction("Attempt: 2026-11-25T09:59:00Z\nPrompt: v45\n").attempts
     outcome = setup_report.compute_outcome(att, runs, not_live=not_live)
-    want = setup_report.NO_LIVE_HELD_WHY if named else setup_report.NO_LIVE_FOLDER_WHY
+    held = named and bool(not_live)  # review of C3636: an inbox-only config lists no held folder
+    want = setup_report.NO_LIVE_HELD_WHY if held else setup_report.NO_LIVE_FOLDER_WHY
     assert outcome.kind == "worked with help" and outcome.why[:2] == ("install.sh exit 0", want), outcome
-    assert ("back to the folder question" in " ".join(outcome.why)) is not named, outcome
+    assert ("back to the folder question" in " ".join(outcome.why)) is not held, outcome
 
 
 def _write(path: Path, text: str) -> Path:
@@ -31859,6 +31861,50 @@ def test_the_summary_attempt_line_and_issue_link_score_a_no_live_folder_run_alik
         f"- install.sh · step 2 · {why}; {held}setting a folder to live is the "
         "person's own edit of sources.toml, never the agent's"
     ), items
+
+
+_C3666_CONFIGS = ("held", "live-today", "unreadable")
+"""Today's sources.toml under a v45 ``--source-local`` last run that logged kept=0 added=0: both folders
+paused, project-alpha live and project-beta paused, or a file load_config cannot read."""
+
+
+@pytest.mark.usefixtures("clean_doctor")
+@pytest.mark.parametrize("config", _C3666_CONFIGS)
+def test_a_source_local_run_reads_the_held_reason_only_over_a_held_config_c3666_c3628(
+    fake_mac: dict[str, Path], tmp_path: Path, config: str
+) -> None:
+    """B13 round 49 C3666 with C3628 (ruling 241), review of C3636: the run's own kept=0 added=0 takes the
+    no-live branch whatever today's config says, and NO_LIVE_HELD_WHY claimed "each folder it was given is
+    paused or retired in sources.toml" beside a sources.toml with a live folder, or one that could not be
+    read. The held words need today's config read and listing held folders; else the Summary and the Items
+    list read NO_LIVE_FOLDER_WHY, as a bare run does."""
+    cfg, home = fake_mac["config"], Path.home()
+    if config == "held":
+        _held_config(cfg, "paused")
+    elif config == "live-today":
+        cfg.write_text(
+            default_config_text()
+            + inbox_source_table("inbox", home / "agent-context" / "inbox")
+            + local_source_table("project-alpha", home / "Project-Alpha")
+            + local_source_table("project-beta", home / "Project-Beta").replace(
+                'kind = "local"', 'kind = "local"\nstate = "paused"'
+            ),
+            encoding="utf-8",
+        )
+    else:
+        cfg.write_text("[[sources]\nthis is no toml\n", encoding="utf-8")
+    logged = _N14.replace("args=", f"args=--source-local '{home}/Project-Alpha'")
+    (fake_mac["setup"] / "install.log").write_text(logged, encoding="utf-8")
+    write_friction(fake_mac, _C3512_ATTEMPTS.replace("Prompt: v44", "Prompt: v45"))
+    _rc, text, _ = report(tmp_path, cfg)
+    summary = section(text, "Summary")
+    head = summary.strip().splitlines()[0]
+    want = setup_report.NO_LIVE_HELD_WHY if config == "held" else setup_report.NO_LIVE_FOLDER_WHY
+    other = setup_report.NO_LIVE_FOLDER_WHY if config == "held" else setup_report.NO_LIVE_HELD_WHY
+    assert head.startswith(f"- **outcome: worked with help** (computed: install.sh exit 0; {want}"), head
+    assert other not in text, text
+    items = summary.split("Items that were not one command (attempt 3):", 1)[1].split("\n\n", 2)[1]
+    assert items.splitlines()[0].startswith(f"- install.sh · step 2 · {want}"), items
 
 
 def test_the_issue_links_fallback_scores_the_latest_attempt_as_the_attempt_line_does_c3437(
