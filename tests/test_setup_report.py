@@ -33122,10 +33122,10 @@ _READER_ROWS = {
     "a file": (b"one\n", None),
     "a link to a folder": (install_log.NotARegularFileError, "not a regular file (not read)"),
     "a link to a file": (b"one\n", None),
-    "a dangling link": (FileNotFoundError, "no file"),
+    "a dangling link": (FileNotFoundError, "not read"),  # B13 round 49 C3617: the friction reader's
     "a link to itself": (install_log.NotARegularFileError, "not a regular file (not read)"),
     "a two-link loop": (install_log.NotARegularFileError, "not a regular file (not read)"),
-    "a link through a file": (NotADirectoryError, "no file"),
+    "a link through a file": (NotADirectoryError, "not read"),
     "a FIFO": (install_log.NotARegularFileError, "not a regular file (not read)"),
 }
 
@@ -33137,8 +33137,9 @@ def test_the_one_log_reader_answers_each_kind_of_path_as_the_report_names_it_c34
     """B13 round 48 C3404 (ruling 228; round 47's rule): install_log.read_log, under a timeout, fed each kind
     of path. A regular file, or a link to one, is read; a folder, a link to one, a link loop and a FIFO raise
     the one NotARegularFileError a folder raises, which the report names `not a regular file (not read)`; a
-    dangling link and a link through a file raise the open's own missing-file error, which the readers take
-    as no file. Nothing blocks, and nothing raises any other error."""
+    dangling link and a link through a file raise the open's own missing-file error, which read_friction
+    passes on since B13 round 49 C3617 (ruling 240): a link to nothing is a friction log not read, never
+    none. Nothing blocks, and nothing raises any other error."""
     (tmp_path / "folder").mkdir()
     (tmp_path / "file").write_bytes(b"one\n")
     path = tmp_path / "under-test"
@@ -33194,7 +33195,8 @@ def _reader_row(path: Path, want: bytes | type[OSError], words: str | None) -> N
         with pytest.raises(install_log.NotARegularFileError):
             setup_report.read_friction(path)
     else:
-        assert setup_report.read_friction(path) is None  # the friction reader's no file
+        with pytest.raises(want):  # B13 round 49 C3617: a link to nothing is not read, never no file
+            setup_report.read_friction(path)
 
 
 @pytest.mark.parametrize("case", ["file", "dangling", "above", "missing", "linked"])
@@ -33342,6 +33344,93 @@ def test_the_summarys_friction_line_names_a_log_it_did_not_read_c3403_c3404(
     assert any(ln.startswith(want) if value == "absent" else ln == want for ln in summary.splitlines()), (
         summary
     )
+
+
+_C3617_UNREAD = {  # an unreadable friction log, then the outcome's why and the CLI line's tail after its path
+    "mode 000": ("the friction log could not be read: Permission denied", " not read: Permission denied"),
+    "a folder": ("the friction log is not a regular file", f": {install_log.NOT_A_REGULAR_FILE}"),
+    "a FIFO": ("the friction log is not a regular file", f": {install_log.NOT_A_REGULAR_FILE}"),
+    "a dangling link": (
+        "the friction log could not be read: it is a link to a file that is not there",
+        " not read: it is a link to a file that is not there",
+    ),
+}
+
+
+@pytest.mark.parametrize("kind", list(_C3617_UNREAD))
+def test_an_unreadable_friction_log_is_not_read_in_the_report_and_on_the_cli_line_c3617(
+    fake_mac: dict[str, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: Any, kind: str
+) -> None:
+    """B13 round 49 C3617 (ruling 240): a friction log at mode 000 printed `friction log embedded` on
+    setup-report's line (a second ``is_file``, a stat, true for it) while the report said `no friction log`,
+    `- friction log: none at` and `none (no friction log)`: only a refused or no-regular-file log was named
+    as not read. The report names every log it could not read as not read in the outcome, the Summary and
+    Items, and the CLI line prints the report's own verdict (``Redactor.friction_verdict``). Run under a
+    20 s alarm: a FIFO there must never block."""
+    import signal  # noqa: PLC0415 - a module-level name would be shadowed by an older test's loop variable
+
+    if kind == "mode 000" and os.geteuid() == 0:
+        pytest.skip("root reads a mode 000 file")
+    path = tmp_path / "logs" / "friction.md"
+    path.parent.mkdir()
+    if kind == "mode 000":
+        path.write_text(V12_HAPPY, encoding="utf-8")
+        path.chmod(0)
+    elif kind == "a folder":
+        path.mkdir()
+    elif kind == "a FIFO":
+        os.mkfifo(path)
+    else:
+        path.symlink_to(tmp_path / "logs" / "gone.md")
+    monkeypatch.setenv(setup_report.FRICTION_ENV, str(path))
+    (fake_mac["setup"] / "install.log").unlink(missing_ok=True)  # the outcome's unknown branch names the why
+    why, tail = _C3617_UNREAD[kind]
+
+    def hung(*_: object) -> None:
+        raise TimeoutError(f"setup-report hung on {kind}")
+
+    old = signal.signal(signal.SIGALRM, hung)
+    signal.alarm(20)
+    try:
+        rc, text, _ = report(tmp_path, fake_mac["config"])
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, old)
+    line = next(ln for ln in capsys.readouterr().out.splitlines() if ln.startswith("wrote "))
+    assert rc == 0 and line.endswith(f"; friction log at {path}{tail})"), line
+    summary = section(text, "Summary")
+    lines = summary.splitlines()
+    assert lines[1].startswith("- **outcome: unknown** (computed: friction log not read and "), lines[1]
+    assert lines[1].endswith(f"; {why})"), lines[1]
+    assert f"- friction log: not read ({why})" in lines, summary
+    assert "- none (friction log not read)" in lines, summary
+    assert "no friction log" not in summary and "friction log: none at" not in summary, summary
+
+
+@pytest.mark.usefixtures("clean_doctor")
+def test_an_install_log_at_mode_000_is_not_read_never_a_log_with_no_run_c3617(
+    fake_mac: dict[str, Path], tmp_path: Path
+) -> None:
+    """B13 round 49 C3617 (ruling 240): an install.log this account cannot read was taken as a log with no
+    run (`except OSError: pass`): `install.sh: no run in the install log` and `<log> has no install.sh
+    lines.` It is named as not read, with why, in the Installer section, the Summary and the outcome."""
+    if os.geteuid() == 0:
+        pytest.skip("root reads a mode 000 file")
+    log = fake_mac["setup"] / "install.log"
+    log.write_text(_N14, encoding="utf-8")
+    log.chmod(0)
+    write_friction(fake_mac, V12_HAPPY)
+    rc, text, _ = report(tmp_path, fake_mac["config"])
+    assert rc == 0
+    installer = section(text, "Installer").splitlines()
+    want = "Install log at ~/agent-context/setup/install.log could not be read: Permission denied (not read)."
+    assert want in installer, installer
+    summary = section(text, "Summary")
+    lines = summary.splitlines()
+    assert "- install.sh: the install log could not be read: Permission denied" in lines, summary
+    assert lines[1].startswith("- **outcome: unknown**"), summary
+    assert "the install log could not be read: Permission denied" in lines[1], summary
+    assert "has no install.sh lines" not in text and "no run in the install log" not in text, summary
 
 
 def test_the_one_log_reader_opens_with_no_controlling_terminal_c3404(

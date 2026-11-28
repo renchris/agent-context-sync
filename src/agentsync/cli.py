@@ -4328,7 +4328,7 @@ def _cmd_setup_report(args: argparse.Namespace) -> int:
     (the report then goes to stdout instead)."""
     out = expand(args.out)
     # B13 round 47 C3292: the report's one resolver; a ~name friction log is not read, never exit 2
-    friction, refused = setup_report._env_log(setup_report.FRICTION_ENV, setup_report.FRICTION_DEFAULT)
+    friction, _refused = setup_report._env_log(setup_report.FRICTION_ENV, setup_report.FRICTION_DEFAULT)
     text, red = setup_report.build_report(
         getattr(args, "config", None), hooks=_report_hooks(), friction_path=friction
     )
@@ -4345,15 +4345,20 @@ def _cmd_setup_report(args: argparse.Namespace) -> int:
             _out(link)
         return EXIT_FAILED
     what = f"{plural(red.total, 'replacement')} of {plural(red.values, 'value')}"
+    # B13 round 49 C3617 (ruling 240): the report's own verdict, never a second look (is_file was true for a
+    # mode 000 log the report could not read, and "embedded" stood beside the report's "not read")
+    kind, why = red.friction_verdict
     embedded = (
-        f"friction log not read: {setup_report._env_log_refusal(setup_report.FRICTION_ENV)}"
-        if refused is not None
-        else "friction log embedded"
-        if friction.is_file()
+        "friction log embedded"
+        if kind == "read"
+        else f"no friction log found at {friction}"
+        if kind == "absent"
+        else f"friction log not read: {why}"
+        if kind == "refused"
         # B13 round 48 C3404 (ruling 228): there, and no regular file (a FIFO), is never "no friction log"
         else f"friction log at {friction}: {NOT_A_REGULAR_FILE}"
-        if friction.exists()
-        else f"no friction log found at {friction}"
+        if kind == "not-file"
+        else f"friction log at {friction} not read: {why}"
     )
     _out(f"wrote {out} ({what}; {embedded})")
     if link:

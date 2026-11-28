@@ -5684,6 +5684,8 @@ def parse_friction(text: str) -> Friction: ...
 def read_friction(path: Path) -> Friction | None: ...  # None when the file does not exist; records its mtime
 # Amended 2026-11-27, §16.295 C3404: read_friction reads through install_log.read_log, so a file that is not a
 # regular file (a folder, a FIFO, a link loop) raises NotARegularFileError (an OSError); a missing file is still None
+# Amended 2026-11-28, §16.301 C3617: a link to nothing (its target missing, or through a file) raises the open's
+# FileNotFoundError or NotADirectoryError, a log not read, never None
 # SUPERSEDED (2026-11-27, §16.295 C3408): default_friction_path() -> Path: removed, a4ff95f5f took its last caller;
 # build_report and the report's own reads resolve the friction log with _env_log(FRICTION_ENV, FRICTION_DEFAULT)
 def read_install_runs(log: Path) -> list[InstallRun]: ...
@@ -5773,6 +5775,9 @@ the last stdout line is `ISSUE_LINK_LABEL` + " " + the link ("issue link (review
 goes to stdout (exit 1). Without `--out` the report itself is stdout and its last line is the bare link
 (SUPERSEDED 2026-10-05, KISS K16a: without `--out` the report goes to `setup_report.DEFAULT_OUT` and the CLI prints
 the same two lines as with `--out`).
+Amended 2026-11-28, §16.301 C3617: the friction clause is the report's own verdict (`Redactor.friction_verdict`),
+never a second `is_file`: `friction log embedded`, `no friction log found at <path>`, `friction log not read:
+<refusal>`, `friction log at <path>: not a regular file (not read)` or `friction log at <path> not read: <why>`.
 **Amended (2026-10-11, §16.40):** `Redactor.recount(text: str) -> None` counts each numbered placeholder as often
 as `text` shows it and keeps among `values` only the numbered ones it shows; `build_report` calls it once on the
 redacted report before the Summary's count goes in. So `counts` of a numbered kind, `total` and `values` (and the
@@ -51104,6 +51109,34 @@ text, and lists nothing (no scandir in a File Provider tree, N61). The kept inbo
 above, each at an `inbox` source, filed listable alone with nothing unexpected, and at a `local` source, unexpected,
 under a 20 s alarm), and `test_loop.py::test_a_second_inbox_that_loops_reads_not_a_folder_with_the_persons_fix_c3511`'s
 self-link and two-link rows, now also read by `_source_root_fails` and `_sort_doctor`.
+
+**A friction log the report cannot read is `not read` everywhere, and the CLI line takes the report's verdict**
+(C3617; ruling 240; `agentsync.setup_report`, `agentsync.cli`; dated lines at §16.14 (two)). A friction log at mode
+000 printed `friction log embedded` on setup-report's line, whose `friction.is_file()` is a stat and true for it,
+while the report said `outcome: unknown (computed: no friction log ...)`, `- friction log: none at <path>` and `-
+none (no friction log)` beside the Agent friction log section's `Could not read the friction log ...:
+PermissionError`: `_unread_logs` named only a refused log and one that is no regular file. Any other error of the
+read now sets `_Run.friction_unread`, why in words with no bracket and no path (`_unread_why`: the error's
+`strerror`, `Permission denied`, else its class), and `_unread_logs` gives `the friction log could not be read:
+<why>`, so the outcome reads `friction log not read and ...; the friction log could not be read: Permission denied`,
+the Summary `- friction log: not read (...)` and Items `- none (friction log not read)`; the section's
+`friction_error` and the FIFO and folder words (`the friction log is not a regular file`) are unchanged.
+`read_friction` passes on the open's FileNotFoundError or NotADirectoryError for a link whose target is missing or
+runs through a file (`it is a link to a file that is not there`), never None, since a link there is a log, not its
+absence. `_build_report` records `Redactor.friction_verdict`, a kind of `FRICTION_VERDICTS` (`read`, `absent`,
+`refused`, `not-file`, `unread`) and its why, `unread` until the read, and `cli._cmd_setup_report` words that kind,
+never a second look at the file: `friction log embedded`, `no friction log found at <path>`, `friction log not read:
+<refusal>`, `friction log at <path>: not a regular file (not read)` (C3404's, kept) or `friction log at <path> not
+read: <why>`. The install log's twin (`except OSError: pass` in `_Run.__init__`, `install.sh: no run in the install
+log` and `<log> has no install.sh lines.` for a mode 000 log) records `setup_log_unread`: the Installer section
+reads `Install log at <path> could not be read: <why> (not read).`, the Summary's install.sh line `the install log
+could not be read: <why>`, `_unread_logs` gives the outcome's `install log not read`, and the first-sync line's
+bracket `(install log not read)`; a missing log, or a link to nothing there, still reads as no log. Tests:
+`test_setup_report.py`'s `test_an_unreadable_friction_log_is_not_read_in_the_report_and_on_the_cli_line_c3617` (mode
+000, a folder, a FIFO and a dangling link, under a 20 s alarm: the CLI line, the outcome, the Summary's friction
+line and Items; mode 000 skipped as root),
+`test_an_install_log_at_mode_000_is_not_read_never_a_log_with_no_run_c3617`, and the C3404 reader table's
+dangling-link and link-through-a-file rows, which `read_friction` now raises.
 
 ### 16.302 Round 49: the installer: every spelling a folder has had registered, a bare path inside a held folder refused, a status held only by the land gate lets the re-run sync, the logs read as the agentsync report reads them with no FIFO waited on, and C2060 waits on the operator's settings step (2026-11-28, wave B13 round 49 lane RB)
 

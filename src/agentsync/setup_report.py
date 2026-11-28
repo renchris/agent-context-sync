@@ -2054,6 +2054,10 @@ class Redactor:
         # (literal, shown): a whole path cut as written before any other replacement, longest first: the
         # config path but the default (B13 round 41 C2063 with C2083), :meth:`add_cut`
         self._path_cuts: list[tuple[str, re.Pattern[str], str]] = []
+        # B13 round 49 C3617 (ruling 240): what build_report made of the friction log, the kind and its why
+        # (:data:`FRICTION_VERDICTS`), which setup-report's CLI line prints, never a second look at the
+        # file: "unread" until the report reads it, so the line never says embedded for a log not read
+        self.friction_verdict: tuple[str, str] = ("unread", "the report did not reach it")
 
     @property
     def total(self) -> int:
@@ -3058,6 +3062,10 @@ def read_friction(path: Path) -> Friction | None:
     try:
         read = read_log(target, head=FRICTION_MAX_BYTES + 1)
     except (FileNotFoundError, NotADirectoryError):
+        # B13 round 49 C3617 (ruling 240): a link whose target is not there (or runs through a file) is a log
+        # the report cannot read, never no log; the open's own error goes to the caller
+        if target.is_symlink():
+            raise
         return None
     mtime = datetime.fromtimestamp(read.mtime, UTC)
     data = read.data
@@ -5201,6 +5209,10 @@ class _Run:
         # B13 round 47 C3292: one resolver, never raising; a refused ~name value is kept to be cut and named
         self.friction_path, self.friction_refused = _env_log(FRICTION_ENV, FRICTION_DEFAULT)
         self.friction_error: str | None = None
+        # B13 round 49 C3617 (ruling 240): why the friction log, there, could not be read
+        # (:func:`_unread_why`), for the outcome, the Summary and Items; ``friction_error`` keeps the Agent
+        # friction log section's words
+        self.friction_unread: str | None = None
         self.listing_note: str | None = None
         # the CloudStorage listing's result, when it did not finish within _LISTING_S: build_report looks
         # once more before the first part that redacts and then cuts (_late_listing, B13 round 9 K76)
@@ -5212,13 +5224,17 @@ class _Run:
         self.install_runs: list[InstallRun] = []
         # B13 round 48 C3404 (ruling 228): install.log there but no regular file (a FIFO): named, never read
         self.setup_log_not_file = False
+        # B13 round 49 C3617 (ruling 240): install.log there that could not be read (mode 000), why in words
+        self.setup_log_unread: str | None = None
         try:
             if self.setup_log_refused is None:
                 self.install_runs = read_install_runs(self.install_log)
         except NotARegularFileError:
             self.setup_log_not_file = True
-        except OSError:
-            pass
+        except (FileNotFoundError, NotADirectoryError):
+            pass  # no log: the readers below say so
+        except OSError as exc:
+            self.setup_log_unread = _unread_why(exc)
         self.outcome: Outcome | None = None  # set by the Summary
         self.run_type: str | None = None
         self.loop_stage: str | None = None
@@ -9105,6 +9121,8 @@ def _installer_runs(r: _Run) -> list[str]:
     log = r.install_log
     if r.setup_log_not_file:  # B13 round 48 C3404 (ruling 228): a FIFO there is no log that never ran
         return [f"Install log at {log}: {NOT_A_REGULAR_FILE}."]
+    if r.setup_log_unread is not None:  # B13 round 49 C3617 (ruling 240): never "has no install.sh lines"
+        return [f"Install log at {log} could not be read: {r.setup_log_unread} (not read)."]
     if not log.exists():
         return [
             f"No install log at {log}: scripts/install.sh has not run on this Mac, or it predates the setup "
@@ -14839,11 +14857,45 @@ def _unread_logs(r: _Run) -> tuple[tuple[str, str], ...]:
         out.append(("friction log", f"${FRICTION_ENV} names another account's home"))
     elif r.friction_error == NOT_A_REGULAR_FILE:
         out.append(("friction log", "the friction log is not a regular file"))  # no bracket (round 20 X7)
+    elif r.friction_unread is not None:  # B13 round 49 C3617 (ruling 240): mode 000, a link to nothing
+        out.append(("friction log", f"the friction log could not be read: {r.friction_unread}"))
     if r.setup_log_refused is not None:
         out.append(("install log", f"${SETUP_LOG_ENV} names another account's home"))
     elif r.setup_log_not_file:
         out.append(("install log", "the install log is not a regular file"))
+    elif r.setup_log_unread is not None:  # B13 round 49 C3617
+        out.append(("install log", f"the install log could not be read: {r.setup_log_unread}"))
     return tuple(out)
+
+
+FRICTION_VERDICTS = ("read", "absent", "refused", "not-file", "unread")
+"""What build_report made of the friction log (``Redactor.friction_verdict``'s kind, B13 round 49 C3617,
+ruling 240): read and embedded; no file there; a ``~name`` variable refused; there and no regular file;
+there and not read for another reason (mode 000, a link to nothing). setup-report's CLI line words each."""
+
+
+def _friction_verdict(r: _Run) -> tuple[str, str]:
+    """The friction log's :data:`FRICTION_VERDICTS` kind and why (the refusal's or :func:`_unread_why`'s
+    words; empty for the others), from the report's own read (B13 round 49 C3617, ruling 240)."""
+    if r.friction_refused is not None:
+        return "refused", _env_log_refusal(FRICTION_ENV)
+    if r.friction_error == NOT_A_REGULAR_FILE:
+        return "not-file", ""
+    if r.friction_error is not None:
+        return "unread", r.friction_unread or "it could not be read"
+    return ("read", "") if r.friction is not None else ("absent", "")
+
+
+def _unread_why(exc: BaseException) -> str:
+    """Why a log there could not be read, in words with no bracket and no path (B13 round 49 C3617, ruling
+    240; round 20 X7): a link whose target is not there (:func:`read_friction` raises the open's
+    FileNotFoundError or NotADirectoryError only for one), else the error's own words (``Permission
+    denied``), else its class."""
+    if isinstance(exc, (FileNotFoundError, NotADirectoryError)):
+        return "it is a link to a file that is not there"
+    if isinstance(exc, OSError) and exc.strerror:
+        return exc.strerror
+    return type(exc).__name__
 
 
 def _attempt_outcome(r: _Run, index: int) -> Outcome:
@@ -17900,7 +17952,8 @@ def _first_sync_line(
     pool = [run for run in (runs or r.install_runs) if run.step("first-sync") is not None]
     borrowed = scoped and not runs and bool(pool)
     # B13 round 48 C3403 with C3436 (ruling 228): a refused log is named as not read, never as absent
-    unread = r.setup_log_refused is not None or r.setup_log_not_file  # and C3404: no regular file
+    # and C3404: no regular file; B13 round 49 C3617: one that could not be read
+    unread = r.setup_log_refused is not None or r.setup_log_not_file or r.setup_log_unread is not None
     missing = not unread and not r.install_log.is_file()
     no_log = " (install log not read)" if unread else " (no install log)"
     parts: list[str] = []
@@ -18833,6 +18886,8 @@ def _install_line(
             return f"- install.sh: the install log was not read: {_env_log_refusal(SETUP_LOG_ENV)}"
         if r.setup_log_not_file:  # B13 round 48 C3404 (ruling 228)
             return f"- install.sh: the install log is {NOT_A_REGULAR_FILE}"
+        if r.setup_log_unread is not None:  # B13 round 49 C3617 (ruling 240)
+            return f"- install.sh: the install log could not be read: {r.setup_log_unread}"
         # no log at all is not a log with no run in it, as the shell report says it (B13 round 5 F29)
         if not r.install_log.is_file():
             return "- install.sh: no install log"
@@ -21711,6 +21766,8 @@ def _build_report(
         r.friction_error = NOT_A_REGULAR_FILE
     except Exception as exc:
         r.friction_error = f"{type(exc).__name__}: {exc}"
+        r.friction_unread = _unread_why(exc)  # B13 round 49 C3617: never the raw text, which holds a path
+    red.friction_verdict = _friction_verdict(r)  # B13 round 49 C3617 (ruling 240): the CLI line's
     fr = r.friction
     if fr is not None and fr.attempts:  # before doctor: its install.commit warn reads it (B13 round 8 J18)
         latest = len(fr.attempts) - 1
