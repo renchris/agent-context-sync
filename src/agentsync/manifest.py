@@ -3313,12 +3313,12 @@ class Manifest:
     ) -> bool:
         """Insert or touch (last_used_run) a cache index row, for every keyed OK or UNREADABLE conversion:
         the conversion history ``cache_last_used`` reads (B13 round 40 C1821). Return whether the call is a
-        converter-cache serve by a later run than the one that made the row: ``served`` (the result came from
-        the cache, ``ConversionResult.from_cache``) and the row made by an earlier run, or none there (an
-        entry an earlier build stored). ``stored``: the call's conversion is the one the cache now holds, so
-        its status, unit count and bytes replace the row's, which an uncached answer under the same key (an
-        Office container rejection, a zero-byte file) may have made; an uncached answer never replaces them
-        (B13 round 48 C3450, lead call 12)."""
+        converter-cache serve by a later run than the one that made the row: ``served`` (the caller's word: a
+        serve of an entry no earlier conversion in this run stored, B13 round 49 C3649) and the row made by an
+        earlier run, or none there (an entry an earlier build stored). ``stored``: the call's conversion is
+        the one the cache now holds, so its status, unit count and bytes replace the row's, which an uncached
+        answer under the same key (an Office container rejection, a zero-byte file) may have made; an
+        uncached answer never replaces them (B13 round 48 C3450, lead call 12)."""
         made = None
         if served:
             row = self._db.execute(

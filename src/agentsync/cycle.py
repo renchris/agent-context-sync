@@ -2544,6 +2544,9 @@ class _Cycle:
             config, self.publisher.content_policy, self.ocr, self.media, self.pieces, speech=self.speech
         )
         self.cache = ConverterCache(config.cache_dir)
+        # the action keys whose conversion this run stored: a serve of one is no serve across runs, even
+        # when an earlier run's row (an uncached rejection) made the cache index row (B13 round 49 C3649)
+        self._cache_stored: set[str] = set()
         self.gov = governance.load_governance(config.config_path)
         self.suppressions = governance.load_suppressions(config.state_paths.root)
         # what the audit trail records as purged, kept out though the list lost it (B13 round 29 C172)
@@ -4591,8 +4594,9 @@ class _Cycle:
         ``rescreened_unchanged``: of those, the ones whose pages came out the same; ``rescreened_reader``: of
         ``rescreened``, the mail the label reader's re-screen marked (``_RESCREEN_READER_META``), never in
         ``converted_seen``: the reader's revision is no converter option (B13 round 31 C517, C518).
-        ``cache_served``: conversions served from the converter cache (``ConversionResult.from_cache``) whose
-        cache index row an earlier run made (``Manifest.record_cache``), there, 0 included, whenever the run
+        ``cache_served``: conversions served from the converter cache (``ConversionResult.from_cache``): a
+        serve of an entry no earlier conversion in this run stored, and whose row an earlier run made
+        (``Manifest.record_cache``; B13 round 49 C3649), there, 0 included, whenever the run
         recorded a cache row: an Office container rejection or a zero-byte file reads no cache, though its row
         is recorded, so the setup report counts serves from this key and, for a run without it, from the cache
         index as before (B13 round 48 C3450, lead call 12).
@@ -7799,6 +7803,7 @@ class _Cycle:
         if result.action_key and result.status in (ConversionStatus.OK, ConversionStatus.UNREADABLE):
             # every keyed result still recorded (C1821); a serve counted from from_cache (B13 round 48 C3450)
             self._tally["cache_recorded"] += 1
+            stored = self._stored_conversion(row.name, fetched.path, result)
             self._tally["cache_served"] += self.manifest.record_cache(
                 result.action_key,
                 converter_id=result.converter_id,
@@ -7809,9 +7814,11 @@ class _Cycle:
                 unit_count=len(result.units),
                 size=sum(len(u.body.encode("utf-8")) for u in result.units),
                 run_id=self.run_id,
-                served=result.from_cache,
-                stored=self._stored_conversion(row.name, fetched.path, result),
+                served=result.from_cache and result.action_key not in self._cache_stored,
+                stored=stored,
             )
+            if stored:
+                self._cache_stored.add(result.action_key)
         lacks = self._lacks(row.name, result)
         self._tally_ocr(result, lacks=lacks, plain=registry is not self.registry)
         if not reread and lacks:

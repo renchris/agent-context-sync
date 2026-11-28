@@ -29649,6 +29649,40 @@ def test_an_uncached_office_rejection_is_no_converter_cache_serve_c3450(
     ), order
 
 
+@pytest.mark.parametrize(
+    "case", ["rejection, then the clean file and a copy", "two clean copies new in one run"]
+)
+@pytest.mark.usefixtures("roomy_calls")
+def test_a_serve_of_an_entry_this_run_stored_is_no_serve_across_runs_c3649(
+    fake_mac: dict[str, Path], monkeypatch: pytest.MonkeyPatch, case: str
+) -> None:
+    """B13 round 49 C3649 (ruling 243, makes worse True for a creation-run column; lead call 12): a serve
+    was counted when the cache index row an earlier run made was older than this run, but a junk-preamble
+    rejection in run 1 makes the row with no cache entry, so in run 2 the clean file stored the entry and its
+    copy, served from that entry in the same run, counted as a conversion used again by a later run. The
+    cycle keeps the action keys it stored this run and passes ``served`` only for a serve of a key it did not
+    store: the run record's ``cache_served`` and the report's Repeat conversions line both say 0. One sync
+    to report path feeds both."""
+    from openpyxl import Workbook  # noqa: PLC0415
+
+    _governance_only(monkeypatch)
+    cfg = fake_mac["config"]
+    book = Workbook()
+    book.active.append(["Contoso", "plan"])
+    book.save(fake_mac["home"] / "clean.xlsx")
+    clean = (fake_mac["home"] / "clean.xlsx").read_bytes()
+    path = fake_mac["one"] / "Contoso book.xlsx"
+    if case.startswith("rejection"):
+        path.write_bytes(b"\x00Contoso junk" * 10 + clean)
+        assert cli.main(["sync", "--config", str(cfg)]) == 0
+    path.write_bytes(clean)
+    (fake_mac["one"] / "Contoso copy.xlsx").write_bytes(clean)
+    assert cli.main(["sync", "--config", str(cfg)]) == 0
+    assert _newest_counts(cfg)["cache_served"] == 0
+    line = _cache_line(fake_mac)
+    assert line.startswith("- converter cache: 0 conversions were used again"), line
+
+
 def test_a_zero_byte_conversion_still_records_its_cache_row_c1821(tmp_path: Path) -> None:
     """B13 round 40 C1821 (makes worse True for the cycle dropping the row): record_cache keeps writing a
     zero-byte conversion's row, since cache_last_used feeds converted_seen and converted_again."""
