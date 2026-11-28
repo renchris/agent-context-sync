@@ -7568,10 +7568,14 @@ origin_label() { # URL
 # with no eval, only with dir_info and only a folder holding .git; else, when no direct_url.json is read, the
 # .agentsync-install-source stamp's source= path, a folder holding .git; else nothing.
 installed_source_dir() {
-	local uv dir="$HOME/.local/share/uv/tools" f p
-	uv="$(find_uv)"
-	[ -z "$uv" ] || dir="$("$uv" tool dir 2>/dev/null || printf '%s' "$dir")"
-	f="$(/usr/bin/find "$dir/agentsync/lib" -maxdepth 4 -path '*/site-packages/agentsync-*.dist-info/direct_url.json' -type f 2>/dev/null | LC_ALL=C head -n 1)" || f=""
+	local tool="${UV_TOOL_DIR:-$HOME/.local/share/uv/tools}/agentsync" b t f p
+	# the tool folder through the installed binary's link, as installed_build_commit finds it: no uv is run, so a
+	# report written for a usage error reads launchd alone
+	b="$(report_agentsync || true)"
+	t="$( [ -z "$b" ] || readlink "$b" 2>/dev/null || true)"
+	if [ -n "$t" ]; then case "$t" in /*) b="$t" ;; *) b="${b%/*}/$t" ;; esac; fi
+	case "$b" in */agentsync/bin/agentsync) tool="${b%/*/*}" ;; esac
+	f="$(/usr/bin/find "$tool/lib" -maxdepth 4 -path '*/site-packages/agentsync-*.dist-info/direct_url.json' -type f 2>/dev/null | LC_ALL=C head -n 1)" || f=""
 	if [ -n "$f" ] && [ -r "$f" ]; then
 		LC_ALL=C grep -q '"dir_info"' "$f" 2>/dev/null || return 0
 		p="$(LC_ALL=C sed -n 's/.*"url"[[:space:]]*:[[:space:]]*"file:\/\/[^/"]*\(\/[^"]*\)".*/\1/p' "$f" 2>/dev/null | LC_ALL=C head -n 1)" || p=""
@@ -7586,7 +7590,7 @@ installed_source_dir() {
 			}
 			printf "%s", o }')"
 	else
-		p="$(LC_ALL=C sed -n 's/^commit=[^ ]* source=//p' "$dir/agentsync/.agentsync-install-source" 2>/dev/null | LC_ALL=C head -n 1)" || p=""
+		p="$(LC_ALL=C sed -n 's/^commit=[^ ]* source=//p' "$tool/.agentsync-install-source" 2>/dev/null | LC_ALL=C head -n 1)" || p=""
 	fi
 	[ -n "$p" ] && [ -e "$p/.git" ] || return 0
 	printf '%s' "$p"
