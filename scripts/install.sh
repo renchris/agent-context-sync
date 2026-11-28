@@ -7285,8 +7285,38 @@ run_type_why() {
 # field comes from where, and a run line of its own gives the run type the agentsync report computes, which the
 # friction log does not hold (B13 round 9 K8); the link fills that run type, and the latest attempt's Prompt
 # version and Agent where it states them, as _issue_link does with or without an outcome (B13 round 10 L2).
-fallback_outcome_line() {
+# B13 round 49 ruling 241 (C3709; makes worse True for scoring from friction lines): the latest attempt's last
+# install run (a --list-folders run left out, started at or after friction_attempt_begin, as last_install_run and
+# setup_report.runs_for_attempt read them) when it ended non-zero or has no end line, as compute_outcome's
+# install-run branch scores it: "<rc><TAB><failed step><TAB><its rc>", the rc empty for no end line, the step
+# and its rc empty when no step= line of that run failed; nothing for an rc 0 run, which the shell cannot score
+# (doctor, sync stops, questions and retries decide its kind), or with no such run. This run's own report reads
+# RC, the run's in-process exit, since its end line is not written yet.
+attempt_install_failure() { # [RC of this run]
+	setup_log_read || return 0
+	RUN_SELF="${RUN_ID:-}" SELF_RC="${1:-}" REPORT_ONLY="$REPORT_ONLY" ATTEMPT_BEGIN="$(utc_stamp "$(friction_attempt_begin)")" LC_ALL=C awk '
+		BEGIN { lo = ENVIRON["ATTEMPT_BEGIN"] }
+		$2 !~ /^run=/ { next }
+		{ id = substr($2, 5) }
+		!(id in at) { at[id] = $1; order[++n] = id }
+		index($0 " ", " step=list-folders ") || (index($0, " start install.sh ") && $0 ~ / args=--list-folders( |$)/) { lists[id] = 1 }
+		$3 == "end" && match($0, / rc=[0-9]+/) { endrc[id] = substr($0, RSTART + 4, RLENGTH - 4) }
+		index($0 " ", " result=failed ") && match($0, / step=[^ ]+/) {
+			fs[id] = substr($0, RSTART + 6, RLENGTH - 6); fr[id] = ""
+			if (match($0, / rc=[0-9]+/)) fr[id] = substr($0, RSTART + 4, RLENGTH - 4)
+		}
+		END {
+			for (i = n; i > 0; i--) if (!(order[i] in lists)) { last = order[i]; break }
+			if (last == "" || (lo != "" && at[last] < lo)) exit
+			rc = (last in endrc) ? endrc[last] : ""
+			if (last == ENVIRON["RUN_SELF"] && ENVIRON["REPORT_ONLY"] == "0") rc = ENVIRON["SELF_RC"]
+			if (rc != "" && rc + 0 == 0) exit
+			printf "%s\t%s\t%s\n", rc, fs[last], fr[last]
+		}' "$SETUP_LOG" 2>/dev/null || true
+}
+fallback_outcome_line() { # [RC of this run]
 	local stated="" n note="" agent hdr=0 choose why bracket stops k paired persons="" es="" said="" f
+	local fail frc fstep fsrc step detail w
 	! attempt_ran_no_install || stated="$(friction_step1_stated)"
 	# no stated step 1 error and no install run: the step of the attempt's unresolved error, else its last error,
 	# as compute_outcome's no-install-run branch scores it, with the attempt's Prompt: (v7 or later) and Agent:
@@ -7337,6 +7367,31 @@ fallback_outcome_line() {
 		esac
 		if [ "$hdr" -eq 1 ]; then bracket="${note:+ (${note#; })}"; else bracket=" (from the step 1 error line$note)"; fi
 		say "$OUTCOME_LINE_HEAD$n$bracket · run: $(run_type_label) (computed: $(run_type_why))${agent:+ · agent: $agent}"
+	elif ! friction_attempt_stopped >/dev/null && fail="$(attempt_install_failure "${1:-}")" && [ -n "$fail" ]; then
+		# B13 round 49 ruling 241 (C3709): the latest attempt's last install run ended non-zero or has no end
+		# line, which compute_outcome scores failed at the layout's install step (2, or 3 for prompt v5 and
+		# older), never from the friction log's error lines; its Prompt and Agent from the attempt's headers.
+		# Never for a copy --log-start stopped, whose later stand-alone run is not its install (C3709's review)
+		IFS=$'\t' read -r frc fstep fsrc <<<"$fail"
+		f="$(friction_read_path)" || f=""
+		[ -z "$f" ] || said="$(friction_latest_said <"$f" 2>/dev/null || true)"
+		n="$(prompt_number "${said%%$'\t'*}")"
+		agent="${said#*$'\t'}"
+		[ "$said" != "$agent" ] || agent=""
+		step=2
+		case "$n" in '' | *[!0-9]*) n="" ;; *) [ "$n" -gt 5 ] || step=3 ;; esac
+		w=""
+		[ -z "$fstep" ] || w=": its $fstep step failed${fsrc:+ with rc $fsrc}"
+		[ -z "$fstep" ] || [ -n "$fsrc" ] || w="$w with no rc logged"
+		if [ -z "$frc" ]; then
+			detail="install.sh has no end line${fstep:+ after its failed $fstep step}"
+		else
+			case "$(rc_signal_words "$frc")" in
+			"stopped by "*) detail="install.sh was $(rc_signal_words "$frc" | LC_ALL=C sed 's/ (signal [0-9]*)$//'), exit $frc" ;;
+			*) detail="install.sh exited $frc$w" ;;
+			esac
+		fi
+		say "- outcome: failed at step $step (computed: $detail)${n:+ · prompt: v$n} · run: $(run_type_label) (computed: $(run_type_why))${agent:+ · agent: $agent}"
 	else
 		# where the Outcome is read from: the attempt's step lines, the install runs of the attempt when it has
 		# no step line, or neither (B13 round 11 M15: it named step lines an attempt did not have)
@@ -7703,7 +7758,7 @@ fallback_body() {
 	say ""
 	say "- written by: scripts/install.sh shell fallback ($why), $(utc_now)"
 	fallback_install_line "$rc"
-	fallback_outcome_line
+	fallback_outcome_line "$rc"
 	# The mode, and whether this home holds each job's plist: the mode alone read as "installed" on a setup that
 	# installed none (B13 round 4 Q6). Background runs has each job's loaded state. Labelled "background sync" in
 	# the agentsync report's words: "not simulated (the real launchctl)" named a test mode a reader cannot know
@@ -8629,13 +8684,16 @@ fallback_issue_link() { # REDACTED-BODY-FILE
 	run="$(run_type_label)"
 	# the computed line of any step (C2824), its link filling that step's Outcome option
 	line="$(LC_ALL=C awk '$0 == "## Agent friction log" { exit }
-		/^- outcome: failed at step [0-9]+ \(computed: no install run; step [0-9]+ logged an error\) · prompt: v/ { print; exit }' "$1" 2>/dev/null || true)"
+		/^- outcome: failed at step [0-9]+ \(computed: no install run; step [0-9]+ logged an error\) · prompt: v/ { print; exit }
+		/^- outcome: failed at step [0-9]+ \(computed: install[.]sh (exited|was stopped|has no end line).* · prompt: v[0-9]+ · run: / { print; exit }' "$1" 2>/dev/null || true)"
 	step="${line#- outcome: failed at step }"
 	step="${step%% *}"
 	case "$step" in '' | *[!0-9]*) step=1 ;; esac
 	fail="$(failed_step_label "$step")"
 	n="${line#"$(outcome_head "$step")"}"
 	n="${n%% *}"
+	# an install run's failure (C3709): its prompt from the line's own clause
+	case "$line" in *"(computed: install.sh "*) n="$(printf '%s' "$line" | LC_ALL=C sed -n 's/.* · prompt: v\([0-9][0-9]*\) · run: .*/\1/p')" ;; esac
 	case "$n" in
 	"" | *[!0-9]*)
 		# inside the section's fence only: a "## " line of the log itself is no heading of the report

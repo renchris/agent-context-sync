@@ -17470,6 +17470,14 @@ Round 7 findings (`round7/items/H<n>.md` of the bring-back cache) built in `scri
   Amended 2026-10-14, §16.81 K8: not computed, the line reads `- outcome: not computed (this shell fallback
   computes none for this attempt; Outcome, Prompt version and Agent are yours from the friction log below, Run
   type from the run line)`, and a `- run: <label> (computed: <why>)` line follows it.
+  Amended 2026-11-28, §16.302 C3709: reversed for one case by ruling 241: when the latest attempt's last install
+  run (a --list-folders run left out) ended non-zero or has no end line, and the attempt is no copy --log-start
+  stopped, the line reads `- outcome: failed at step N (computed: install.sh exited <rc>[: its <step> step failed
+  with rc <r>] | install.sh has no end line ...) · prompt: vN · run: ... · agent: ...`, N 2 (3 for prompt v5 and
+  older) as compute_outcome scores the same logs, never from the friction log's error lines, and the link fills
+  Outcome; a run that ended 0 stays not computed. The run's own report reads its in-process exit.
+  `test_the_shell_report_computes_no_outcome_once_the_attempt_ran_install` is now
+  `test_the_shell_report_scores_an_attempt_whose_last_install_run_failed_c3709`.
 - **A list that could not read the config: built once, by lane RA; this lane adds why** (H8, with H16's log
   note). H8 is the defect of H17 and H28: the log line of a list whose reader failed was a new Mac's, so the
   report called the answered folder question an expected turn and the attempt `fully one command`. Lane RA
@@ -51328,6 +51336,18 @@ account (Permission denied), so its folders are not listed`. setup_report's `_LI
 nothing). list_name ran over the whole `inbox state:` words, so `paused <folder>` read `paused\040<folder>`, unlike
 status. Only the folder, as the `inbox:` line spells it, is escaped, by prefix and suffix removal, the words raw.
 Test: `tests/test_install_oneshot.py::test_step_2_escapes_only_the_folder_in_the_inbox_state_line_c3689`.
+
+**The shell report scores a failed last install run as the agentsync report does** (C3709; ruling 241; makes
+worse True for scoring from friction lines). For one attempt the shell computed no outcome where compute_outcome
+read `failed at step 2`. attempt_install_failure reads the latest attempt's last install run (a --list-folders
+run left out, started at or after the attempt's begin), and fallback_outcome_line scores it `failed at step N`
+(N 2, 3 for prompt v5 and older) only when it ended non-zero or has no end line, never from friction error lines,
+never for an rc 0 run and never for a copy --log-start stopped; the run's own report reads its in-process exit,
+and the link fills Outcome. The pinned no-outcome contract takes dated lines here and in
+docs/deploy/setup-feedback.md in the same commit. Tests:
+`tests/test_install_oneshot.py::test_the_shell_report_scores_an_attempt_whose_last_install_run_failed_c3709`,
+`::test_the_shell_and_agentsync_reports_score_a_failed_install_run_alike_c3709` (a parity test against
+compute_outcome).
 
 
 ### 16.303 Round 49: a mirror page put back from the copy the run owns, a blocked or failed run stored whole with every finding and its command, git's own error, the person's entries answered in one set of words, and a cache serve counted only across runs (2026-11-28, wave B13 round 49 lane B)

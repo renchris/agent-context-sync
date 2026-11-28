@@ -9631,10 +9631,13 @@ def test_a_stopped_copys_shell_report_has_no_link(env: dict[str, str]) -> None:
     assert setup_report.ISSUE_URL not in text and "Send it: " not in text
 
 
-def test_the_shell_report_computes_no_outcome_once_the_attempt_ran_install(env: dict[str, str]) -> None:
-    """The attempt of H24's case, then an install run that fails before agentsync is installed: the agentsync
-    report would judge that run, so the shell report computes nothing, in the run's own report and in a
-    --report-only after it."""
+def test_the_shell_report_scores_an_attempt_whose_last_install_run_failed_c3709(env: dict[str, str]) -> None:
+    """The attempt of H24's case, then an install run that fails before agentsync is installed. Until B13
+    round 49 the shell report computed nothing once the attempt ran install. Since ruling 241 (C3709; makes
+    worse True for scoring from friction lines) it scores the latest attempt's last install run that ended
+    non-zero as compute_outcome does, failed at step 2, from install.log and never from the step 1 error line,
+    in the run's own report (its in-process exit) and in a --report-only after it, its link filling
+    Outcome."""
     said = "prompt v15, Contoso Agent: git pull failed: could not resolve host"
     assert install_sh(env, "--log", "1", "error", said, "-").returncode == 0
     assert install_sh({**env, "STUB_UV_INSTALL_RC": "2"}).returncode == 1
@@ -9642,7 +9645,83 @@ def test_the_shell_report_computes_no_outcome_once_the_attempt_ran_install(env: 
         if again:
             assert install_sh(env, "--report-only").returncode == 0
         text = report_path(env).read_text()
-        assert NOT_COMPUTED in _summary(text) and text.splitlines()[-1] == _uncomputed_link(env, text), text
+        outcome = next(ln for ln in text.splitlines() if ln.startswith("- outcome: "))
+        assert outcome.startswith("- outcome: failed at step 2 (computed: install.sh exited 1"), outcome
+        assert " · prompt: v15 · run: " in outcome and NOT_COMPUTED not in _summary(text), outcome
+        assert "&outcome=Failed%20at%20step%202" in text.splitlines()[-1], text.splitlines()[-1]
+
+
+def _c3709_log(env: dict[str, str], case: str) -> None:
+    """The friction log and install.log of one C3709 case (made-up runs at made-up times)."""
+    prompt = "v5" if case == "v5" else "v45"
+    friction_path(env).parent.mkdir(parents=True, exist_ok=True)
+    head = f"Attempt: 2026-11-28T00:00:00Z\nPrompt: {prompt}\nAgent: Contoso Agent\n"
+    if case == "stopped-copy":
+        head += (
+            "2026-11-28T00:00:01Z | step 1 | error | install.sh --log-start: the pasted setup prompt is"
+            " the pasted copy is not the current one; setup stopped (exit 2) | -\n"
+            "2026-11-28T00:00:02Z | end | finished\n"
+        )
+    friction_path(env).write_text(head, encoding="utf-8")
+
+    def run(rid: str, at: int, steps: str, end: str | None) -> str:
+        t = f"2026-11-28T00:{at:02d}:00Z"
+        out = f"{t} run={rid} start install.sh compat=45 commit=- kind=- source=- args=--source-local x\n"
+        out += "".join(f"{t} run={rid} {step}\n" for step in steps.split("|") if step)
+        return out + (f"{t} run={rid} end {end} seconds=1\n" if end is not None else "")
+
+    failed = "step=uv seconds=0 rc=2 result=failed note=x"
+    log = {
+        "failed": run("20261128T000500Z-41", 5, failed, "rc=1"),
+        "v5": run("20261128T000500Z-41", 5, failed, "rc=1"),
+        "no-end": run("20261128T000500Z-41", 5, failed, None),
+        "signal": run(
+            "20261128T000500Z-41", 5, "step=config seconds=0 rc=143 result=failed note=x", "rc=143"
+        ),
+        "retried": run("20261128T000500Z-41", 5, failed, "rc=1")
+        + run("20261128T000600Z-42", 6, "step=uv seconds=0 rc=0 result=done note=x", "rc=0"),
+        "stopped-copy": run("20261128T000500Z-41", 5, failed, "rc=1"),
+    }[case]
+    (friction_path(env).parent / "install.log").write_text(log, encoding="utf-8")
+
+
+@pytest.mark.parametrize("case", ["failed", "v5", "no-end", "signal", "retried", "stopped-copy"])
+def test_the_shell_and_agentsync_reports_score_a_failed_install_run_alike_c3709(
+    env: dict[str, str], case: str
+) -> None:
+    """B13 round 49 ruling 241 (C3709): the shell report scores failed at step N only for the latest
+    attempt's last install run that ended non-zero or has no end line, the step the layout's install step
+    (2, or 3 for prompt v5 and older), as setup_report.compute_outcome scores the same logs; a failed run
+    followed by an rc 0 retry stays uncomputed, and a stopped copy is never scored at step 2."""
+    _c3709_log(env, case)
+    assert install_sh(env, "--report-only").returncode == 0
+    written = report_path(env)
+    if case == "stopped-copy":  # a copy --log-start stopped writes its report apart (B13 round 7 H24)
+        written = friction_path(env).parent / "stopped-copy-report.md"
+    shell = next(ln for ln in written.read_text().splitlines() if ln.startswith("- outcome: "))
+    out = Path(env["HOME"]) / "agentsync-report.md"
+    cp = subprocess.run(
+        [sys.executable, "-m", "agentsync", "setup-report", "--out", str(out)],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=120,
+        env={**env, "AGENTSYNC_OCR": "0", "AGENTSYNC_TM_EXCLUDE": "0"},
+        stdin=subprocess.DEVNULL,
+    )
+    assert cp.returncode == 0, cp.stdout + cp.stderr
+    python = next(
+        ln for ln in out.read_text().splitlines() if ln.startswith(("- outcome: ", "- **outcome: "))
+    )
+    head = re.compile(r"- (?:\*\*)?outcome: failed at step (\d)")  # the agentsync report bolds its own
+    if case in ("retried", "stopped-copy"):
+        assert not shell.startswith("- outcome: failed at step 2"), shell
+        if case == "retried":
+            assert shell.startswith("- outcome: not computed ("), shell
+        return
+    want = "3" if case == "v5" else "2"
+    got = [m.group(1) if (m := head.match(line)) else line for line in (shell, python)]
+    assert got == [want, want], (shell, python)
 
 
 def test_the_shell_report_keeps_an_earlier_friction_log_past_a_stray_byte(env: dict[str, str]) -> None:

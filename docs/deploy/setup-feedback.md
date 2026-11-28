@@ -201,7 +201,11 @@ words) is yours to remove. The CLI always redacts.
   when the line names one), with the run type in its title. When the stated version is newer than this
   installer's, the line's bracket also says so, naming no cause. A copy `--log-start` stopped is computed the same
   way, with the version and agent from the attempt's `Prompt:` and `Agent:` lines (`from the attempt's Prompt
-  line`; an older copy's bracket says why it was stopped). Otherwise the line says no outcome is computed,
+  line`; an older copy's bracket says why it was stopped). Since 2026-11-28 (B13 round 49 C3709) the line is also
+  computed when the latest attempt's last `install.sh` run ended non-zero or has no end line: `failed at step 2`
+  (step 3 for prompt v5 and older), as the agentsync report scores that run, its bracket naming install.sh's exit
+  and the step that failed, never read from the friction log's error lines, and the link fills Outcome as well; a
+  run that ended 0 and a copy `--log-start` stopped are not scored so. Otherwise the line says no outcome is computed,
   and the link fills Run type from the `- run:` line below it, which computes it the same way, and Prompt version
   and Agent tool and model where the friction log's latest attempt states them (its `Prompt:` and `Agent:` header
   lines, or the words its step 1 error line states); the Send it line names the fields it fills. Choose the
