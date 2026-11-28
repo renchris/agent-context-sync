@@ -13896,12 +13896,12 @@ def _background(r: _Run) -> list[str]:
 # Redactor) reached the report through "fetch of <rel_path> failed" lines and inbox .eml names. The extension
 # list holds every suffix a converter claims (tests/test_setup_report.py checks it against the registry and
 # the image and recording converters): a file the cycle reads is a file its log lines can name.
-_PATH_IN_LOG_RE = re.compile(
-    r"\S/|/\S|\.(?:docx?|docm|xlsx?|xlsm|xlsb|pptx?|pptm|potx|pdf|eml|msg|txt|md|markdown|csv|tsv|rtf|odt|ods|odp|"
+_CLAIMED_SUFFIX = (
+    r"\.(?:docx?|docm|xlsx?|xlsm|xlsb|pptx?|pptm|potx|pdf|eml|msg|txt|md|markdown|csv|tsv|rtf|odt|ods|odp|"
     r"pages|numbers|key|vsd[xm]?|one|html?|json|xml|ya?ml|log|vtt|zip|png|jpe?g|gif|bmp|webp|hei[cf]|tiff?|mp4|"
-    r"mov|m4v|m4a|wav|url|drawio)\b",
-    re.IGNORECASE,
+    r"mov|m4v|m4a|wav|url|drawio)\b"
 )
+_PATH_IN_LOG_RE = re.compile(r"\S/|/\S|" + _CLAIMED_SUFFIX, re.IGNORECASE)
 _LOG_HEAD_RE = re.compile(
     r"\d{4}-\d\d-\d\d(?: \d\d:\d\d:\d\d,\d{3}|T\d\d:\d\d:\d\d\.\d{3}Z)"
     r" (?:WARNING|ERROR|CRITICAL) agentsync(?:\.\w+)+"
@@ -13956,7 +13956,30 @@ def _scrub_item_paths(line: str) -> str:
         rest = _QUOTED_RE.sub(
             lambda m: m.group(0) if _keep_stage(m) else f"{m.group(0)[0]}<path>{m.group(0)[-1]}", rest
         )
+        rest = _cut_fetch_field(rest)
     return name + sep + ": ".join(_scrub_segment(part) for part in rest.split(": "))
+
+
+_FETCH_HEAD = r"(?:(?<=^)|(?<=: ))(fetch of )(?![\'\"]<path>[\'\"] failed(?=: |$))"
+_FETCH_FIELD_RE = re.compile(_FETCH_HEAD + r"(.+" + _CLAIMED_SUFFIX + r")( failed)(?=: |$)", re.IGNORECASE)
+"""An unquoted rel_path in the cycle's failed-fetch warning (``<source>: fetch of <rel_path> failed:
+<error>``, as cycle.py logged it with ``%s`` before B13 round 49): every name the cycle fetches ends in a
+suffix a converter claims (``_no_converter`` refuses the rest unfetched), so the field runs greedily to the
+last such suffix right before `` failed`` (C3646). A rel_path holds ``: `` (a mail subject's, a Finder name's
+``/``), so the field is found before the line is split at ``: ``, which left a fragment of the name its own
+segment."""
+_FETCH_ANY_RE = re.compile(_FETCH_HEAD + r"(.+)( failed)(?=: |$)")
+"""The same field with no claimed suffix before `` failed``: greedily to the last `` failed`` before ``: `` or
+the line's end, so a name holding `` failed: `` leaves no word either (C3634). Cutting past the true end loses
+only the error's first words, never shows a name."""
+
+
+def _cut_fetch_field(rest: str) -> str:
+    """``rest`` (an own line after its quoted values were cut) with an old unquoted failed-fetch field cut
+    whole to ``fetch of <path> failed``, before the ``: `` split (B13 round 49 C3634 with C3646, ruling 232).
+    A quoted ``%r`` field is already ``'<path>'`` and is left as it is, with the error's detail after it."""
+    cut, n = _FETCH_FIELD_RE.subn(r"\1<path>\3", rest, count=1)
+    return cut if n else _FETCH_ANY_RE.sub(r"\1<path>\3", rest, count=1)
 
 
 def _probe(text: str) -> str:

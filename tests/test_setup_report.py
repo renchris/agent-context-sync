@@ -76,6 +76,7 @@ from agentsync.convert.image import ImageConverter
 from agentsync.convert.recording import RecordingConverter
 from agentsync.convert.registry import Registry
 from agentsync.errors import ConfigError
+from agentsync.graph.mail import message_rel_path
 from agentsync.manifest import Manifest
 from agentsync.model import CycleMode, PassKind, SourceKind
 from agentsync.ops import doctor, launchd
@@ -854,6 +855,140 @@ def test_a_failed_fetch_keeps_its_words_and_cuts_the_whole_name_c3535() -> None:
     assert scrubbed == f"{head}fetch of <path> failed: timed out", scrubbed
     for word in ("Big", "Bank", "Merger", "Q3", "pricing", "Globex", "xlsx"):
         assert word not in scrubbed, (word, scrubbed)
+
+
+def _mail_rel(subject: str) -> str:
+    """A Graph mail item's rel_path, as the mail source writes it: the subject keeps its ``: ``."""
+    sender = {"emailAddress": {"name": "Alice Kestrel", "address": "alice@contoso.example"}}
+    return message_rel_path({"receivedDateTime": "2026-10-05T09:00:00Z", "from": sender, "subject": subject})
+
+
+def test_an_unquoted_fetch_field_is_cut_whole_to_its_last_claimed_suffix_c3646() -> None:
+    """B13 round 49 C3646 (ruling 232): ``_scrub_item_paths`` split the line at ``: `` before the fetch rule
+    saw it, so a rel_path holding ``: `` (a mail subject's, a Finder name's ``/``) left the fragment before it
+    in clear and lost the fixed words. An old unquoted field is cut whole first, greedily to the last claimed
+    suffix before `` failed``, so the error's own detail after it is still there and still scrubbed."""
+    head = f"{LOG_HEAD}cycle: contoso-mail: "
+    for rel, words in (
+        (_mail_rel("RE: Contoso acquisition: draft terms"), ("Kestrel", "Contoso", "acquisition", "terms")),
+        (_mail_rel("Build failed: Zephyr: notes"), ("Kestrel", "Build", "Zephyr", "notes")),
+        ("Private Client: roadmap.potx", ("Private", "Client", "roadmap")),
+    ):
+        assert ": " in rel, rel
+        scrubbed = setup_report._scrub_item_paths(f"{head}fetch of {rel} failed: HTTP 503")
+        assert scrubbed == f"{head}fetch of <path> failed: HTTP 503", scrubbed
+        for word in words:
+            assert word not in scrubbed, (word, scrubbed)
+    path = "/Users/contoso/x/Private Client: roadmap.potx"
+    line = f"{head}fetch of Private Client: roadmap.potx failed: {path}: read failed: Permission denied"
+    scrubbed = setup_report._scrub_item_paths(line)
+    assert scrubbed == f"{head}fetch of <path> failed: <path>: <path>: read failed: Permission denied", (
+        scrubbed
+    )
+
+
+@pytest.mark.parametrize(
+    ("line", "cut"),
+    [
+        (
+            "src-x: fetch of 'projects/RE: Kestrel acquisition: draft terms.txt' failed: [Errno 5] timed out",
+            "src-x: fetch of '<path>' failed: [Errno 5] timed out",
+        ),
+        (
+            f"src-x: fetch of {'Pilot' + chr(39) + 's Berth: Kestrel plan.docx'!r} failed: timed out",
+            'src-x: fetch of "<path>" failed: timed out',
+        ),
+        (
+            f"src-x: fetch of {'Kestrel' + chr(10) + 'Ledger: notes.md'!r} failed: timed out",
+            "src-x: fetch of '<path>' failed: timed out",
+        ),
+    ],
+    ids=["colon", "single-quote", "escaped-lf"],
+)
+def test_the_quoted_fetch_warning_lane_b_logs_keeps_its_detail_c3634(line: str, cut: str) -> None:
+    """B13 round 49 C3634 with C3646 (ruling 232): lane B's cycle.py logs the fetch warning's rel_path with
+    ``%r`` (single quotes, double quotes for a name holding a single quote, an LF escaped as ``\\n``), so the
+    quoted-value rule cuts it whole before the ``: `` split and the old-line cut leaves it alone: the error's
+    detail after it is kept, and no word of the name is left."""
+    scrubbed = setup_report._scrub_item_paths(f"{LOG_HEAD}cycle: {line}")
+    assert scrubbed == f"{LOG_HEAD}cycle: {cut}", scrubbed
+    for word in ("Kestrel", "acquisition", "Pilot", "Berth", "Ledger"):
+        assert word not in scrubbed, (word, scrubbed)
+
+
+def test_the_quoted_sync_lines_lane_b_writes_are_cut_whole_c3634() -> None:
+    """B13 round 49 C3634 (ruling 232): lane B's cycle.py heads each acc.errors and acc.alarms line with the
+    rel_path's ``!r``; the sync prints them indented, and install.sh under its step label after a sync that
+    exits 0 (C3601). The quoted name is cut whole, a ``: `` inside it too, and agentsync's words after it
+    stay."""
+    rows = {
+        "    error: 'Kestrel Ledger: plan.docx': OSError: read failed": (
+            "    error: '<path>': OSError: read failed"
+        ),
+        "    alarm: 'Contoso: deck.pptx': hydration refused by the OS (EPERM); deferred": (
+            "    alarm: '<path>': hydration refused by the OS (EPERM); deferred"
+        ),
+        "    alarm: 'Contoso: talk.mp4': online-only, 900 bytes exceeds the per-cycle budget": (
+            "    alarm: '<path>': online-only, 900 bytes exceeds the per-cycle budget"
+        ),
+        "    alarm: 'Kestrel: scan.png': an online-only image is not downloaded for OCR; its page is kept": (
+            "    alarm: '<path>': an online-only image is not downloaded for OCR; its page is kept"
+        ),
+        f"first sync: error: {'Pilot' + chr(39) + 's Berth: memo.pdf'!r}: OSError: read failed": (
+            'first sync: error: "<path>": OSError: read failed'
+        ),
+        "sync: error: 'Kestrel\\nLedger: notes.md': OSError: read failed": (
+            "sync: error: '<path>': OSError: read failed"
+        ),
+    }
+    for line, cut in rows.items():
+        assert setup_report._own_line(line), line
+        assert setup_report._scrub_item_paths(line) == cut, line
+
+
+def test_an_unquoted_fetch_field_is_cut_whole_to_its_last_failed_c3634(
+    fake_mac: dict[str, Path], tmp_path: Path
+) -> None:
+    """B13 round 49 C3634 (ruling 232): ``fetch of Private Division: plan.docx failed`` read ``fetch of
+    Private Division: <path>``. A field with no claimed suffix before `` failed`` is cut greedily to the last
+    `` failed`` before ``: `` or the line's end, so a name holding `` failed: `` leaves no word either, in
+    Recent errors and the install.out tail alike. The quoted form lane B's cycle.py logs (``%r``) is cut by
+    the quoted-value rule and keeps the error's detail."""
+    head = f"{LOG_HEAD}cycle: src-x: "
+    for field, tail in (
+        ("Private Division: plan.docx", ": timed out"),
+        ("Contoso Notes: Q3 Plan/budget.xlsx", ": timed out"),
+        ("Wombat: merger failed: draft.docx", ": timed out"),
+        ("Private Ledger", ""),
+        ("Wombat: merger failed: draft", ": timed out"),
+    ):
+        scrubbed = setup_report._scrub_item_paths(f"{head}fetch of {field} failed{tail}")
+        assert scrubbed == f"{head}fetch of <path> failed{tail}", (field, scrubbed)
+    for quoted in (repr("Private Division: plan.docx"), repr("Pilot's Berth: draft failed: x.docx")):
+        detail = "/Users/contoso/x/Private Division: read failed: Permission denied"
+        line = f"{head}fetch of {quoted} failed: {detail}"
+        mark = quoted[0]
+        assert setup_report._scrub_item_paths(line) == (
+            f"{head}fetch of {mark}<path>{mark} failed: <path>: read failed: Permission denied"
+        ), quoted
+    log = fake_mac["logs"] / "com.agentsync.poll.err.log"
+    old = (
+        "2026-09-29 10:06:00,000 WARNING agentsync.cycle: src-x: fetch of Private Division: Wombat failed: x"
+    )
+    log.write_text(log.read_text(encoding="utf-8") + old + "\n", encoding="utf-8")
+    (fake_mac["setup"] / "install.out").write_text(
+        "# run=20260929T100000Z-4242 2026-09-29T10:00:00Z install.sh --source-local x\n"
+        "2026-09-29 10:00:21,000 ERROR agentsync.cycle: src-x: fetch of Tide Notes: Mooring failed: "
+        "[Errno 89] Operation canceled\n",
+        encoding="utf-8",
+    )
+    _rc, text, _ = report(tmp_path, fake_mac["config"])
+    for word in ("Private Division", "Wombat", "Tide Notes", "Mooring"):
+        assert word not in text, (word, [ln for ln in text.splitlines() if word in ln])
+    assert "WARNING agentsync.cycle: src-x: fetch of <path> failed: x" in section(text, "Recent errors")
+    assert "agentsync.cycle: src-x: fetch of <path> failed: [Errno 89] Operation canceled\n" in section(
+        text, "Installer"
+    )
 
 
 def test_the_lock_wait_warning_keeps_a_fixed_stage_word_and_redacts_a_source_stage() -> None:

@@ -10905,6 +10905,10 @@ _ROUND_48_RA_PARAGRAPH_AMENDS = (
 file that is not a regular file raises NotARegularFileError), C3403's at its compute_outcome signature
 (``not_read``), C3508's under §16.290's C3209 sentence (any last run without ``--no-folder``), and C3499's
 under §16.290's C3203 paragraph (SOURCE_LOCAL_KEPT's rows) (B13 round 48 rulings 228, 227 and 221)."""
+_ROUND_49_RA_PARAGRAPH_AMENDS = (("16.26", "is all `_scrub_item_paths` has", "§16.301 C3646"),)
+"""Round 49 lane RA's dated line no one claim holds alone: C3646's at §16.26's setup-report paragraph, which
+names no item (a failed fetch's name is cut whole, with or without a claimed suffix; B13 round 49 ruling
+232)."""
 _ROUND_45_RB_PARAGRAPH_AMENDS = (
     (
         "16.116",
@@ -11205,6 +11209,7 @@ def test_every_dated_line_from_round_11_on_is_held_by_a_test() -> None:
         *_ROUND_48_RA_PARAGRAPH_AMENDS,
         *_ROUND_49_D_PARAGRAPH_AMENDS,
         *_ROUND_49_E_PARAGRAPH_AMENDS,
+        *_ROUND_49_RA_PARAGRAPH_AMENDS,
     )
     pinned = _pinned_dated_lines(pins)
     text = CONTRACTS.read_text(encoding="utf-8")

@@ -8030,6 +8030,9 @@ time and its level. A segment that is the whole head of a log line (time, level,
 now left as it is; a name that only looks like a logger inside another segment is still scrubbed.
 Amended 2026-11-28, §16.304 C3634: each convert logger's name head is quoted, `%r`, so the log reads
 `'<name>': ...` here, the report's cut taking the name whole whatever it holds (ruling 232).
+Amended 2026-11-28, §16.301 C3646: a failed fetch's name is not known by its extension alone: cycle.py's warning
+quotes it with `%r` (lane B, round 49), and an older unquoted `fetch of <name> failed` field is cut whole before the
+line is split at `: `, with or without a claimed suffix.
 
 Tests: `tests/test_setup_report.py` (one case per suffix, the list taken from
 `Registry.default(...).extensions()` and `ImageConverter.extensions`, so a suffix registered later fails
@@ -49144,6 +49147,8 @@ report has no twin: install.sh prints no err.log or install.out line and holds n
 `test_installer_output_log_lines_never_carry_a_nested_name` now expecting `fetch of <path> failed`.
 Amended 2026-11-28, §16.303 C3634: the cycle now logs `<source>: fetch of '<rel_path>' failed: <error>`, the name
 quoted (`%r`), so the report's quoted-span pass cuts it whole; the unquoted form above is an older build's line.
+Amended 2026-11-28, §16.301 C3634, C3646: the field is cut before the line is split at `: `, so a name holding `: `
+or ` failed: ` leaves no fragment; the segment rule stays for a line that is not agentsync's own.
 
 ### 16.296 Round 48: the installer: the shell halves of ruling 217, no value printed that it could not register, step 1's escapes and marks, the single-quoted placeholder, a failed sync told apart from a blocked one, and C2060 waits on the operator (2026-11-27, wave B13 round 48 lane RB)
 
@@ -50854,6 +50859,25 @@ both reports hold neither name; a margin `error:` line keeps its path), `test_se
 `test_a_labelled_sync_error_line_leaves_no_residue_c3720` and
 `test_every_sync_label_install_sh_assigns_is_read_as_a_sync_line_c3704` (every SYNC_LABEL install.sh assigns, read
 from the file).
+
+**An old failed-fetch line's name is cut whole before the line is split** (C3634 with C3646, one fix; ruling 232;
+privacy; `agentsync.setup_report`; dated line at §16.295 C3535). `_scrub_item_paths` split a line at `: ` before
+`_FETCH_FAILED_RE` saw it, and a rel_path holds `: ` (a mail subject's, a Finder name's `/`), so `fetch of Private
+Division: plan.docx failed: timed out` read `fetch of Private Division: <path>: timed out`, and a mail item's
+`.../Alice-Fabrikam: Project Alpha: pricing.eml` left its middle in clear. Lane B's cycle.py logs the field with `%r`,
+which `_QUOTED_RE` already cuts before the split (`fetch of '<path>' failed: ...`, the error's detail kept). For an
+old unquoted field in an own line, after the quoted pass and before the split, `_cut_fetch_field` cuts it whole to
+`fetch of <path> failed`: `_FETCH_FIELD_RE` greedily to the last claimed suffix (`_CLAIMED_SUFFIX`, which
+`_PATH_IN_LOG_RE` is built from) right before ` failed` and `: ` or the line's end (C3646: every name the cycle
+fetches ends in one, `_no_converter` refusing the rest), else `_FETCH_ANY_RE` greedily to the last ` failed` before
+`: ` or the end (C3634), so a name holding ` failed: ` leaves no word either. A field with no claimed suffix can lose
+the error's first words to the greedy cut; it never keeps a name. The segment rule stays for other lines. The shell
+report has no twin: it copies no err.log or install.out error text. The cycle's other rel_path heads (acc.errors'
+and acc.alarms' indented lines, the convert loggers' name heads) are lane B's and lane E's `%r`. Tests:
+`test_setup_report.py`'s `test_an_unquoted_fetch_field_is_cut_whole_to_its_last_claimed_suffix_c3646` (two mail
+subjects through `graph.mail.message_rel_path`, a top-level `Private Client: roadmap.potx`) and
+`test_an_unquoted_fetch_field_is_cut_whole_to_its_last_failed_c3634` (a name holding ` failed: `, one with no claimed
+suffix, both `%r` quote marks, and Recent errors and the install.out tail of a report).
 
 ### 16.302 Round 49: the installer: every spelling a folder has had registered, a bare path inside a held folder refused, a status held only by the land gate lets the re-run sync, the logs read as the agentsync report reads them with no FIFO waited on, and C2060 waits on the operator's settings step (2026-11-28, wave B13 round 49 lane RB)
 
