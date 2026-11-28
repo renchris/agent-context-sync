@@ -49678,7 +49678,8 @@ install.log's newest install run ended `next=no-folder` (`loop._setup_ended_on_n
 no-folder tests (`loop._newest_install_run`).
 Amended 2026-11-28, §16.301 C3604: the report no longer keeps status's choice NEXT after a completed none in the
 attempt: its Loop line reads it as `setup_report.NO_FOLDER_CHOSEN_NEXT`, install.sh's `--source-local` form, and keeps
-status's words only after a failed or unfinished none or with no install run in the attempt; loop's words unchanged.
+status's words only after a failed or unfinished none, beside a doctor FAIL, over a latest install run that is no none,
+or with no install run in the attempt; loop's words unchanged.
 
 **a converter-cache
 serve is counted from `from_cache`** (C3450; lead call 12; makes worse True for a manifest migration and for dropping the row). An Office name's container rejection (bytes not a ZIP at offset 0) shares the
@@ -51011,15 +51012,18 @@ while install.sh's closing NEXT for the same run says its own `--source-local` r
 inbox (status's rule 2, swapped) already read install.sh's form: one none, two forms on two reports' Loop lines.
 `_CHOSEN_LOOP_OPENER` is now one more key of the completed-none branch, below the doctor-FAIL guard, so after a
 completed none in the attempt the Loop line reads `NO_FOLDER_CHOSEN_NEXT` with `rerun` the prompt's fixed
-`setup_report.INSTALL_SH`, whatever status said and whatever the config holds; a failed or unfinished none (not a
+`setup_report.INSTALL_SH` in place of status's choice NEXT, its rule-2 or no-folder NEXT (`_NO_FOLDER_OPENERS`),
+whatever the config holds, or the skill-missing NEXT of a config with no source but the inbox; the skill-missing NEXT
+beside a paused or retired folder is kept, as install.sh's own NEXT says it too; a failed or unfinished none (not a
 key of C3202's branch), a doctor FAIL, a latest install run that is no none and an attempt with no install run keep
 status's words. loop's words and route are unchanged (C3505). Tests: `test_setup_report.py`'s
 `test_a_completed_nones_choice_next_reads_install_shs_source_local_form_c3604_c3688` (inbox-only and paused configs
-byte for byte alike; a failed, an unfinished and a doctor-FAIL none, a first run and a later attempt keep status's
-words), and `test_report_redaction.py`'s
+byte for byte alike; a doctor-FAIL none, a first run and a later attempt keep status's words; a failed and an
+unfinished none, fed real status (`loop.next_lines`), read C3202's unfinished sentence), and `test_report_redaction.py`'s
 `test_install_shs_next_and_the_loop_line_say_one_none_alike_c3604_c3688` (one stub `install.sh --no-folder` run's
 install.log fed to the report; completed, status's choice, a paused folder, failed, status [FAIL], status
-time-out, unfinished and no install run) and `test_one_real_no_folder_runs_next_is_the_loop_lines_c2946` (whole
+time-out, unfinished and no install run; the four whose none did not complete read real status at report time, as
+status gives its choice NEXT only after a completed none, and show C3202's unfinished sentence) and `test_one_real_no_folder_runs_next_is_the_loop_lines_c2946` (whole
 again, past ` the run is: `).
 
 **The converter-cache line counts serves as serves, from every run record** (C3638 with C3650; ruling 243, lead call

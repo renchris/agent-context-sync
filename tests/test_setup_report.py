@@ -31660,8 +31660,10 @@ def test_a_completed_nones_choice_next_reads_install_shs_source_local_form_c3604
     own `--source-local` run, and a paused folder beside the inbox (status's rule 2, swapped) already read
     install.sh's form: two reports of one none, two forms. B13 round 49 C3604 with C3688 (ruling 241): after a
     completed none in the attempt the Loop line reads `NO_FOLDER_CHOSEN_NEXT` whatever status said, the
-    inbox-only and paused configs byte for byte alike; a failed or unfinished none, a doctor FAIL, a latest
-    run that is no none and an attempt with no install run keep status's words."""
+    inbox-only and paused configs byte for byte alike; a doctor FAIL, a latest run that is no none and an
+    attempt with no install run keep status's words. Review of C3604: status gives its choice NEXT only after
+    a completed none (loop rule 2), so a failed or unfinished none is fed real status (``loop.next_lines``),
+    whose skill-missing or rule-2 NEXT reads C3202's unfinished sentence, never install.sh's choice form."""
     said = {"chosen": _R202_NEXTS["chosen"], "rule2": _R202_NEXTS["rule2"]}
     cfg = fake_mac["config"]
     inbox_only = default_config_text() + inbox_source_table("inbox", Path.home() / "agent-context" / "inbox")
@@ -31670,10 +31672,17 @@ def test_a_completed_nones_choice_next_reads_install_shs_source_local_form_c3604
     )
     later = "Attempt: 2026-11-25T11:00:00Z\nPrompt: v45\n"  # an attempt after every run below
 
+    from agentsync.loop import next_lines  # noqa: PLC0415 - the helper below takes the module's name
+
     def loop(body: str, logged: str, next_: str, *, fail: bool = False, friction: str | None = None) -> str:
         cfg.write_text(body, encoding="utf-8")
         (fake_mac["setup"] / "install.log").write_text(logged, encoding="utf-8")
-        r = setup_report._Run(cfg, setup_report.ReportHooks(loop_next=lambda _config: [said[next_]]), 60.0)
+        hook: Callable[[Config], list[str]] = (
+            (lambda config: next_lines(config, count_queue=False))
+            if next_ == "real"
+            else (lambda _config: [said[next_]])
+        )
+        r = setup_report._Run(cfg, setup_report.ReportHooks(loop_next=hook), 60.0)
         if friction is not None:  # build_report reads it before the Loop line
             r.friction = setup_report.parse_friction(friction)
         if fail:
@@ -31686,9 +31695,16 @@ def test_a_completed_nones_choice_next_reads_install_shs_source_local_form_c3604
         assert line.endswith(f"; {want}"), line
         assert line.count(setup_report.NO_FOLDER_CHOSEN) == 1 and "add-source" not in line, line
     assert alike[0] == alike[1], alike
+    unfinished = setup_report.NO_FOLDER_UNFINISHED_NEXT.split("{why}")
+    for logged in (
+        _r213_run(1, "--no-folder", 1, config="rc=1 result=failed"),  # a failed none
+        _r213_run(1, "--no-folder", None),  # an unfinished none: no end line
+    ):
+        line = loop(inbox_only, logged, "real")
+        shown = line.split("; NEXT: ", 1)[1]
+        assert shown.startswith(unfinished[0]) and shown.endswith(unfinished[1]), (logged, line)
+        assert setup_report.NO_FOLDER_CHOSEN not in line and "--source-local" not in line, line
     for logged, kw in (
-        (_r213_run(1, "--no-folder", 1, config="rc=1 result=failed"), {}),  # a failed none
-        (_r213_run(1, "--no-folder", None), {}),  # an unfinished none: no end line
         (_R213_NONE, {"fail": True}),  # a doctor FAIL: install.sh's [FAIL] branch comes first
         (_R213_NONE, {"friction": later}),  # no install run in the attempt
         (_no_folder_run("2026-11-25T10:01:00Z", "", 2), {}),  # a latest run that is no none: the first run

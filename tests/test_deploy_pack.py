@@ -8573,6 +8573,9 @@ _RETIRED_TEST_NAMES = {
     "test_a_preview_that_finds_nothing_records_nothing_and_says_only_the_run_looks_it_up": (
         "§16.205 C371's §16.210 C565 dated line"
     ),
+    "test_status_own_choice_next_after_a_completed_none_is_kept_c3241": (
+        "§16.290 C3241's §16.301 C3604 dated line"
+    ),
 }
 """Test names CONTRACTS.md cites as history: a dated line beside each says the test is gone or replaced."""
 

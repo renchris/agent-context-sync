@@ -4515,10 +4515,12 @@ _C3604_RULE2 = (
     "for each, then `~/.local/bin/agentsync sync`"
 )
 _C3604_ROUTES = {  # stub knobs, a paused folder, install.sh's closing status NEXT, the report's, a log edit
+    # the report's "real": loop.next_lines at report time, as status gives it (review of C3604: status's
+    # choice NEXT needs a completed none, so a row whose none did not complete never gets it)
     "completed": ({}, False, _C3604_SKILL, "chosen", None),
     "completed, status's choice": ({}, False, "chosen", "chosen", None),
     "completed, a paused folder": ({}, True, _C3604_RULE2, _C3604_RULE2, None),
-    "failed": ({"STUB_UV_INSTALL_RC": "1"}, False, _C3604_SKILL, "chosen", None),
+    "failed": ({"STUB_UV_INSTALL_RC": "1"}, False, _C3604_SKILL, "real", None),
     "status [FAIL]": (
         {
             "STUB_DOCTOR_RC": "1",
@@ -4526,17 +4528,17 @@ _C3604_ROUTES = {  # stub knobs, a paused folder, install.sh's closing status NE
         },
         False,
         _C3604_SKILL,
-        "chosen",
+        "real",
         None,
     ),
     "status timeout": (
         {"STUB_DOCTOR_SLEEP": "4", "__AGENTSYNC_STATUS_LIMIT": "1"},
         False,
         _C3604_SKILL,
-        "chosen",
+        "real",
         None,
     ),
-    "unfinished": ({}, False, _C3604_SKILL, "chosen", "no end"),
+    "unfinished": ({}, False, _C3604_SKILL, "real", "no end"),
     "no install run": ({}, False, _C3604_SKILL, "chosen", "later attempt"),
 }
 
@@ -4555,8 +4557,9 @@ def test_install_shs_next_and_the_loop_line_say_one_none_alike_c3604_c3688(
     NO_FOLDER_CHOSEN_NEXT's words, install.sh's path and arguments read as the report's fixed path: the Loop
     line said loop.NO_FOLDER_CHOSEN_LOOP_NEXT's add-source run. A failed none, a status [FAIL] or time-out, an
     unfinished none and an attempt with no install run never say it in install.sh's form: install.sh ends 1
-    on its own NEXT (the unfinished and no-run rows run a completed none, then edit its record) and the Loop
-    line keeps status's words."""
+    on its own NEXT (the unfinished and no-run rows run a completed none, then edit its record). The Loop
+    line, fed real status for a none that did not complete (whose NEXT is never the choice), reads C3202's
+    unfinished sentence; with no install run in the attempt it keeps status's choice words."""
     stub, paused, closing, at_report, edit = _C3604_ROUTES[route]
     home = Path(env["HOME"])
     choice = f"NEXT: {loop_module.NO_FOLDER_CHOSEN_LOOP_NEXT}"
@@ -4579,7 +4582,14 @@ def test_install_shs_next_and_the_loop_line_say_one_none_alike_c3604_c3688(
     cfg.write_text(body, encoding="utf-8")  # the report reads the config the run left, as written
     monkeypatch.setenv("HOME", str(home))
     report_next = choice if at_report == "chosen" else at_report
-    r = setup_report._Run(cfg, setup_report.ReportHooks(loop_next=lambda _config: [report_next]), 60.0)
+    if at_report == "real":  # the docs repo a real run's step 2 leaves, which the stub agentsync never makes
+        (Path(load_config(cfg).docs_repo).expanduser() / ".git").mkdir(parents=True, exist_ok=True)
+    hooks = setup_report.ReportHooks(
+        loop_next=(lambda config: loop_module.next_lines(config, count_queue=False))
+        if at_report == "real"
+        else (lambda _config: [report_next])
+    )
+    r = setup_report._Run(cfg, hooks, 60.0)
     if edit == "later attempt":  # build_report reads the friction log before the Loop line
         r.friction = setup_report.parse_friction("Attempt: 2999-01-01T00:00:00Z\nPrompt: v45\n")
     if route == "status [FAIL]":
@@ -4593,7 +4603,13 @@ def test_install_shs_next_and_the_loop_line_say_one_none_alike_c3604_c3688(
         return
     if edit is None:
         assert cp.returncode == 1 and setup_report.NO_FOLDER_CHOSEN not in said, said
-    assert "--source-local" not in shown and shown.startswith(report_next[len("NEXT: ") :]), loop_line
+    assert "--source-local" not in shown, loop_line
+    if at_report == "real":
+        head, tail = setup_report.NO_FOLDER_UNFINISHED_NEXT.split("{why}")
+        assert shown.startswith(head) and shown.endswith(tail), loop_line
+        assert setup_report.NO_FOLDER_CHOSEN not in shown, loop_line
+        return
+    assert shown.startswith(report_next[len("NEXT: ") :]), loop_line
 
 
 _PROJECTS_OUTSIDE = "~/Projects/Zephyr Quarry"
