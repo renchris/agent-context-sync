@@ -18027,10 +18027,12 @@ def test_a_running_or_crash_closed_run_is_no_earlier_builds(fake_mac: dict[str, 
         "of the last 3 runs, 1 recorded these counts (a run still running has none yet; a run crash "
         "recovery closed has none) and 1 had an engine" in parts["OCR"]
     ), parts["OCR"]
-    assert (
-        f"{_NSC} in the newest run (12), {_NSC} in the run before it; the newest run is still running, so "
-        "its count can still grow" in parts["Repeat conversions"]
-    ), parts["Repeat conversions"]
+    # B13 round 49 C3638 with C3650 (ruling 243's review 10): a running run keeps no serve count, so it is
+    # never also said to have a count that can still grow
+    assert f"{_NSC} in the newest run (12), {_NSC} in the run before it" in parts["Repeat conversions"], (
+        parts["Repeat conversions"]
+    )
+    assert "its count can still grow" not in parts["Repeat conversions"], parts["Repeat conversions"]
     seed = Seed(fake_mac["config"])
     seed.m._db.execute("UPDATE runs SET status = 'ok' WHERE run_id IN (10, 12)")
     seed.close()
@@ -30423,12 +30425,13 @@ def test_a_cache_entry_last_used_by_a_running_or_stopped_run_is_no_earlier_build
     seed.close()
     line = _cache_line(fake_mac)
     words = setup_report.CACHE_ENTRIES_RUNNING if status == "running" else setup_report.CACHE_ENTRIES_STOPPED
-    still = "; the newest run is still running, so its count can still grow" if status == "running" else ""
     assert line == (
         f"- converter cache: 0 serves {setup_report.CACHE_SERVES_FROM}; {_NSC} in the newest run (2), 0 in "
-        f"the run before it; and 1 cache entry {words}{still}"
+        f"the run before it; and 1 cache entry {words}"
     ), line
     assert "earlier build" not in line, line
+    # review 10: a run with no serve count is never also one whose "count can still grow"
+    assert "count can still grow" not in line, line
 
 
 @pytest.mark.usefixtures("roomy_calls")

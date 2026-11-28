@@ -13169,7 +13169,14 @@ def _repeat_part(r: _Run, m: _Mirror, labels: _Labels) -> list[str]:
         "",
         f"- converter cache: {_plural(total, 'serve')} {CACHE_SERVES_FROM}; {split}"
         + index
-        + ("; the newest run is still running, so its count can still grow" if running else ""),
+        # B13 round 49 C3638 with C3650 (ruling 243's review 10): a running run's record is ``{}`` until it
+        # finishes, so its split reads ``no serve count in the newest run`` and its entries clause says it
+        # keeps its count when it finishes; the still-running tail is said only of a newest run that kept one
+        + (
+            "; the newest run is still running, so its count can still grow"
+            if running and newest in keyed
+            else ""
+        ),
     ]
     return out
 

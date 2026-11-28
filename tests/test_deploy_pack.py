@@ -10915,6 +10915,7 @@ _ROUND_49_RA_PARAGRAPH_AMENDS = (
     ("16.14", "def compute_outcome(attempt: Attempt | None, runs: Sequence[InstallRun], *,", "§16.301 C3666"),
     ("16.14", "def read_friction(path: Path) -> Friction | None: ...", "§16.301 C3617"),
     ("16.14", 'The CLI prints "wrote <out> (N replacement(s) of M value(s); friction log', "§16.301 C3617"),
+    ("16.90", "**L42: a running or crash-closed run is no earlier build's", "§16.301 C3638 with C3650"),
 )
 """Round 49 lane RA's dated lines no one claim holds alone: C3646's at §16.26's setup-report paragraph, which
 names no item (a failed fetch's name is cut whole, with or without a claimed suffix; B13 round 49 ruling

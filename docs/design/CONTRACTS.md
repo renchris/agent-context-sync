@@ -19759,6 +19759,10 @@ an earlier build did not`, `a run still running has none yet`, `a run crash reco
 cache line adds `; the newest run is still running, so its count can still grow` when it is. An aborted run of an
 earlier build no longer counts as one; nothing could tell it from this build's (both are `{}`). Test:
 `test_setup_report.py::test_a_running_or_crash_closed_run_is_no_earlier_builds`.
+Amended 2026-11-28, §16.301 C3638 with C3650: the converter cache line counts serves from run records, and a run
+still running keeps none until it finishes, so its split reads `no serve count in the newest run (<id>)`, its entries
+clause says it keeps its serve count when it finishes, and the `; the newest run is still running, so its count can
+still grow` tail is said only of a newest run whose record kept a count; the OCR time bracket is unchanged.
 
 **L47, L54: a withheld stub is read from its own lines, by the one test (`agentsync.publish`, `agentsync.cycle`;
 amends §16.84 K50 and §16.71 H52).** `publish._withheld_on_page` decodes a stub page's `reason:` and `summary:`
