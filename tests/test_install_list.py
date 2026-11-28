@@ -36,6 +36,7 @@ from test_install_oneshot import (  # noqa: F401  (fixtures)
     one_next,
     report_path,
     steps,
+    wheel,
 )
 
 ESCAPED_MARK = "[name holds a hidden or control character: rename it to sync it]"
@@ -280,6 +281,85 @@ def test_a_folder_inside_a_held_one_is_marked_and_never_offered_c3506(
         f"this is a row step 1 marked [inside a {state} folder]: that folder is inside one sources.toml holds"
         f" {state}, so it is not synced either; paste nothing for it"
     ) in pasted.stderr, pasted.stderr
+
+
+def _next_line(cp: subprocess.CompletedProcess[str]) -> str:
+    """The run's one NEXT line, from stdout or stderr (B13 round 49)."""
+    assert one_next(cp), cp.stdout + cp.stderr
+    return next(ln for ln in cp.stdout.splitlines() + cp.stderr.splitlines() if ln.startswith("NEXT: "))
+
+
+@pytest.mark.parametrize("state", ["paused", "retired"])
+@pytest.mark.parametrize("form", ["absolute", "tilde", "case", "link", "relative"])
+def test_a_folder_inside_a_held_one_is_refused_by_its_plain_path_c3664_c3683(
+    env: dict[str, str],  # noqa: F811
+    wheel: Path,  # noqa: F811
+    form: str,
+    state: str,
+) -> None:
+    """B13 round 49 ruling 235 (C3664 over C3683, with C3626; data integrity): only a row pasted with its
+    mark was refused, so `--source-local <lib>/Beta/Sub`, a folder inside one sources.toml holds paused or
+    retired, was added as a live source of its own, against install.sh's held clause ("--source-local leaves
+    it so too"). A plain path now takes the refusal its row's mark would get, by any spelling the list
+    resolves (`~/`, another case, a provider link, a relative path), exit 2 with sources.toml byte for byte
+    unchanged; a folder inside a live one takes `already syncs` and one holding a live one the read-twice
+    refusal, as their marked rows do. The held folder itself still goes on to add-source's `already
+    configured` (C3433), and with no tool to read the config every folder goes on as before (fails open)."""
+    cs = _cloud(env)
+    lib = cs / "OneDrive-Contoso"
+    for d in ("Beta/Sub", "Gamma/In", "Delta/Eps"):
+        (lib / d).mkdir(parents=True)
+    (cs / "OneDrive-Alias").symlink_to(lib)
+    tables = [_inbox(env), _held("beta", lib / "Beta", state), local_source_table("gamma", lib / "Gamma")]
+    tables.append(local_source_table("eps", lib / "Delta" / "Eps"))
+    _write_config(env, *tables)
+    cfg = Path(env["HOME"]) / "agent-context" / "sources.toml"
+    before = cfg.read_bytes()
+    _tool_python(env)
+    rel = "Library/CloudStorage/OneDrive-Contoso/Beta/Sub"
+    if form == "case" and not (lib / "beta" / "SUB").is_dir():
+        pytest.skip("a case-sensitive file system: no other-case spelling of the folder exists")
+    given = {
+        "absolute": f"{lib}/Beta/Sub",
+        "tilde": f"~/{rel}",
+        "case": f"{lib}/beta/SUB",
+        "link": f"{cs}/OneDrive-Alias/Beta/Sub",
+        "relative": rel,
+    }[form]
+    cp = subprocess.run(
+        ["/bin/bash", str(INSTALL_SH), "--source-local", given],
+        capture_output=True,
+        text=True,
+        env=env,
+        cwd=env["HOME"],
+        timeout=120,
+        check=False,
+    )
+    assert cp.returncode == 2, cp.stdout + cp.stderr
+    said = (
+        f"this is a row step 1 marked [inside a {state} folder]: that folder is inside one sources.toml holds"
+        f" {state}, so it is not synced either; paste nothing for it"
+    )
+    assert said in cp.stderr and cfg.read_bytes() == before, cp.stderr
+    assert _next_line(cp).startswith("NEXT: leave that --source-local out: setting that folder to live is"), (
+        cp.stdout
+    )
+    inside = install_sh(env, "--source-local", f"{lib}/Gamma/In")
+    assert (
+        inside.returncode == 2
+        and "marked [inside a synced folder]: that folder already syncs" in inside.stderr
+    )
+    holds = install_sh(env, "--source-local", f"{lib}/Delta")
+    assert holds.returncode == 2 and "a sync would read the synced folder inside it twice" in holds.stderr
+    assert cfg.read_bytes() == before
+    dry = {**env, "AGENTSYNC_INSTALL_DRY_RUN": "1"}
+    held = install_sh(dry, str(wheel), "--source-local", f"{lib}/Beta")
+    assert held.returncode == 0 and "usage error" not in held.stderr, held.stdout + held.stderr
+    (Path(env["HOME"]) / ".local" / "share" / "uv" / "tools" / "agentsync").rename(
+        Path(env["HOME"]) / "agentsync-gone"
+    )
+    open_ = install_sh(dry, str(wheel), "--source-local", f"{lib}/Beta/Sub")
+    assert open_.returncode == 0 and "usage error" not in open_.stderr, open_.stdout + open_.stderr
 
 
 @pytest.mark.parametrize("state", ["paused", "retired"])

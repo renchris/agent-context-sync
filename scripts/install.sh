@@ -11279,7 +11279,8 @@ hmark = {"paused": paused, "retired": retired}
 inmark = {"paused": sys.argv[8] + " ", "retired": sys.argv[9] + " "} if len(sys.argv) > 9 else {}
 shown, body = set(), []
 for p in listed:
-    folder = key(canonical_source_root(Path(p)))
+    # a folder given through a provider link is the folder it leads to, as a config path is (B13 round 49 C3664)
+    folder = key(canonical_source_root(provider_link_resolved(Path(p))))
     if folder in synced:
         shown.add(folder)
         body.append(same + p)
@@ -13279,6 +13280,55 @@ elif [ "$bad_total" -gt 0 ]; then
 	USAGE_ERROR_REPORTED="--source-local is not an existing folder: $(refused_shown "${BAD_FOLDERS[$bad_shown]}")"
 	usage_error "--source-local is not an existing folder: $(list_name "${BAD_FOLDERS[$bad_shown]}")"
 fi
+# B13 round 49 ruling 235 (C3664 over C3683, with C3626; data integrity): a folder given by its plain path takes
+# the refusal its row's mark would get, so a folder inside a paused or retired source stays out of sources.toml by
+# any path step 2 is given, and $HELD_INSIDE_TAIL and the held clause stay true as written. One synced_folders
+# run over every folder that passed `[ -d ]` (a newline in a name as RS, as list_folders writes its list), before
+# log_start, so nothing is written: $INSIDE_PAUSED_MARK or $INSIDE_RETIRED_MARK the held refusal with
+# $HELD_NEXT, $INSIDE_MARK `already syncs` with $KEPT_NEXT and $CONTAINS_MARK the read-twice refusal, each exit 2
+# with sources.toml byte for byte unchanged. A provider link and `~/` resolve as the list resolves them
+# (canonical_source_root). The held or synced folder itself keeps add-source's `already configured` route (C3433).
+# It fails open: no tool, no config, a name the installed build lacks, a timeout or a config it cannot load, or
+# rows that do not line up with the folders given, and every folder goes on as before.
+source_local_marks() {
+	local py tmp rows row f pm n i=0
+	local -a got=()
+	[ "${#FOLDERS[@]}" -gt 0 ] && [ -f "$CONFIG" ] || return 0
+	py="$(tool_python)"
+	[ -n "$py" ] || return 0
+	tmp="$(tmp_make)" || return 0
+	for f in "${FOLDERS[@]}"; do printf '%s\n' "${f//$'\n'/$LIST_RS}"; done >"$tmp" 2>/dev/null || {
+		rm -f "$tmp"
+		return 0
+	}
+	rows="$(synced_folders "$py" "$tmp" 2>/dev/null)" || rows=""
+	rm -f "$tmp"
+	[ -n "$rows" ] || return 0
+	while IFS= read -r row; do got+=("$row"); done <<<"$rows"
+	n=$((${#got[@]} - ${#FOLDERS[@]}))
+	[ "$n" -ge 2 ] || return 0
+	for f in "${FOLDERS[@]}"; do
+		row="${got[$((n + i))]}"
+		i=$((i + 1))
+		case "$row" in *"${f//$'\n'/$LIST_RS}") ;; *) return 0 ;; esac
+		case "$row" in
+		"$INSIDE_PAUSED_MARK "* | "$INSIDE_RETIRED_MARK "*)
+			pm="$INSIDE_PAUSED_MARK"
+			case "$row" in "$INSIDE_RETIRED_MARK "*) pm="$INSIDE_RETIRED_MARK" ;; esac
+			source_local_refused "$(list_name "$f")" "this is a row step 1 marked $pm: $(held_said "$pm")" "$HELD_NEXT"
+			;;
+		"$INSIDE_MARK "*)
+			source_local_refused "$(list_name "$f")" "this is a row step 1 marked $INSIDE_MARK: that folder already syncs, so paste nothing for it" "$KEPT_NEXT"
+			;;
+		"$CONTAINS_MARK "*)
+			source_local_refused "$(list_name "$f")" "this is a row step 1 marked $CONTAINS_MARK: a sync would read the synced folder inside it twice, so paste nothing for it" \
+				"leave that --source-local out: the folder it names holds one that already syncs; then run the corrected command"
+			;;
+		esac
+	done
+	return 0
+}
+source_local_marks
 
 if [ "$SOURCE_KIND" = "checkout" ] && [ "$DRY_RUN" -eq 0 ] && [ -e "$SOURCE/.git" ]; then
 	read_commit "$SOURCE"

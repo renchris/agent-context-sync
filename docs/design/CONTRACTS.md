@@ -49097,6 +49097,9 @@ config syncs`, with `per folder)`, `only adds` and lane RB's `leaves it so too`)
 non-comment line, not only double-quoted strings; measured residual: a folder named starting `only adds `, `per
 folder) ` or `leaves it so too ` after `--source-local ` keeps that start, those rows having no longer install.sh text
 to anchor on.
+Amended 2026-11-28, §16.302 C3626: `leaves it so too` is true as written since ruling 235's refusal (a folder inside a
+paused or retired source given by its plain path is refused before anything is written), so install.sh's held
+clause, HELD_INSIDE_TAIL, `report_cuts.SOURCE_LOCAL_KEPT` and `CUT_SOURCE_LOCAL_KEPT` keep their words and the row.
 
 **The Loop line keeps a held folder's path whole and home-relative** (C3504; ruling 221; `agentsync.setup_report`).
 The Loop line ran `loop_next_text` over the whole NEXT, so a held folder's path was cut to its folder placeholder
@@ -49297,6 +49300,10 @@ the --json mark alike, and pasted it gets the held refusal, never `already syncs
 `tests/test_install_list.py::test_a_folder_inside_a_held_one_is_marked_and_never_offered_c3506`,
 `::test_an_escaped_held_row_takes_the_kept_escaped_mark_and_the_held_refusal_c3426`,
 `tests/test_setup_report.py::test_both_readers_of_the_folder_list_strip_every_mark_install_sh_prints`.
+Amended 2026-11-28, §16.302 C3626: a folder inside a held one given by its full path, not pasted with its mark, was
+added as a live source of its own, against `--source-local leaves it so too`; since ruling 235 (C3664 over C3683)
+install.sh refuses it with the refusal its row's mark gets, the held refusal and HELD_NEXT, exit 2, sources.toml
+unchanged, so the clause is true as written and keeps its words.
 
 **Every list branch that prints a held row names it** (C3441; ruling 221). The no-provider and empty-provider NEXTs
 (exit 3), the denied and asking ones (exit 4, still ending on the click and its re-run) and the missing-folder one
@@ -51271,6 +51278,19 @@ line) and `'''` (raw), each inner newline and TAB a space, as agentsync_dir_valu
 of a refused `~name` path or id changes. With no interpreter the structural check still reads no triple-quoted
 path (config_source_records' awk reads none), so that shell report stays private only. Test:
 `tests/test_report_redaction.py::test_both_reports_cut_a_triple_quoted_source_path_c3707`.
+
+**A bare path inside a held folder is refused like its marked row** (C3683 with C3664 and C3626; ruling 235; data
+integrity). Only a row pasted with its mark was refused, so `--source-local <lib>/Beta/Sub` added a folder inside a
+paused or retired source as a live source of its own. Before log_start, so nothing is written, `source_local_marks`
+runs synced_folders once over every folder that passed `[ -d ]` (one tmp_make list, a newline as RS) and refuses
+a bare path with the refusal and words its row's mark gets: `[inside a paused folder]` or `[inside a retired
+folder]` the held refusal with HELD_NEXT, `[inside a synced folder]` `already syncs` with KEPT_NEXT, `[contains a
+synced folder]` the read-twice refusal, exit 2, sources.toml byte for byte unchanged, a provider link, `~/`, another
+case and a relative path resolved as the list resolves them. The held folder itself keeps C3433's `already
+configured` route. It fails open: no tool, no config, a name the installed build lacks, a timeout, a config it
+cannot load or rows that do not line up accept the folders as before. The held clause, HELD_INSIDE_TAIL and both
+cut rows keep their words (C3626 over its rewording; ruling 221 stands). Test:
+`tests/test_install_list.py::test_a_folder_inside_a_held_one_is_refused_by_its_plain_path_c3664_c3683`.
 
 
 ### 16.303 Round 49: a mirror page put back from the copy the run owns, a blocked or failed run stored whole with every finding and its command, git's own error, the person's entries answered in one set of words, and a cache serve counted only across runs (2026-11-28, wave B13 round 49 lane B)
