@@ -475,6 +475,9 @@ class SourceReport:
     # of ``unreadable``: files converted this run whose page the secret scan then made a ``contains a
     # credential`` stub, counted once each so the sync line and the run table agree (B13 round 29 C145)
     credential_stubbed: int = 0
+    # files whose fetch raised, so nothing opened them and they have no page: each has its ``error:`` line,
+    # and the sync line, the run's ``run_sources`` row (``error``) and status count them (B13 round 49 C3721)
+    unopened: int = 0
 
 
 SYNC_OUTPUT_END = "at the end of a sync's output"

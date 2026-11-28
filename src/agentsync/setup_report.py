@@ -1456,6 +1456,9 @@ _CONVERTER_WAITING_RE = re.compile(r"\b(\d+) waiting for (?:its|their) converter
 # clause (cli.OCR_WAIT_CLAUSE; B13 round 37 C1266, C1260): images whose OCR helper fails this run
 # (`ocr.engine_state` `failed`), or recordings while the media helper is ready (C1268; B13 round 38 C1452)
 _OCR_WAITING_RE = re.compile(r"\b(\d+) waiting for the OCR helper\b")
+# and since B13 round 49 C3721 "; N file(s) could not be opened (...)", last on the line: the files whose
+# fetch raised, each with its error line and no page
+_UNOPENED_RE = re.compile(r"\b(\d+) files? could not be opened\b")
 _BASELINE_RE = re.compile(r"^\s+\S+ \([^)]*\): baseline (complete|INCOMPLETE)\b")
 _LOOP_BASELINE_RE = re.compile(r"\bbaseline (\w+)")  # status's ``loop:`` line (loop.status_line)
 _LOOP_TOPICS_RE = re.compile(r"\btopics (\d+)")
@@ -4950,6 +4953,8 @@ class _Facts:
     first_sync_converter_waiting: tuple[int, int] | None = None
     # its "O waiting for the OCR helper" as (N, O); None: the line has none (B13 round 37 C1266)
     first_sync_ocr_waiting: tuple[int, int] | None = None
+    # its "N file(s) could not be opened" as (N, O); None: the line has none (B13 round 49 C3721)
+    first_sync_unopened: tuple[int, int] | None = None
     # the CLI's new-start note printed before that line in the same run (B13 round 27 P115) as (N, pages,
     # written back, removed, deletion notices removed, by the background sync); None: none, or none removed
     first_sync_new_start: tuple[int, int, int, int, int, int, bool] | None = None
@@ -8797,6 +8802,9 @@ def _installer_output(r: _Run) -> list[str]:
         ocr = _OCR_WAITING_RE.search(last.group("tail"))
         if ocr is not None:
             r.facts.first_sync_ocr_waiting = (converted, int(ocr.group(1)))
+        unopened = _UNOPENED_RE.search(last.group("tail"))
+        if unopened is not None:
+            r.facts.first_sync_unopened = (converted, int(unopened.group(1)))
         read_first = _FIRST_READ_RE.search(last.group("tail")) if again else None
         if last.group("r1") is not None:  # the head says every one was a first read (B13 round 10 L34)
             r.facts.first_sync_first_read = (converted, again, again)
@@ -17904,6 +17912,13 @@ def _sync_line_end(
             if counted is not None and counted[0] == converted and counted[1]:
                 reread += f"; {counted[1]} {words}"
                 named.append(f"the {tag} count")
+        # the files the sync could not open, last as on the CLI's line, each with its error line, which
+        # install.sh prints after the sync line into install.out; no bracket of its own (B13 round 49 C3721)
+        unopened = r.facts.first_sync_unopened
+        if unopened is not None and unopened[0] == converted and unopened[1]:
+            lines = "its error line is" if unopened[1] == 1 else "their error lines are"
+            reread += f"; {unopened[1]} not opened: {lines} in install.out"
+            named.append("the not-opened count")
         # Name the file the clauses came from: install.log's note carries none (B13 round 4 Q1). A borrowed
         # run is matched to install.out's last sync line only by equal counts: say which line
         if named and source.startswith("install.log"):

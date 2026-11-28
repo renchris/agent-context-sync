@@ -593,6 +593,8 @@ class SourcePass(NamedTuple):
     enumeration_complete: bool
     skipped_reason: str | None
     error: str | None
+    # its ``counts_json`` ``error``: files that run could not open, each with its ``error:`` line (C3721)
+    unopened: int = 0
 
 
 class _ObservedRow(NamedTuple):
@@ -1823,21 +1825,49 @@ class Manifest:
             ),
         )
 
+    def record_source_errors(self, run_id: int, source_id: str, errors: int) -> None:
+        """Put ``errors``, the files of ``source_id`` this run could not open (each with its ``error:`` line),
+        into its ``run_sources`` row's ``counts_json`` as ``error``, once its items are done: the row is
+        written at the scan, before any file is fetched (B13 round 49 C3721). No row, nothing to write; 0 is
+        written only over an ``error`` the row already holds."""
+        r = self._db.execute(
+            "SELECT counts_json FROM run_sources WHERE run_id = ? AND source_id = ?", (run_id, source_id)
+        ).fetchone()
+        if r is None:
+            return
+        try:
+            counts = json.loads(r["counts_json"] or "{}")
+        except ValueError:
+            counts = {}
+        if not isinstance(counts, dict) or (not errors and "error" not in counts):
+            return
+        counts["error"] = int(errors)
+        self._db.execute(
+            "UPDATE run_sources SET counts_json = ? WHERE run_id = ? AND source_id = ?",
+            (_json_dumps(counts), run_id, source_id),
+        )
+
     def last_source_pass(self, source_id: str) -> SourcePass | None:
         """The newest ``run_sources`` row for ``source_id``; None when no run has recorded it."""
         r = self._db.execute(
-            "SELECT pass_kind, enumeration_complete, skipped_reason, error FROM run_sources "
+            "SELECT pass_kind, enumeration_complete, skipped_reason, error, counts_json FROM run_sources "
             "WHERE source_id = ? ORDER BY run_id DESC LIMIT 1",
             (source_id,),
         ).fetchone()
         if r is None:
             return None
         kind = r["pass_kind"]
+        try:
+            counts = json.loads(r["counts_json"] or "{}")
+        except ValueError:
+            counts = {}
+        unopened = counts.get("error", 0) if isinstance(counts, dict) else 0
         return SourcePass(
             None if kind is None else PassKind(kind),
             bool(r["enumeration_complete"]),
             r["skipped_reason"],
             r["error"],
+            unopened if isinstance(unopened, int) and not isinstance(unopened, bool) else 0,
         )
 
     def finish_run(

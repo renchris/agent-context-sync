@@ -2590,6 +2590,9 @@ class Publisher:
             " and tombstones are unreliable; do not assert a document is gone.",
             "- `quarantined > 0` or `refused > 0` → name the counts, point at `_sync/QUARANTINE.tsv`:"
             " unreadable, not absent.",
+            # the file a sync could not open has an error line and no page, and no count named it (C3721)
+            "- An `error:` line under a source that names a file → that file has no current page:"
+            " unreadable this run, not absent (a later sync tries it again).",
             *(
                 [
                     "- `auth: REAUTH_REQUIRED` → those sources are stale; a human must run "

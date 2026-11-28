@@ -1353,7 +1353,18 @@ def _print_report(report: CycleReport, *, run_budget: int | None = None) -> None
         if waiting
         else ""
     )
-    tail = f"{again}{of_them}{rescreened}{waits}{unread_tail}"
+    # after every clause a reader keys on, and none of its words ("converted", "deferred", "read again",
+    # "first read") for install.sh's awk or setup_report's regexes: the files whose fetch raised, each with
+    # its error line above and no page, which no count named (B13 round 49 C3721; it reopens round 48 call
+    # 14's deferral of C3537's optional totals count)
+    unopened = sum(s.unopened for s in report.sources)
+    not_opened = (
+        f"; {plural(unopened, 'file')} could not be opened "
+        f"({'its error line names it' if unopened == 1 else 'their error lines name them'})"
+        if unopened
+        else ""
+    )
+    tail = f"{again}{of_them}{rescreened}{waits}{unread_tail}{not_opened}"
     _out(f"converted {converted}, deferred {online} online-only{tail}")
 
 
@@ -2517,6 +2528,12 @@ def _status_lines(config: Config, *, checks_beside: bool = True) -> list[str]:
         out += _new_start_kept_lines(_kept_by_source(config, manifest))
         statuses = source_statuses(config, manifest, now=datetime.now(UTC), quiet=True)
         absent = manifest.absent_counts()  # not in SourceStatus: that feeds the committed snapshot
+        # the files each source's last sync could not open, from its run_sources row (B13 round 49 C3721)
+        unopened = {
+            st.source_id: last.unopened
+            for st in statuses
+            if (last := manifest.last_source_pass(st.source_id)) is not None
+        }
     try:
         heartbeat = read_heartbeat(config.state_paths.heartbeat)
         never = "never"
@@ -2537,6 +2554,12 @@ def _status_lines(config: Config, *, checks_beside: bool = True) -> list[str]:
                 f" · absent {plural(waiting, 'file')} ({'its' if waiting == 1 else 'their'} page(s) become "
                 "deletion notice(s) on a later complete pass if still missing)"
                 if waiting
+                else ""
+            )
+            # last, after every clause a reader keys on; STATE.md's error lines name the files (C3721)
+            + (
+                f" · errors {errors} (last sync; details: STATE.md)"
+                if (errors := unopened.get(st.source_id, 0)) > 0
                 else ""
             )
         )

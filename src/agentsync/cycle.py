@@ -2395,6 +2395,8 @@ class _SourceAcc:
     # the stable ids left for a later run, and those of them online-only; counted while still DEFERRED (O50)
     deferred_ids: set[str] = field(default_factory=set)
     deferred_online_ids: set[str] = field(default_factory=set)
+    # the stable ids whose fetch raised (each with its error line); counted while still ERROR (C3721)
+    unopened_ids: set[str] = field(default_factory=set)
     absent_marked: int = 0
     absent_removed: int = 0
     converted: int = 0
@@ -2483,6 +2485,13 @@ class _SourceAcc:
         ``changed=1`` and nothing said it was new)."""
         return sum(1 for sid in self.created if self.counted_as.get(sid) is Verdict.CHANGED)
 
+    @property
+    def unopened(self) -> int:
+        """Files whose fetch raised this run and that no later settle read: not opened, so no page (B13 round
+        49 C3721). A vanished file (no error line) and a failed conversion (the split's ``failed``) are not in
+        it."""
+        return sum(1 for sid in self.unopened_ids if self.counted_as.get(sid) is Verdict.ERROR)
+
     def report(self, cursor_advanced: bool) -> SourceReport:
         """Freeze into the model's SourceReport."""
         return SourceReport(
@@ -2513,6 +2522,7 @@ class _SourceAcc:
             withheld_unread=self.withheld_unread,
             new=self.new,
             converter_waiting=self.converter_waiting,
+            unopened=self.unopened,
         )
 
 
@@ -4463,6 +4473,8 @@ class _Cycle:
                 continue
             if acc.src.id not in selected:
                 continue  # only an alarm about a page of it (the published-page rescan): never attempted
+            # the files it could not open, once every item is done: status repeats the count (C3721)
+            self.manifest.record_source_errors(self.run_id, acc.src.id, acc.unopened)
             row = self.manifest.get_source(acc.src.id)
             # A Graph DELTA pass never claims a full listing, and holds nothing back for it: the deletions
             # Graph reports apply on it, and only a FULL pass checks absences. So, for the heartbeat's count
@@ -7661,6 +7673,7 @@ class _Cycle:
         except Exception as exc:  # per-item failure: a row, never a crash of the source
             self.manifest.set_verdict(sid, stable, Verdict.ERROR)
             acc.settle(stable, Verdict.ERROR)
+            acc.unopened_ids.add(stable)
             acc.errors.append(_one_line(f"{row.rel_path!r}: {type(exc).__name__}: {exc}"))
             # the name quoted (%r), so a ": " inside it (a mail subject) is never read as a field break by
             # the report's cut, and a newline in a local name is escaped (B13 round 49 ruling 232, C3634)

@@ -28471,6 +28471,85 @@ def test_install_sh_logs_the_first_reads_among_the_files_read_again(printed: str
     assert "read again or read for the first time" not in row or "-first-" not in note, row
 
 
+@pytest.mark.skipif(os.geteuid() == 0, reason="root opens a file at mode 000")
+def test_a_file_the_sync_could_not_open_is_counted_on_the_sync_line_in_status_and_the_summary_c3721(
+    fake_mac: dict[str, Path], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """B13 round 49 C3721 (it reopens round 48 call 14's deferral of C3537's optional totals count): a file
+    the sync could not open has an ``error:`` line and no page, and no count named it, so the Summary, status
+    and the totals line said nothing of it. One real sync over a made-up file at mode 000 feeds all of them:
+    the totals line's last clause counts it, the run's ``run_sources`` row records ``error``, status's source
+    line says ``· errors 1 (last sync; details: STATE.md)``, and the Summary's first-sync line carries the
+    count, while install.sh's awk and the report read ``converted N, deferred M online-only`` as before."""
+    cfg = fake_mac["config"]
+    (fake_mac["one"] / "Contoso plan.txt").write_text("plan\n", encoding="utf-8")
+    locked = fake_mac["one"] / "Contoso budget.txt"
+    locked.write_text("budget\n", encoding="utf-8")
+    locked.chmod(0o000)
+    try:
+        capsys.readouterr()
+        assert cli.main(["sync", "--once", "--config", str(cfg)]) == cli.EXIT_OK
+        printed = capsys.readouterr().out
+    finally:
+        locked.chmod(0o600)
+    [totals] = [ln for ln in printed.splitlines() if ln.startswith("converted ")]
+    assert totals == (
+        "converted 1, deferred 0 online-only; 1 file could not be opened (its error line names it)"
+    ), printed
+    [error] = [ln.strip() for ln in printed.splitlines() if ln.lstrip().startswith("error: ")]
+    assert error.startswith("error: 'Contoso budget.txt': MaterialiseError: "), error
+    assert error.endswith("Contoso budget.txt: read failed: Permission denied"), error
+    config = load_config(cfg)
+    with contextlib.closing(sqlite3.connect(expand(config.state_paths.db))) as db:
+        rows = dict(
+            db.execute(
+                "SELECT source_id, counts_json FROM run_sources WHERE run_id = (SELECT MAX(run_id) FROM runs)"
+            ).fetchall()
+        )
+    errors = {sid: json.loads(counts).get("error") for sid, counts in rows.items()}
+    [one] = [sid for sid, n in errors.items() if n is not None]
+    assert errors == {sid: (1 if sid == one else None) for sid in rows} and len(rows) == 3, rows
+    cli.main(["status", "--config", str(cfg)])
+    status = capsys.readouterr().out
+    said = [ln for ln in status.splitlines() if " · errors " in ln]
+    assert len(said) == 1 and said[0].startswith(f"  {one} ("), status
+    assert said[0].endswith(" · errors 1 (last sync; details: STATE.md)"), said
+    # STATE.md, which status points at, names the file under its source and says what that line means
+    state = config.layout.state_md.read_text(encoding="utf-8")
+    assert f"\nerror: `{error.removeprefix('error: ')}`\n" in state, state
+    assert (
+        "- An `error:` line under a source that names a file → that file has no current page: unreadable "
+        "this run, not absent (a later sync tries it again)."
+    ) in state, state
+    # install.sh's own awk reads the same line as before; its show_first_sync prints the error line after it
+    script = (Path(__file__).parents[1] / "scripts" / "install.sh").read_text(encoding="utf-8")
+    [program] = re.findall(
+        r"FIRST_SYNC_NOTE=\"\$\(printf '%s\\n' \"\$summary\" \| awk '(.*?)'\)\"", script, re.S
+    )
+    note = subprocess.run(
+        ["awk", program],
+        input=f"first sync: {totals}\n",
+        capture_output=True,
+        text=True,
+        check=True,
+        env={**os.environ, "LC_ALL": "C"},
+    ).stdout
+    assert note == "converted-1-deferred-0", note
+    write_friction(fake_mac, V6_HAPPY)
+    v6_install_log(fake_mac, first_sync=f"seconds=9 rc=0 result=done note={note}")
+    (fake_mac["setup"] / "install.out").write_text(
+        f"# run=20260929T100000Z-4242 2026-09-29T10:00:00Z install.sh\nfirst sync: {totals}\n"
+        f"first sync: {error}\n",
+        encoding="utf-8",
+    )
+    _rc, text, _ = report(tmp_path, cfg)
+    [line] = [ln for ln in section(text, "Summary").splitlines() if ln.startswith("- first sync: ")]
+    assert line.startswith(
+        "- first sync: done in 9s (install.log) · converted 1, deferred 0 online-only; 1 not opened: its "
+        "error line is in install.out (install.log; the not-opened count: install.out) · "
+    ), line
+
+
 def test_the_helpers_steps_note_is_in_words_in_the_installer_table() -> None:
     """B13 round 12 N48: the helpers row read ``skipped (config-unreadable)`` beside worded first-sync and
     agentsync rows, and ``no-interpreter`` is explained nowhere else in the report. install.log keeps its
