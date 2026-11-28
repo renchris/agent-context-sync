@@ -9157,6 +9157,10 @@ alone and a config that does not load, each exit 3 as before; with the real agen
 `tests/test_setup_report.py` (the first line and the three marks
 in install.out, with a synced folder three levels deep and one under `~/Documents` printed first: the
 counts and the marks kept, every folder a placeholder).
+Amended 2026-11-28, §16.302 C3694: on a Mac that syncs folders, an uncut list with no unmarked row (every row
+synced, inside one or held) ends `run <install.sh> (no folder to add is listed: every folder in the list above is
+marked)`, as the bracket's other two forms do, never `for each unmarked folder to add from the list above`; a cut
+list and a list with an unmarked or rename-marked row keep today's words.
 
 #### A run with no folder keeps them (amends §16.13 and §16.14; `scripts/install.sh`)
 
@@ -51362,6 +51366,13 @@ url percent-decoded with no eval, only with dir_info, a folder holding .git), th
 stamp's source= path, then today's order; another checkout reads `checkout <path> (the installed agentsync's
 source)` with its own origin, never its path, and its insteadOf rules are read; one naming ~/src keeps its line.
 Test: `tests/test_install_oneshot.py::test_the_shell_reports_install_source_is_the_installed_copys_checkout_c3708`.
+
+**A list with no folder to add says so** (C3694). On a Mac that syncs folders, a list whose every row is marked
+ended `for each unmarked folder to add from the list above (none is needed)`. list_folders counts the rows
+synced_folders left unmarked (`addable`); with none on an uncut list the NEXT ends `(no folder to add is listed:
+every folder in the list above is marked)`, the held, gone and other tails after it unchanged; a cut list and an
+unmarked or rename-marked row keep today's words, and the marks section takes a dated line. Test:
+`tests/test_install_list.py::test_a_list_with_no_folder_to_add_says_so_c3694`.
 
 
 ### 16.303 Round 49: a mirror page put back from the copy the run owns, a blocked or failed run stored whole with every finding and its command, git's own error, the person's entries answered in one set of words, and a cache serve counted only across runs (2026-11-28, wave B13 round 49 lane B)

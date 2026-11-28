@@ -406,6 +406,35 @@ def test_a_provider_folder_this_account_cannot_read_gets_its_own_exit_3_c3684(
     assert setup_report._LIST_FOLDERS_NOTE_WORDS["unreadable"] and setup_report._LIST_STOPS["unreadable"]
 
 
+@pytest.mark.parametrize("case", ["all-marked", "cut", "hidden-name"])
+def test_a_list_with_no_folder_to_add_says_so_c3694(
+    env: dict[str, str],  # noqa: F811
+    case: str,
+) -> None:
+    """B13 round 49 C3694: on a Mac that syncs folders, a list whose every row is marked still ended `with one
+    --source-local '<folder>' for each unmarked folder to add from the list above (none is needed)`. An uncut
+    list with no unmarked row ends `(no folder to add is listed: every folder in the list above is marked)`,
+    as the bracket's other forms do; a cut list and a list with an unmarked row (a name with a hidden
+    character among them, which takes a rename mark of its own) keep today's words."""
+    lib = _cloud(env) / "OneDrive-Contoso"
+    for d in ("Alpha/In", "Beta/In"):
+        (lib / d).mkdir(parents=True)
+    if case == "hidden-name":
+        (lib / "Kes\x01trel").mkdir()
+    _write_config(
+        env, _inbox(env), local_source_table("alpha", lib / "Alpha"), local_source_table("beta", lib / "Beta")
+    )
+    _tool_python(env)
+    cp = install_sh(env, "--list-folders", *(("--limit", "2") if case == "cut" else ()))
+    assert cp.returncode == 0, cp.stdout + cp.stderr
+    nxt = [ln for ln in cp.stdout.splitlines() if ln.startswith("NEXT: ")][-1]
+    marked = "(no folder to add is listed: every folder in the list above is marked)"
+    if case == "all-marked":
+        assert nxt.endswith(f"run {INSTALL_SH} {marked}"), nxt
+    else:
+        assert marked not in nxt and "for each unmarked folder to add from the list above" in nxt, nxt
+
+
 @pytest.mark.parametrize("state", ["paused", "retired"])
 def test_an_escaped_held_row_takes_the_kept_escaped_mark_and_the_held_refusal_c3426(
     env: dict[str, str],  # noqa: F811

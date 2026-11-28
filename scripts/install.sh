@@ -12261,6 +12261,7 @@ list_folders() {
 	local TWIN_DEADLINE="" # list_twins' bound, set to deadline's only once a provider was denied or asked (C1464)
 	local line missing=0 gone=0 gonepaths="" others=0 other="" libs=0 libpaths="" apps="" tokens="" tok="" stuck=0 more=""
 	local unreadable="" unread_next="" # B13 round 49 C3684: the provider folders this account cannot read
+	local addable
 	local sn them ungone first one mirror pages vback=0 vother=0 vpaths="" vreal="" vplain="" vtail="" vlog="" cerr="" ctail="" clog="" stail="" crole="" clink="" cunread="" lwhat="" lfix="" lfact="" lown="" chbmode="" cshort="" cmis="" cmisread="" sfix="" cside="" codd="" fnoun="" stopsat="" chold="" ccut="" rcut="" rrc=0 rt0=0"" rtail="" cfg_abs=""
 	step_start list-folders
 	tmp="$(tmp_make -d)"
@@ -12549,6 +12550,10 @@ list_folders() {
 			LIST_ROWS="$(list_rows_json "$tmp/twins" <"$tmp/shown")"
 		fi
 	fi
+	# B13 round 49 C3694: how many shown rows synced_folders left unmarked, the ones a --source-local can add
+	# (1, as before, when it wrote none)
+	addable=1
+	[ ! -f "$tmp/unmarked" ] || addable="$(LC_ALL=C wc -l <"$tmp/unmarked" | tr -d ' ')"
 	rm -rf "$tmp"
 	# The words for those sources: a listed folder one --source-local adds back under the same id, else only
 	# the block put back; never "on disk" or "not signed in", the words the prompt's other step 1 cases read.
@@ -12839,6 +12844,9 @@ list_folders() {
 			NEXT_MSG="this Mac already syncs $sn, and a re-run keeps $them: run $SELF (no folder to add is listed: $unread_next)"
 		elif [ "$total" -eq 0 ]; then
 			NEXT_MSG="this Mac already syncs $sn, and a re-run keeps $them: run $SELF (no folder to add is listed: no folders are synced yet in $cs)"
+		elif [ "${addable:-1}" -eq 0 ] && [ "$total" -le "$max" ]; then
+			# an uncut list whose every row is marked: nothing to add, in the bracket's own words (B13 round 49 C3694)
+			NEXT_MSG="this Mac already syncs $sn, and a re-run keeps $them: run $SELF (no folder to add is listed: every folder in the list above is marked)"
 		else
 			NEXT_MSG="this Mac already syncs $sn, and a re-run keeps $them: run $SELF, with one --source-local '<folder>' for each unmarked folder to add from the list above"
 			# none is needed, unless a source still mirrored has no block (T6, T30) or step 2 will stop on the
