@@ -97,7 +97,8 @@ first path component the Redactor does not know, or, under a kept CloudStorage p
 that folder unless every later part is fixed, generic or a configured source's placeholder
 (``OneDrive-<org-1>/<path>``). Names
 nested below a source are registered nowhere, so agentsync's own WARNING and ERROR log lines (Recent errors,
-and those in the install.out tail, with a sync's ``alarm:`` and ``error:`` lines there) show item paths,
+and those in the install.out tail, with a sync's ``alarm:`` and ``error:`` lines there, indented or under
+install.sh's ``first sync:`` or ``sync:`` label) show item paths,
 document names and every quoted name as ``<path>``. install.sh run ids
 are shown without their process id. The friction log is redacted with the same map. The Redaction section's
 count of a numbered placeholder is how often the report shows it; the unnumbered ones count replacements. The
@@ -13912,9 +13913,13 @@ agentsync writes since."""
 _PY_LOG_RE = re.compile(r"\b(?:WARNING|ERROR|CRITICAL) agentsync\.")
 """One of agentsync's own log lines (``<time> WARNING agentsync.<module>: ...``). install.sh's and git's
 ``error:`` and ``fatal:`` lines are not: they keep their path or URL in the install.out tail."""
-_SYNC_OUT_RE = re.compile(r"^\s+(?:alarm|error): ")
-"""An alarm or error line of ``agentsync sync``'s own report (indented under its source), which install.sh
-prints in full when its sync step fails. install.sh's own ``error:`` lines start at the margin."""
+_SYNC_OUT_RE = re.compile(r"^(?:\s+|(?:first )?sync: )(?:alarm|error): ")
+"""An alarm or error line of ``agentsync sync``'s own report: indented under its source, as install.sh prints
+the whole output when its sync step fails, or under install.sh's step label (``first sync: error: ...``, or
+``sync: error: ...`` where sources.toml already existed: SYNC_LABEL), as show_first_sync prints each per-item
+``error:`` line of a sync that exits 0 (B13 round 48 C3537; round 49 C3601 with C3633, C3720 and C3704: that
+form reached the report with the item's name in clear). install.sh's own ``error:`` lines start at the margin
+with no label, and none of its own labelled lines has ``error:`` or ``alarm:`` after the label."""
 _QUOTED_RE = re.compile(r"""(?<![A-Za-z0-9])(?:'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")(?![A-Za-z0-9])""")
 """A ``%r`` of a string: in agentsync's own lines it is a folder, file or sentinel name."""
 _KEY_PATH_RE = re.compile(r"\b(\w+=)(?:[^=]*?)(?=\s\w+=|$)")

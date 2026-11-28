@@ -995,6 +995,51 @@ def test_an_organisation_named_by_a_product_word_stays_private_after_a_library_o
     ]
 
 
+def test_a_first_sync_error_line_install_sh_wrote_cuts_its_item_path_c3601(
+    env: dict[str, str],  # noqa: F811
+    wheel: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """B13 round 49 C3601 (with C3633, C3720 and C3704, one fix; ruling 232): a first sync that exits 0 has
+    install.sh print each per-item ``error:`` line under its step label at the margin (C3537), and the
+    agentsync report read only the indented form as a sync's line, so both names reached the Installer
+    section. Built through install.sh itself: the report cuts each name and path and keeps the error words,
+    install.sh's own margin ``error:`` line keeps its path, and the shell report copies no error text."""
+    folder = _cloud(env) / "OneDrive-Contoso" / "FY26 Projects"  # test_install_oneshot.py's folder fixture
+    folder.mkdir(parents=True)
+    plan = f"{folder}/Budget/Q3 Reorg Plan.docx"
+    out = "\n".join(
+        [
+            "run 1 · mode reconcile · commit abc123def456 · 1 change",
+            "  alpha: converted 1, deferred 0 online-only",
+            f"    error: Budget/Q3 Reorg Plan.docx: MaterialiseError: {plan}: read failed (permission "
+            "denied)",
+            "    error: Zephyr Merger memo.pdf: OSError: read failed",
+        ]
+    )
+    cp = install_sh(
+        {**env, "STUB_SYNC_RC": "0", "STUB_SYNC_OUT": out}, str(wheel), "--source-local", str(folder)
+    )
+    assert cp.returncode == 0, cp.stdout + cp.stderr
+    assert "first sync: error: Zephyr Merger memo.pdf: OSError: read failed" in cp.stdout.splitlines()
+    shell = report_path(env).read_text(encoding="utf-8")
+    install_out = Path(env["HOME"]) / "agent-context" / "setup" / "install.out"
+    margin = "error: the sync step failed; see ~/agent-context/setup/install.out"
+    with install_out.open("a", encoding="utf-8") as f:
+        f.write(margin + "\n")  # install.sh's own margin error line, as a failed run leaves it
+    monkeypatch.setenv("HOME", env["HOME"])
+    text, _red = setup_report.build_report(None, hooks=setup_report.ReportHooks())
+    inst = text.split("\n## Installer\n", 1)[1].split("\n## ", 1)[0]
+    for name, report in (("shell", shell), ("agentsync", text)):
+        for word in ("Reorg", "Zephyr", "Merger"):
+            assert word not in report, (name, word, [ln for ln in report.splitlines() if word in ln])
+    assert "first sync: error: <path>: MaterialiseError: <path>: read failed (permission denied)\n" in inst, (
+        inst
+    )
+    assert "first sync: error: <path>: OSError: read failed\n" in inst, inst
+    assert f"\n{margin}\n" in inst, inst
+
+
 def test_agentsyncs_own_folders_that_sources_toml_moves_are_redacted(
     env: dict[str, str],  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,

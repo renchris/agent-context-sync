@@ -49254,6 +49254,8 @@ add the held clause after their re-run, before `$kept`, the exit-0 clause order 
 read. Test: `tests/test_install_oneshot.py::test_a_first_sync_that_exits_0_shows_each_file_it_could_not_read_c3537`.
 Amended 2026-11-28, §16.303 C3721: the converted line those `error:` lines follow now ends with the count round 48
 call 14 deferred, `; N file(s) could not be opened (...)`, which SYNC_SUMMARY_RE and install.log's note do not read.
+Amended 2026-11-28, §16.301 C3601: the agentsync report reads these labelled lines as a sync's own and cuts each
+item's path and name to `<path>`; the screen still shows the name.
 
 **The shell halves of ruling 217's report cuts** (C3405, C3406 and C3402, lane RA's Python halves in §16.295). C3405:
 seprun's run, fuzzy()'s word split, the pairs' sort key, the og and verb keys, agent_protect's rx, agent_words_name,
@@ -50830,6 +50832,28 @@ U+0085, U+2028 and U+2029, both locales, six spellings each, shell == python),
 `test_a_folders_lf_or_cr_reads_as_a_blank_under_its_number_c3703` (LF, CR and CRLF; `Set\nup` keeps `## Setup
 report`; no separator is a line break), `test_both_reports_cut_an_unloaded_configs_lf_folder_alike_c3703`
 (rehearsal q217a's shape) and `test_both_reports_cut_a_cloud_folder_with_an_lf_alike_c3703`.
+
+**A sync's error line under install.sh's step label cuts its item path** (C3601 with C3633, C3720 and C3704, one
+defect from four finders, built once; ruling 232; privacy; `agentsync.setup_report`; dated line at §16.296 C3537). Since C3537 show_first_sync
+prints each per-item `error:` line of a sync that exits 0 at the margin under its step label, `first sync: error:
+<rel_path>: <Type>: <abs path>: ...`, or `sync: ...` where sources.toml already existed. `_SYNC_OUT_RE`, which
+`_own_line` reads, matched only the indented form, so the line skipped `_scrub_item_paths` and the Installer
+section of setup-report.md (which install.sh copies whole into bring-back.md section 1) printed the item's name in
+clear, twice, beside a fetch warning cut to `<path>`. `_SYNC_OUT_RE` is `^(?:\s+|(?:first )?sync:
+)(?:alarm|error): `, and its docstring and the module docstring name the labelled form: the line reads
+`first sync: error: <path>: MaterialiseError: <path>: read failed: ...`, the exception type and reason kept, in
+install.out files an older install.sh already wrote too. None of install.sh's own labelled lines has `error:` or
+`alarm:` after the label, and its own `error:` lines start at the margin with no label, so they keep their paths.
+install.sh:15090 and show_first_sync's screen are unchanged: the person needs the name there, and C3537's test pins
+it. The shell report copies no error text from install.out. A top-level name with no slash and no claimed suffix is
+still not known for a name, in both forms. Tests: `test_report_redaction.py`'s
+`test_a_first_sync_error_line_install_sh_wrote_cuts_its_item_path_c3601` (through install.sh with STUB_SYNC_RC=0;
+both reports hold neither name; a margin `error:` line keeps its path), `test_setup_report.py`'s
+`test_a_labelled_sync_error_line_cuts_its_item_path_c3633`,
+`test_a_labelled_sync_error_line_keeps_its_type_and_reason_c3704`,
+`test_a_labelled_sync_error_line_leaves_no_residue_c3720` and
+`test_every_sync_label_install_sh_assigns_is_read_as_a_sync_line_c3704` (every SYNC_LABEL install.sh assigns, read
+from the file).
 
 ### 16.302 Round 49: the installer: every spelling a folder has had registered, a bare path inside a held folder refused, a status held only by the land gate lets the re-run sync, the logs read as the agentsync report reads them with no FIFO waited on, and C2060 waits on the operator's settings step (2026-11-28, wave B13 round 49 lane RB)
 

@@ -7676,6 +7676,102 @@ def test_installer_output_log_lines_never_carry_a_nested_name(
     assert "WARNING and ERROR log lines, and a sync's alarm and error lines, show item paths and" in inst
 
 
+_RUN_HEAD = "# run=20260929T100000Z-4242 2026-09-29T10:00:00Z install.sh --source-local x\n"
+
+
+def test_a_labelled_sync_error_line_cuts_its_item_path_c3633(
+    fake_mac: dict[str, Path], tmp_path: Path
+) -> None:
+    """B13 round 49 C3633 (with C3601, C3720 and C3704, one fix): since C3537 show_first_sync prints each
+    per-item ``error:`` line of a sync that exits 0 under the step's label at the margin, and the report's
+    sync-line test wanted the indent, so the nested name was shown in clear. Both labels are cut; the
+    converted line and install.sh's own labelled lines are not a sync's error lines."""
+    (fake_mac["setup"] / "install.out").write_text(
+        _RUN_HEAD + "first sync: src-x: converted 1, deferred 0 online-only\n"
+        "first sync: error: Wharf Plans/Lighthouse budget.xlsx: PermissionError: [Errno 13] Permission "
+        "denied\n"
+        "sync: error: Mooring Ledger/Tide Notes: OSError: read failed\n"
+        "NEXT: review ~/agent-context/setup-report.md\n",
+        encoding="utf-8",
+    )
+    _rc, text, _ = report(tmp_path, fake_mac["config"])
+    inst = section(text, "Installer")
+    for name in ("Wharf", "Lighthouse", "Mooring", "Tide Notes"):
+        assert name not in text, [ln for ln in text.splitlines() if name in ln]
+    assert "first sync: error: <path>: PermissionError: [Errno 13] Permission denied\n" in inst, inst
+    assert "sync: error: <path>: OSError: read failed\n" in inst, inst
+    assert "first sync: src-x: converted 1, deferred 0 online-only\n" in inst, inst
+    for own in (
+        "first sync: another sync is still running; waiting for it to end, at most 10 minutes",
+        "sync: skipped, lock busy",
+        "error: the sync step failed; see ~/agent-context/setup/install.out",
+        "agentsync: error: a made-up error",
+    ):
+        assert not setup_report._own_line(own), own
+
+
+def test_a_labelled_sync_error_line_keeps_its_type_and_reason_c3704(
+    fake_mac: dict[str, Path], tmp_path: Path
+) -> None:
+    """B13 round 49 C3704: beside the cut fetch warning the labelled error line kept the file's name. The line
+    test, not the segment scrub, was what missed it: the name and its path are cut, and the exception type and
+    the reason the reader needs stay."""
+    (fake_mac["setup"] / "install.out").write_text(
+        _RUN_HEAD
+        + "sync: error: Wombat.md: MaterialiseError: /Users/contoso/Work/Contoso Notes/Wombat.md: read "
+        "failed: Permission denied\n"
+        "first sync: error: alpha/Wombat.md: read failed (permission denied)\n",
+        encoding="utf-8",
+    )
+    _rc, text, _ = report(tmp_path, fake_mac["config"])
+    inst = section(text, "Installer")
+    assert [ln for ln in text.splitlines() if "Wombat" in ln] == []
+    assert "sync: error: <path>: MaterialiseError: <path>: read failed: Permission denied\n" in inst, inst
+    assert "first sync: error: <path>: read failed (permission denied)\n" in inst, inst
+
+
+def test_a_labelled_sync_error_line_leaves_no_residue_c3720(
+    fake_mac: dict[str, Path], tmp_path: Path
+) -> None:
+    """B13 round 49 C3720: the rehearsal's report cut the fetch warning's name to ``<path>`` and printed the
+    labelled error line beside it with the name in clear, twice, and the Residue check flagged the Installer
+    section. The report (install.sh copies it whole into bring-back.md section 1) holds the cut form only."""
+    folder = fake_mac["home"] / "Library" / "CloudStorage" / "OneDrive-Contoso" / "Project X"
+    (fake_mac["setup"] / "install.out").write_text(
+        _RUN_HEAD + f"first sync: error: Contoso Board notes.txt: MaterialiseError: {folder}/Contoso Board "
+        "notes.txt: read failed: Permission denied\n"
+        f"sync: error: Contoso Board notes.txt: MaterialiseError: {folder}/Contoso Board notes.txt: read "
+        "failed: Permission denied\n",
+        encoding="utf-8",
+    )
+    _rc, text, _ = report(tmp_path, fake_mac["config"])
+    inst = section(text, "Installer")
+    assert "Board notes" not in text, [ln for ln in text.splitlines() if "Board notes" in ln]
+    for label in ("first sync", "sync"):
+        assert f"\n{label}: error: <path>: MaterialiseError: <path>: read failed: Permission denied\n" in inst
+    residue = [ln for ln in section(text, "Redaction").splitlines() if ln.startswith("Residue check:")]
+    assert len(residue) == 1 and "Installer" not in residue[0], residue
+
+
+def test_every_sync_label_install_sh_assigns_is_read_as_a_sync_line_c3704() -> None:
+    """B13 round 49 C3704 (ruling 232): the report knows install.sh's labelled sync error line by the label
+    install.sh gives it, so every ``SYNC_LABEL`` value install.sh assigns, read from the file, is matched in
+    the form show_first_sync's sed writes (``<label>: error: ...``): a renamed label would reopen the leak."""
+    script = (Path(__file__).parents[1] / "scripts" / "install.sh").read_text(encoding="utf-8")
+    labels = re.findall(r'\bSYNC_LABEL="([^"$]*)"', script)
+    assert len(labels) >= 2, labels
+    relabel = (
+        "grep -E '^[[:space:]]+error: ' \"$SYNC_OUT\" 2>/dev/null | "
+        'LC_ALL=C sed "s/^[[:space:]]*/$SYNC_LABEL: /"'
+    )
+    assert relabel in script, "show_first_sync writes each error line as <label>: error: ..."
+    for label in labels:
+        for kind in ("error", "alarm"):
+            line = f"{label}: {kind}: Wombat/plan.docx: OSError: x"
+            assert setup_report._own_line(line), line
+            assert setup_report._scrub_item_paths(line) == f"{label}: {kind}: <path>: OSError: x"
+
+
 def test_every_configured_source_id_is_a_placeholder(fake_mac: dict[str, Path]) -> None:
     """Only cloud folders' ids were registered: an inbox or project source's id was shown as typed, or
     half-redacted by a folder name inside it. A generic id (agentsync's own word) is kept, so ``graph_mail``
