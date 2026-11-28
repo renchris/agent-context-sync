@@ -431,7 +431,7 @@ def test_a_next_command_with_a_placeholder_has_no_argv_c1444(
     cli.main(["status", "--config", cfg, "--json"])
     doc = json.loads(capsys.readouterr().out)["status"]
     (step,) = [s for s in doc["next"] if s["command"] and "add-source" in s["command"]]
-    assert '"<folder>"' in step["command"] and step["argv"] == [], step
+    assert "'<folder>'" in step["command"] and step["argv"] == [], step  # single-quoted since C3722
     assert cli._step("run `~/.local/bin/agentsync sync` now")["argv"][1:] == ["sync"]
     assert cli._step("no command here") == {"command": None, "argv": [], "when": "no command here"}
 

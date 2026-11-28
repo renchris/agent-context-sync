@@ -15615,8 +15615,9 @@ else # the loop's NEXT, after the background-sync result when it was asked for
 	# rule still reads it; never under --no-folder, the person's none; loop.py's words unchanged, since after
 	# setup add-source is the way (B13 round 47 C3206, makes worse True for changing loop.py). Split at the
 	# words, not a pattern substitution, so no character of the path is read as a pattern or as `&`.
-	# shellcheck disable=SC2016 # the backticks are text: loop.py's words
-	DRAFT_ADD_FROM='(`~/.local/bin/agentsync add-source "<folder>"`)'
+	# loop.py's words byte for byte, its placeholder single-quoted with its fill-in rule (B13 round 49 C3722), so a
+	# double-quoted literal, the backquotes escaped and the rule's '\'' written as it prints
+	DRAFT_ADD_FROM="(\`~/.local/bin/agentsync add-source '<folder>'\`, the full path in single quotes, each ' in it written as '\'')"
 	if [ "$EXIT_RC" -eq 0 ] && [ "$NO_FOLDER" -eq 0 ]; then
 		case "$next" in
 		"nothing to draft yet: "*"$DRAFT_ADD_FROM"*)

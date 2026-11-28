@@ -1983,7 +1983,8 @@ def test_a_no_folder_next_with_exit_0_is_one_step_2_says_to_ask_for_folders_c231
     status_next = (
         "NEXT: no folder is synced yet: ask the operator which folders to sync "
         f"(`{INSTALL_SH} --list-folders` lists them), then run "
-        f'`{env["HOME"]}/.local/bin/agentsync add-source "<folder>"` for each, '
+        f"`{env['HOME']}/.local/bin/agentsync add-source '<folder>'` (the full path in single quotes, each "
+        "' in it written as '\\'') for each, "
         "then `~/.local/bin/agentsync sync`"
     )
     cp = install_sh({**env, "STUB_STATUS_OUT": status_next, "STUB_STATUS_RC": "2"}, str(wheel))
@@ -28015,7 +28016,8 @@ def _rule_2_next(env: dict[str, str]) -> str:
     return (
         "NEXT: no folder is synced yet: ask the operator which folders to sync "
         f"(`{INSTALL_SH} --list-folders` lists them), then run "
-        f'`{env["HOME"]}/.local/bin/agentsync add-source "<folder>"` for each, '
+        f"`{env['HOME']}/.local/bin/agentsync add-source '<folder>'` (the full path in single quotes, each "
+        "' in it written as '\\'') for each, "
         "then `~/.local/bin/agentsync sync`"
     )
 
@@ -28531,7 +28533,11 @@ def test_every_source_local_placeholder_the_installer_prints_is_single_quoted_c3
         value = getattr(setup_report, name)
         assert "--source-local '<folder>' (one --source-local per folder)" in value, (name, value)
     assert script.count("--source-local '<folder>'") >= 9
-    assert "DRAFT_ADD_FROM='(`~/.local/bin/agentsync add-source \"<folder>\"`)'" in script
+    assert (
+        "DRAFT_ADD_FROM=\"(\\`~/.local/bin/agentsync add-source '<folder>'\\`, the full path in single "
+        "quotes, "
+        "each ' in it written as '\\'')\"" in script
+    )
 
 
 _R46_HEADERS = ["[[source]]", '[[ "source" ]]', "[[ 'source' ]]"]
@@ -29219,8 +29225,11 @@ def test_the_no_folder_swaps_comment_names_c3003s_rewrite_above_it_c3282() -> No
 _C3206_DRAFT = (
     "nothing to draft yet: the synced folders hold no converted document yet (no file, only empty "
     "subfolders, or files not read); adding a folder that holds documents "
-    '(`~/.local/bin/agentsync add-source "<folder>"`) or putting files in a synced folder is the operator\'s '
-    "choice, not a step for the agent: show them this line; session done"
+    "(`~/.local/bin/agentsync add-source '<folder>'`, the full path in single quotes, each ' in it written "
+    "as "
+    "'\\'') or putting files in a synced folder is the operator's choice, not a step for the agent: show "
+    "them "
+    "this line; session done"
 )
 
 

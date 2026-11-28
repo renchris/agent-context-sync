@@ -11206,11 +11206,14 @@ def test_loop_stage_and_next_text() -> None:
     assert text(
         "NEXT: no folder is synced yet: ask the operator which folders to sync "
         "(`~/src/agent-context-sync/scripts/install.sh --list-folders` lists them), then run "
-        '`~/.local/bin/agentsync add-source "<folder>"` for each, then `/Users/x/.local/bin/agentsync sync`'
+        "`~/.local/bin/agentsync add-source '<folder>'` (the full path in single quotes, each ' in it "
+        "written as '\\'') for each, then "
+        "`/Users/x/.local/bin/agentsync sync`"
     ) == (
         "NEXT: no folder is synced yet: ask the operator which folders to sync "
         "(`~/src/agent-context-sync/scripts/install.sh --list-folders` lists them), then run "
-        '`~/.local/bin/agentsync add-source "<folder>"` for each, then `agentsync sync`'
+        "`~/.local/bin/agentsync add-source '<folder>'` (the full path in single quotes, each ' in it "
+        "written as '\\'') for each, then `agentsync sync`"
     ), "~/.local/bin/agentsync and the checkout's install.sh stay whole; every other path is cut"
     # B13 round 42 C2211 with C2216: the recording wait's command runs as shown; an expanded checkout is cut
     wait_cmd = (
@@ -31070,8 +31073,9 @@ _R202_NEXTS = {
     ),
     "chosen": (
         f"NEXT: {setup_report.NO_FOLDER_CHOSEN}, so this Mac syncs none of their folders: go on to the "
-        'report; if they choose one later, the run is: `~/.local/bin/agentsync add-source "<folder>"` for '
-        "each, then `~/.local/bin/agentsync sync`"
+        "report; if they choose one later, the run is: `~/.local/bin/agentsync add-source '<folder>'` "
+        "(the full path in single quotes, each ' in it written as '\\'') for each, then "
+        "`~/.local/bin/agentsync sync`"
     ),
 }
 _R202_LOGS = {  # install.log, then the Loop line's NEXT: None for status's own, else a fragment of the line

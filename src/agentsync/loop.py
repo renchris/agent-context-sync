@@ -221,9 +221,20 @@ def held_lines(
     return [NEXT_PREFIX + step, *(line for line in rest if line.startswith((WAIT_PREFIX, NOTE_PREFIX)))]
 
 
+ADD_SOURCE_FILL_IN = "the full path in single quotes, each ' in it written as '\\''"
+"""How the ``add-source '<folder>'`` placeholder is filled in, said beside it: the person, who never sees the
+setup prompt, gets its step 2 rule too, so a ``$``, a backquote and an apostrophe in a name survive the
+shell, where the double-quoted ``"<folder>"`` ran ``$`` and backquotes (B13 round 49 C3722; the prompt's
+words: "Put each full path in single quotes, writing each ' in it as '\\''")."""
+
+ADD_SOURCE_PLACEHOLDER = f"`{BIN} add-source '<folder>'`"
+"""The command a NEXT gives for a folder the person names later, its fill-in rule beside it
+(:data:`ADD_SOURCE_FILL_IN`; B13 round 49 C3722)."""
+
 NO_FOLDER_CHOSEN_LOOP_NEXT = (
     "the person chose no folder, so this Mac syncs none of their folders: go on to the report; if they "
-    f'choose one later, the run is: `{BIN} add-source "<folder>"` for each, then `{BIN} sync`'
+    f"choose one later, the run is: {ADD_SOURCE_PLACEHOLDER} ({ADD_SOURCE_FILL_IN}) for each, then "
+    f"`{BIN} sync`"
 )
 """Rule 2's step after the person's none: worded as ``setup_report.NO_FOLDER_CHOSEN_NEXT`` (install.sh's own
 NEXT for that run), the command that adds a folder later being agentsync's own, since status and sync know no
@@ -1545,8 +1556,8 @@ def next_step(
         folder = next((s for s in live if s.kind is SourceKind.LOCAL), None)
         which = f"the folder of source {folder.id!r}" if folder is not None else "a folder to sync"
         return done(
-            f'the docs repo does not exist yet: run `{BIN} add-source "<folder>"` with {which} '
-            "(it creates whatever is missing)",
+            f"the docs repo does not exist yet: run {ADD_SOURCE_PLACEHOLDER} ({ADD_SOURCE_FILL_IN}) with "
+            f"{which} (it creates whatever is missing)",
             1,
         )
     db = config.state_paths.db
@@ -2108,7 +2119,8 @@ def next_step(
             return done(NO_FOLDER_CHOSEN_LOOP_NEXT, 2)
         return done(
             f"no folder is synced yet: ask the operator which folders to sync (`{INSTALL_SH} --list-folders` "
-            f'lists them), then run `{BIN} add-source "<folder>"` for each, then `{BIN} sync`',
+            f"lists them), then run {ADD_SOURCE_PLACEHOLDER} ({ADD_SOURCE_FILL_IN}) for each, then "
+            f"`{BIN} sync`",
             2,
         )
 
@@ -2298,7 +2310,8 @@ def _nothing_to_draft(config: Config, *, online: int) -> str:
         "read)"
     )
     return (
-        f'{NOTHING_TO_DRAFT}: {why}; adding a folder that holds documents (`{BIN} add-source "<folder>"`) '
+        f"{NOTHING_TO_DRAFT}: {why}; adding a folder that holds documents ({ADD_SOURCE_PLACEHOLDER}, "
+        f"{ADD_SOURCE_FILL_IN}) "
         f"or putting files in a synced folder{_inbox_clause(config)} is the operator's choice, not a step "
         "for the agent: show them this line; session done"
     )

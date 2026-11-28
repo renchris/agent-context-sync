@@ -60,9 +60,9 @@ line, `no folder is synced yet: ask the operator ...`, which status prints when 
 live (an inbox-only config, or one whose folders are all paused or retired), and that line then ends `; not live:
 <folders>: setting a folder to live is the person's own edit of sources.toml, never the agent's`, naming each paused or
 retired folder, when sources.toml holds one (B13 round 46 C3003). A run that ends 0 on status's `nothing to draft
-yet: ...` line (not `--no-folder`) keeps its words but its `` (`~/.local/bin/agentsync add-source "<folder>"`) ``,
-which reads `(install.sh --source-local '<folder>', one --source-local per folder)`: setup adds folders through
-step 2 (B13 round 47 C3206; the placeholder single-quoted since round 48 C3544). It exits 2 when it created `sources.toml` and has no folder to sync (its
+yet: ...` line (not `--no-folder`) keeps its words but its `` (`~/.local/bin/agentsync add-source '<folder>'`, the
+full path in single quotes, each ' in it written as '\'') ``, which reads `(install.sh --source-local '<folder>', one --source-local per folder)`: setup adds folders through
+step 2 (B13 round 47 C3206; the placeholder single-quoted since round 48 C3544, loop.py's too since round 49 C3722). It exits 2 when it created `sources.toml` and has no folder to sync (its
 `NEXT:` names `--list-folders`) and 1 on a `[FAIL]` line. When the person chose no folder, `install.sh --no-folder` (it
 takes no `--source-local` and no `--confirm-install-agent`) exits 0 instead, and its `NEXT:`, on a new config and on a
 re-run over one with no live folder alike, reads `the person chose no folder, so this Mac syncs none of their folders:

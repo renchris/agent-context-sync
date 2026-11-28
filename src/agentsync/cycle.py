@@ -616,8 +616,9 @@ def vanished_add_back_tail(roots: Sequence[Path], *, every: bool) -> str:
     if os.environ.get("AGENTSYNC_NO_NEXT_HINT", "").strip() == "1":  # loop.NO_NEXT_HINT_ENV
         cmds = f"{skill.INSTALL_SH} " + " ".join(f"--source-local {_shown_arg(str(r))}" for r in roots)
     else:
-        # double-quoted as the loop's own `add-source "<folder>"` is: a ' in a name stays whole, where
-        # shlex.quote's '"'"' pieces left it to no redaction in the setup report (V7's review)
+        # a concrete folder, double-quoted by _shown_arg (its \ " $ ` escaped): a ' in a name stays whole,
+        # where shlex.quote's '"'"' pieces left it to no redaction in the setup report (V7's review); the
+        # loop's placeholder is single-quoted with its fill-in rule (B13 round 49 C3722)
         cmds = ", then ".join(f"{skill.AGENTSYNC_BIN} add-source {_shown_arg(str(r))}" for r in roots)
     if every:
         what = "its folder" if len(roots) == 1 else "their folders"

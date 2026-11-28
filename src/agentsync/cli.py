@@ -558,7 +558,7 @@ def _argv(command: str) -> list[str]:
 
 
 _PLACEHOLDER = re.compile(r"<[^<>\s][^<>]*>")
-"""A ``<word>`` the caller fills in, such as ``add-source "<folder>"``'s (B13 round 38 C1444)."""
+"""A ``<word>`` the caller fills in, such as ``add-source '<folder>'``'s (B13 round 38 C1444)."""
 
 
 def _step(text: str) -> dict[str, object]:

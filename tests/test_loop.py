@@ -153,8 +153,9 @@ def test_rule_1_missing_docs_repo(tmp_path: Path, folder: Path) -> None:
     config = _setup(tmp_path, local_source_table("work", folder))
     shutil.rmtree(config.docs_repo)
     assert _lines(config) == [
-        f'NEXT: the docs repo does not exist yet: run `{BIN} add-source "<folder>"` with the folder of '
-        "source 'work' (it creates whatever is missing)"
+        f"NEXT: the docs repo does not exist yet: run `{BIN} add-source '<folder>'` (the full path in "
+        "single quotes, each ' in it written as '\\'') with the "
+        "folder of source 'work' (it creates whatever is missing)"
     ]
     assert " init" not in _lines(config)[0]  # KISS K14: init is hidden, NEXT names the visible verb
 
@@ -163,8 +164,9 @@ def test_rule_1_missing_docs_repo_without_a_folder(tmp_path: Path) -> None:
     config = _setup(tmp_path)
     shutil.rmtree(config.docs_repo)
     assert _lines(config) == [
-        f'NEXT: the docs repo does not exist yet: run `{BIN} add-source "<folder>"` with a folder to sync '
-        "(it creates whatever is missing)"
+        f"NEXT: the docs repo does not exist yet: run `{BIN} add-source '<folder>'` (the full path in "
+        "single quotes, each ' in it written as '\\'') with a "
+        "folder to sync (it creates whatever is missing)"
     ]
 
 
@@ -377,7 +379,8 @@ def test_rule_2_no_folder_source(tmp_path: Path) -> None:
     want = [
         "NEXT: no folder is synced yet: ask the operator which folders to sync "
         "(`~/src/agent-context-sync/scripts/install.sh --list-folders` lists them), then run "
-        f'`{BIN} add-source "<folder>"` for each, then `{BIN} sync`'
+        f"`{BIN} add-source '<folder>'` (the full path in single quotes, each ' in it written as '\\'') for "
+        f"each, then `{BIN} sync`"
     ]
     assert _lines(config) == want
     assert ensure_inbox(config.config_path)[1] is not None
@@ -462,7 +465,8 @@ def test_rule_2_gives_the_persons_choice_only_after_a_completed_none_c3241(
     rule_2 = (
         "NEXT: no folder is synced yet: ask the operator which folders to sync "
         "(`~/src/agent-context-sync/scripts/install.sh --list-folders` lists them), then run "
-        f'`{BIN} add-source "<folder>"` for each, then `{BIN} sync`'
+        f"`{BIN} add-source '<folder>'` (the full path in single quotes, each ' in it written as '\\'') for "
+        f"each, then `{BIN} sync`"
     )
     assert _lines(config) == [f"NEXT: {loop.NO_FOLDER_CHOSEN_LOOP_NEXT}" if chosen else rule_2]
     # the twins: install.sh's own NEXT for that run, in the report's one copy, says the same up to its command
@@ -551,7 +555,8 @@ def test_the_skill_rule_yields_to_a_setup_run_that_ended_on_no_folder_c3724(
     rule_2 = (
         "NEXT: no folder is synced yet: ask the operator which folders to sync "
         "(`~/src/agent-context-sync/scripts/install.sh --list-folders` lists them), then run "
-        f'`{BIN} add-source "<folder>"` for each, then `{BIN} sync`'
+        f"`{BIN} add-source '<folder>'` (the full path in single quotes, each ' in it written as '\\'') for "
+        f"each, then `{BIN} sync`"
     )
     if case == "doctor fix":
         assert loop.next_step(config, fixes=["run the fix doctor names"]).lines()[0] == (
@@ -560,6 +565,60 @@ def test_the_skill_rule_yields_to_a_setup_run_that_ended_on_no_folder_c3724(
         return
     want = rule_2 if case == "bare no-folder run" else skill_next
     assert _lines(config) == [want]
+
+
+def test_no_add_source_placeholder_is_double_quoted_and_its_fill_in_rule_survives_the_shell_c3722() -> None:
+    """B13 round 49 C3722 (makes worse True for single quotes alone): loop.py's four `add-source "<folder>"`
+    placeholders, filled in for a name holding `$`, ran it through the shell's expansion and exited 2 `no
+    such folder`. No string agentsync's own code holds names `add-source "<` any more: each is
+    `add-source '<folder>'` with the fill-in rule in words, which, followed for a name holding `$`, a
+    backquote and an apostrophe, gives the shell the name byte for byte; install.sh's DRAFT_ADD_FROM is the
+    nothing-to-draft parenthetical, byte for byte."""
+    import ast  # noqa: PLC0415
+    import subprocess  # noqa: PLC0415
+
+    src = Path(loop.__file__).parent
+    found: list[str] = []
+    for module in ("loop.py", "cli.py", "cycle.py", "publish.py", "skill.py"):
+        tree = ast.parse((src / module).read_text(encoding="utf-8"))
+        docs = {
+            id(n.body[0].value)
+            for n in ast.walk(tree)
+            if isinstance(n, (ast.Module, ast.FunctionDef, ast.ClassDef, ast.AsyncFunctionDef))
+            and n.body
+            and isinstance(n.body[0], ast.Expr)
+            and isinstance(n.body[0].value, ast.Constant)
+        }
+        found += [
+            f"{module}: {n.value}"
+            for n in ast.walk(tree)
+            if isinstance(n, ast.Constant)
+            and isinstance(n.value, str)
+            and id(n) not in docs
+            and 'add-source "<' in n.value
+        ]
+    assert not found, found
+    assert loop.ADD_SOURCE_PLACEHOLDER == "`~/.local/bin/agentsync add-source '<folder>'`"
+    assert loop.ADD_SOURCE_FILL_IN == "the full path in single quotes, each ' in it written as '\\''"
+    said = f"{loop.ADD_SOURCE_PLACEHOLDER} ({loop.ADD_SOURCE_FILL_IN})"
+    assert said in loop.NO_FOLDER_CHOSEN_LOOP_NEXT, loop.NO_FOLDER_CHOSEN_LOOP_NEXT
+    name = "/Users/dana/Contoso $HOME `id` it's"
+    filled = "'" + name.replace("'", "'\\''") + "'"  # the rule, followed as written
+    command = loop.ADD_SOURCE_PLACEHOLDER.strip("`").replace("'<folder>'", filled)
+    assert command.startswith("~/.local/bin/agentsync add-source '")
+    argv = command.split(" ", 2)[2]
+    out = subprocess.run(["/bin/sh", "-c", f"printf '%s' {argv}"], capture_output=True, check=True, text=True)
+    assert out.stdout == name, out.stdout
+    script = (Path(loop.__file__).parents[2] / "scripts" / "install.sh").read_text(encoding="utf-8")
+    [line] = [ln.strip() for ln in script.splitlines() if ln.strip().startswith("DRAFT_ADD_FROM=")]
+    shown = subprocess.run(
+        ["/bin/bash", "-c", f'{line}; printf "%s" "$DRAFT_ADD_FROM"'],
+        capture_output=True,
+        check=True,
+        text=True,
+    ).stdout
+    assert shown == f"({loop.ADD_SOURCE_PLACEHOLDER}, {loop.ADD_SOURCE_FILL_IN})", shown
+    # the nothing-to-draft line holds it, as test_nothing_to_draft_names_only_an_inbox_that_is_read_c2602 pins
 
 
 # ---- rule 3: the sync has not caught up --------------------------------------------------------------------
@@ -3121,8 +3180,9 @@ def _nothing_to_draft(config: Config, why: str, inbox: str | None = None) -> str
     clause = f" or the inbox ({inbox})" if inbox is not None else ""
     return (
         f"NEXT: {loop.NOTHING_TO_DRAFT}: {why}; adding a folder that holds documents (`{BIN} add-source "
-        f'"<folder>"`) or putting files in a synced folder{clause} is the operator\'s choice, not a step for '
-        "the agent: show them this line; session done"
+        "'<folder>'`, the full path in single quotes, each ' in it written as '\\'') or putting files in a "
+        f"synced folder{clause} is the operator's choice, not a step for the agent: show them this line; "
+        "session done"
     )
 
 

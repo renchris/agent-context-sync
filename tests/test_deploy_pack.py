@@ -5844,10 +5844,15 @@ def test_the_v44_step3_nothing_to_draft_rule_names_step_2s_source_local_run_c320
     from agentsync import loop  # noqa: PLC0415
 
     script = SCRIPTS[0].read_text(encoding="utf-8")
-    assert r"""DRAFT_ADD_FROM='(`~/.local/bin/agentsync add-source "<folder>"`)'""" in script
+    assert (
+        "DRAFT_ADD_FROM=\"(\\`~/.local/bin/agentsync add-source '<folder>'\\`, the full path in single "
+        "quotes, "
+        "each ' in it written as '\\'')\"" in script
+    )
     assert "--source-local '<folder>', one --source-local per folder)" in script
     assert loop.BIN == "~/.local/bin/agentsync"
-    assert '(`{BIN} add-source "<folder>"`)' in inspect.getsource(loop), "loop.py's words, unchanged"
+    assert loop.ADD_SOURCE_PLACEHOLDER == "`~/.local/bin/agentsync add-source '<folder>'`"  # C3722's form
+    assert '({ADD_SOURCE_PLACEHOLDER}, "' in inspect.getsource(loop), "loop.py's nothing-to-draft words"
     step3 = " ".join(_prompt_steps()[3].split())
     assert (
         'starting "nothing to draft yet" whose move it says is mine, show it to me, saying that a folder is'
@@ -5971,7 +5976,7 @@ def test_the_v45_reruns_step_2_for_a_folder_named_after_a_none_c3505() -> None:
 
     said = loop.NO_FOLDER_CHOSEN_LOOP_NEXT
     assert said.startswith("the person chose no folder, so this Mac syncs none of their folders")
-    assert 'if they choose one later, the run is: `~/.local/bin/agentsync add-source "<folder>"`' in said
+    assert "if they choose one later, the run is: `~/.local/bin/agentsync add-source '<folder>'`" in said
     script = SCRIPTS[0].read_text(encoding="utf-8")
     assert re.search(r'^NO_FOLDER_CHOSEN_NEXT="the person chose no folder,', script, re.M)
     step2 = _prompt_steps()[2]
@@ -6398,7 +6403,11 @@ def test_the_install_guides_name_the_nothing_to_draft_swap_and_the_held_marks_c3
     The guide names the swap in install.sh's words, the three double-read marks apart from the held and
     inside-held ones, and README.md names the swap, held to install.sh's DRAFT_ADD_FROM and replacement."""
     script = SCRIPTS[0].read_text(encoding="utf-8")
-    assert "DRAFT_ADD_FROM='(`~/.local/bin/agentsync add-source \"<folder>\"`)'" in script
+    assert (
+        "DRAFT_ADD_FROM=\"(\\`~/.local/bin/agentsync add-source '<folder>'\\`, the full path in single "
+        "quotes, "
+        "each ' in it written as '\\'')\"" in script
+    )
     assert "($SELF$BASE_ARGS --source-local '<folder>', one --source-local per folder)" in script
     assert '[ "$EXIT_RC" -eq 0 ] && [ "$NO_FOLDER" -eq 0 ]' in script
     for mark in ("[paused]", "[retired]", "[inside a paused folder]", "[inside a retired folder]"):
@@ -6407,7 +6416,9 @@ def test_the_install_guides_name_the_nothing_to_draft_swap_and_the_held_marks_c3
     assert "except where no folder is synced yet" not in guide
     assert (
         "A run that ends 0 on status's `nothing to draft yet: ...` line (not `--no-folder`) keeps its words"
-        ' but its `` (`~/.local/bin/agentsync add-source "<folder>"`) ``, which reads `(install.sh'
+        " but its `` (`~/.local/bin/agentsync add-source '<folder>'`, the full path in single quotes, each "
+        "' in"
+        " it written as '\\'') ``, which reads `(install.sh"
         " --source-local '<folder>', one --source-local per folder)`: setup adds folders through step 2"
     ) in guide
     assert "a folder with one of these three marks would be read twice" in guide
@@ -6505,8 +6516,8 @@ def test_the_guide_reads_ruling_227s_routes_as_the_report_does_c3423_c3424_c3498
     assert "beside a Doctor [FAIL] too when status's NEXT is the skill-missing one" in page
     assert loop.NO_FOLDER_CHOSEN_LOOP_NEXT.startswith("the person chose no folder, ")
     assert (
-        f'`{loop.BIN} add-source "<folder>"` for each, then `{loop.BIN} sync`'
-        in loop.NO_FOLDER_CHOSEN_LOOP_NEXT
+        f"`{loop.BIN} add-source '<folder>'` (the full path in single quotes, each ' in it written as '\\'') "
+        f"for each, then `{loop.BIN} sync`" in loop.NO_FOLDER_CHOSEN_LOOP_NEXT
     )
     assert "status's own `loop.NO_FOLDER_CHOSEN_LOOP_NEXT`" in page
     assert f"the reason is `{setup_report.NO_LIVE_FOLDER_WHY}` (`setup_report.NO_LIVE_FOLDER_WHY`)" in page
