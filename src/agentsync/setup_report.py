@@ -179,6 +179,7 @@ from agentsync.install_log import (  # B13 round 47 C3241: the install.log parse
     InstallRun,
     NotARegularFileError,
     _install_runs,
+    ansi_c_text,
     install_runs_only,
     parse_time,
     read_install_runs,
@@ -20760,18 +20761,6 @@ head's blank doubling as the separator's) or in the double-space form (``debug: 
 as written there; an empty cell took the next cell as its value, so a ``debug: cwd`` after it was never cut
 or carried. A value that opens ``| `` with no head after it is read as before, to the next `` | `` or the
 line's end, and cut."""
-_ANSI_C_RE = re.compile(r"\\(?:([0-7]{1,3})|x([0-9A-Fa-f]{1,2})|(.))", re.DOTALL)
-_ANSI_C_LETTERS = {
-    "a": "\a",
-    "b": "\b",
-    "e": "\x1b",
-    "E": "\x1b",
-    "f": "\f",
-    "n": "\n",
-    "r": "\r",
-    "t": "\t",
-    "v": "\v",
-}
 _PLACEHOLDER_RE = re.compile(r"(<[a-z]+(?:-\d+)?>)")
 _PLACEHOLDERS_ONLY_RE = re.compile(r"(?:<[a-z]+(?:-\d+)?>)+")
 
@@ -20782,19 +20771,7 @@ def _shell_unquote(word: str) -> str:
     bare word's backslash escapes. Control characters become spaces (one argument, one line)."""
     if word.startswith("$'"):
         body = word[2:-1] if re.fullmatch(r"\$'(?:[^'\\]|\\.)*'", word) else word[2:]
-        raw = bytearray()
-        pos = 0
-        for m in _ANSI_C_RE.finditer(body):
-            raw += body[pos : m.start()].encode("utf-8")
-            if m.group(1) is not None:
-                raw.append(int(m.group(1), 8) & 0xFF)
-            elif m.group(2) is not None:
-                raw.append(int(m.group(2), 16))
-            else:
-                raw += _ANSI_C_LETTERS.get(m.group(3), m.group(3)).encode("utf-8")
-            pos = m.end()
-        raw += body[pos:].encode("utf-8")
-        text = raw.decode("utf-8", errors="replace")
+        text = ansi_c_text(body)
     elif word.startswith('"'):
         text = re.sub(r'\\(["\\$`])', r"\1", word[1:].removesuffix('"'))
     elif word.startswith("'"):

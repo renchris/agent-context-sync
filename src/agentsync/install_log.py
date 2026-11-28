@@ -164,6 +164,71 @@ def _q_words(args: str) -> list[str]:
     return words
 
 
+_ANSI_C_RE = re.compile(r"\\(?:([0-7]{1,3})|x([0-9A-Fa-f]{1,2})|(.))", re.DOTALL)
+"""One backslash escape in a ``$'...'`` body: up to three octal digits, ``x`` and up to two hex digits, or one
+character (a letter in :data:`_ANSI_C_LETTERS`, else the character itself)."""
+_ANSI_C_LETTERS = {
+    "a": "\a",
+    "b": "\b",
+    "e": "\x1b",
+    "E": "\x1b",
+    "f": "\f",
+    "n": "\n",
+    "r": "\r",
+    "t": "\t",
+    "v": "\v",
+}
+
+
+def ansi_c_text(body: str) -> str:
+    """The text the shell reads the body of a ``$'...'`` word ``body`` as: octal, hex and letter escapes as
+    their bytes, every other character as its UTF-8 bytes, the whole read as UTF-8 (``errors="replace"``),
+    so ``\\343\\200\\200`` is U+3000 (the one decoder of the report's ``_shell_unquote`` and of
+    :attr:`InstallRun.source_local_paths`, B13 round 49 C3666 with C3628, ruling 241's review 9)."""
+    raw = bytearray()
+    pos = 0
+    for m in _ANSI_C_RE.finditer(body):
+        raw += body[pos : m.start()].encode("utf-8")
+        if m.group(1) is not None:
+            raw.append(int(m.group(1), 8) & 0xFF)
+        elif m.group(2) is not None:
+            raw.append(int(m.group(2), 16))
+        else:
+            raw += _ANSI_C_LETTERS.get(m.group(3), m.group(3)).encode("utf-8")
+        pos = m.end()
+    raw += body[pos:].encode("utf-8")
+    return raw.decode("utf-8", errors="replace")
+
+
+def _q_word_text(word: str) -> str:
+    """The text the shell reads one :func:`_q_words` word as, every piece ``printf %q`` writes decoded: a
+    ``\\x`` as ``x``, a ``'..'`` span as its body, a ``$'..'`` span by :func:`ansi_c_text`, any other
+    character as it is (B13 round 49 C3666 with C3628, ruling 241's review 9). install.sh's q_word writes a
+    name holding a control or a non-ASCII character as one ``$'..'`` word under ``LC_ALL=C``, which
+    :func:`shlex.split` reads as a literal ``$`` and the escapes as written."""
+    out: list[str] = []
+    i, n = 0, len(word)
+    while i < n:
+        if word[i] == "\\":
+            out.append(word[i + 1 : i + 2])
+            i += 2
+        elif word.startswith("$'", i):
+            end = i + 2
+            while end < n and word[end] != "'":
+                end += 2 if word[end] == "\\" else 1
+            out.append(ansi_c_text(word[i + 2 : min(end, n)]))
+            i = end + 1
+        elif word[i] == "'":
+            close = word.find("'", i + 1)
+            end = n if close < 0 else close
+            out.append(word[i + 1 : end])
+            i = end + 1
+        else:
+            out.append(word[i])
+            i += 1
+    return "".join(out)
+
+
 @dataclasses.dataclass(frozen=True, slots=True)
 class InstallRun:
     """One scripts/install.sh run from install.log."""
@@ -240,14 +305,13 @@ class InstallRun:
     @property
     def source_local_paths(self) -> tuple[str, ...]:
         """Each folder this run's start line names after ``--source-local`` (``--source-local X`` or
-        ``--source-local=X``), as written, in order, read from the shell's words of ``args=`` as
-        :attr:`named_source_local` reads them; empty when :func:`shlex.split` refuses ``args=``, whose
-        folder words are then not known (B13 round 49 C3666 with C3628, ruling 241's review 7: the held reason
-        compares every folder the run named with sources.toml's held ones)."""
-        try:
-            words = shlex.split(self.args)
-        except ValueError:
-            return ()
+        ``--source-local=X``), as the shell reads them, in order (B13 round 49 C3666 with C3628, ruling 241's
+        review 7: the held reason compares every folder the run named with sources.toml's held ones).
+        Review 9: ``args=`` split by :func:`_q_words` and each word decoded by :func:`_q_word_text`, never by
+        :func:`shlex.split`, which read install.sh's ``$'..'`` word for a name holding U+3000, U+0085 or a TAB
+        as the literal ``$/..\\343..`` and refused a line holding a ``$'..'`` word with ``\\'`` (its folders
+        were then not known)."""
+        words = [_q_word_text(w) for w in _q_words(self.args)]
         out: list[str] = []
         it = iter(words)
         for word in it:

@@ -18,6 +18,7 @@ import os
 import plistlib
 import pwd
 import re
+import shlex
 import shutil
 import sqlite3
 import stat
@@ -32187,6 +32188,56 @@ def test_the_held_reason_needs_every_folder_the_run_named_held_c3666_c3628(
     assert other not in text, text
     items = summary.split("Items that were not one command (attempt 3):", 1)[1].split("\n\n", 2)[1]
     assert items.splitlines()[0].startswith(f"- install.sh · step 2 · {want}"), items
+
+
+_C3666_Q_NAMES = {  # a held folder's name, as install.sh's q_word logs it after --source-local
+    "u3000": "Kestrel　Notes",
+    "u0085": "Kestrel\u0085Notes",
+    "tab": "Kestrel\tNotes",
+    "quote-and-tab": "Kestrel's\tNotes",  # a $'..' word holding \', which shlex.split refuses
+    "quote": "Kestrel's Notes",
+    "refused-line": "Zephyr Plans",  # a plain folder on a line whose --cwd word shlex.split refuses
+}
+
+
+def _install_q_word(word: str) -> str:
+    """``word`` as scripts/install.sh's own q_word writes it on install.log's ``args=`` (/bin/bash)."""
+    text = (Path(__file__).parents[1] / "scripts" / "install.sh").read_text(encoding="utf-8")
+    q = re.search(r"^q_word\(\) \{\n.*?^\}\n", text, re.M | re.S)
+    assert q is not None
+    return subprocess.run(
+        ["/bin/bash", "-c", q.group(0) + 'q_word "$1"', "bash", word],
+        capture_output=True,
+        text=True,
+        check=True,
+        env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"},
+    ).stdout
+
+
+@pytest.mark.parametrize("case", list(_C3666_Q_NAMES))
+def test_a_held_folder_logged_as_a_dollar_quoted_word_is_read_as_its_name_c3666_c3628(
+    fake_mac: dict[str, Path], case: str
+) -> None:
+    """B13 round 49 C3666 with C3628 (ruling 241's review 9): install.sh logs a ``--source-local`` folder
+    through q_word, a ``$'..'`` word under ``LC_ALL=C`` for a name holding U+3000, U+0085 or a TAB, which
+    :func:`shlex.split` read as the literal ``$/..\343..``, and a line holding a ``$'..'`` word with ``\'``
+    gave no folder at all (shlex refused it), so a run over a held folder so named read NO_LIVE_FOLDER_WHY.
+    Each folder is read as the shell reads install.sh's word."""
+    folder = (Path.home() / _C3666_Q_NAMES[case]).resolve()
+    folder.mkdir()
+    word = _install_q_word(str(folder))
+    if case in ("tab", "quote-and-tab"):
+        assert word.startswith("$'") and ("\\'" in word) == (case == "quote-and-tab"), word
+    args = f"--source-local {word}"
+    if case == "refused-line":
+        args = f"--cwd {_install_q_word('/w/It' + chr(39) + chr(9) + 's')} {args}"
+    if case in ("quote-and-tab", "refused-line"):
+        with pytest.raises(ValueError):
+            shlex.split(args)
+    run = setup_report.InstallRun("1", None, 0, 0, (), False, (), args=args)
+    assert run.source_local_paths == (str(folder),), args
+    assert setup_report._every_named_held(run, [str(folder)]), args
+    assert not setup_report._every_named_held(run, [str(folder) + "-other"]), args
 
 
 def test_the_issue_links_fallback_scores_the_latest_attempt_as_the_attempt_line_does_c3437(

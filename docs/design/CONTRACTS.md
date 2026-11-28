@@ -50996,8 +50996,11 @@ live folder, one that could not be read, or one holding only the inbox, such a r
 bare run does, never a claim the config contradicts (review of C3636). Nor when the run named a folder those held
 folders do not include (review 7: the reason read only `not_live`, so a run that named `~/Project-Alpha` over a
 config holding only a paused Project-Beta claimed each folder it was given was held):
-`InstallRun.source_local_paths` gives each value after `--source-local` or in `--source-local=`, as written (none
-when shlex refuses `args=`), each is read as add-source stores a typed folder (`expand`, then
+`InstallRun.source_local_paths` gives each value after `--source-local` or in `--source-local=` as the shell reads
+it (review 9: `args=` split by `_q_words` and each word decoded by `_q_word_text`, whose `$'..'` decoder,
+`install_log.ansi_c_text`, is also the report's `_shell_unquote`'s; shlex read install.sh's `$'..'` word for a name
+holding U+3000, U+0085 or a TAB as a literal `$` and its escapes, and refused a line holding a `$'..'` word with
+`\'`, whose folders were then not known), each is read as add-source stores a typed folder (`expand`, then
 `canonical_source_root`, so `~/` and a trailing slash name that folder) and must be one of `compute_outcome`'s
 `held_paths` by `_same_folder`; `_outcome_held_paths` gives the held folders' stored paths for the latest attempt,
 beside `_outcome_not_live`, to the attempt line, the Summary and the issue link's fallback alike. A bare run keeps
@@ -51016,7 +51019,10 @@ through the Summary and the Items list), the C3508 tests' `--source-local` route
 the C3512 Summary, attempt line, issue link and Items test, and
 `test_the_held_reason_needs_every_folder_the_run_named_held_c3666_c3628` (a folder sources.toml does not hold, alone
 and beside a held one, read the bare reason; `--source-local=`, `~/`, a trailing slash and two held folders read the
-held one; through the Summary and the Items list); `test_deploy_pack.py` holds the guide's words.
+held one; through the Summary and the Items list), and
+`test_a_held_folder_logged_as_a_dollar_quoted_word_is_read_as_its_name_c3666_c3628` (install.sh's own q_word for a
+name holding U+3000, U+0085, a TAB, a quote and a TAB, or a quote, and a plain folder on a line shlex refuses);
+`test_deploy_pack.py` holds the guide's words.
 
 **NOT_LIVE_CLAUSE's docstring says a held path reads home-relative under the home** (C3607; ruling 241;
 `agentsync.setup_report`; dated line at §16.291 C3332). The docstring still said each local folder's ` at <path>`
