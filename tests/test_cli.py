@@ -1224,6 +1224,71 @@ def test_a_run_that_fails_before_the_gate_keeps_the_blocked_runs_lines_and_says_
     assert not [ln for ln in lines if ln.startswith("[FAIL] last_run.land_gate ")], lines
 
 
+def test_a_newer_run_that_never_ended_keeps_status_on_the_blocked_runs_plain_step_c3640(
+    initialised: Config, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """B13 round 49 C3640 review: any newer runs row read as "a later sync failed before the gate", but a run
+    still running, or one the next run marked aborted after a kill, wrote no STATE.md and named no failure.
+    Only a newer run that ended failed takes that wording; a running or aborted row keeps the plain form."""
+    cfg = str(initialised.config_path)
+    assert cli.main(["sync", "--once", "--config", cfg]) == cli.EXIT_OK
+    page = _a_mirror_page(initialised)
+    page.write_text(page.read_text(encoding="utf-8") + "hand edit\n", encoding="utf-8")
+    assert cli.main(["sync", "--config", cfg]) == cli.EXIT_FAILED
+    capsys.readouterr()
+    [plain] = doctor._check_last_run_land_gate(initialised)
+    assert plain.fix is not None and plain.fix.startswith("the land gate blocked the last sync's commit"), (
+        plain
+    )
+    with manifest_mod.Manifest(initialised.state_paths.db) as manifest:
+        aborted = manifest.begin_run(CycleMode.POLL, host="h", pid=1)
+        manifest.finish_run(aborted, status="aborted", commit_sha=None, counts={})
+        manifest.begin_run(CycleMode.POLL, host="h", pid=2)  # still running
+    assert doctor._check_last_run_land_gate(initialised) == [plain]
+    with manifest_mod.Manifest(initialised.state_paths.db) as manifest:
+        manifest.finish_run(aborted + 1, status="aborted", commit_sha=None, counts={})
+    assert doctor._check_last_run_land_gate(initialised) == [plain]
+
+
+@pytest.mark.parametrize("kind", ["hand-edited", "unreadable", "other"])
+def test_a_block_row_an_older_build_wrote_gives_the_findings_rebuilt_command_c3612(
+    initialised: Config, capsys: pytest.CaptureFixture[str], kind: str
+) -> None:
+    """B13 round 49 C3612 review: a land gate block row an older build wrote has no ``command``, so status's
+    fix for a hand-edited or unreadable page ended in "nothing to run" though the finding is fixable. The
+    command is rebuilt from the finding's code, page and the words lints opens it with, the checkout or the
+    chmod 600 lints builds, then the sync; any other finding keeps LAND_GATE_NO_FIX."""
+    cfg = str(initialised.config_path)
+    assert cli.main(["sync", "--once", "--config", cfg]) == cli.EXIT_OK
+    capsys.readouterr()
+    repo = initialised.docs_repo
+    rel = _a_mirror_page(initialised).relative_to(repo).as_posix()
+    command = {
+        "hand-edited": lints._checkout_advice(repo, rel),
+        "unreadable": f"chmod 600 {doctor._shell_path(repo / rel)}",
+        "other": None,
+    }[kind]
+    message = {
+        "hand-edited": "body does not match rendered_sha256: mirror/ is written only by agentsync (hand "
+        f"edit?); restore it with `{command}` {lints.CHECKOUT_OWNER}",
+        "unreadable": "the page cannot be read (permission denied): agentsync wrote it; restore its read bit "
+        f"with `{command}` {lints._CHMOD_OWNER}, then sync again",
+        "other": "status deleted but the body is not a tombstone stub",
+    }[kind]
+    old = {"run": 1, "count": 1, "code": "FRONTMATTER", "path": rel, "message": message}
+    with manifest_mod.Manifest(initialised.state_paths.db) as manifest:
+        manifest.set_meta(cycle_mod.LAND_GATE_BLOCK_META, json.dumps(old))
+    [result] = doctor._check_last_run_land_gate(initialised)
+    shown = "~/" + (repo / "_sync" / "STATE.md").relative_to(Path.home()).as_posix()
+    then = loop.LAND_GATE_NO_FIX if command is None else "then run `~/.local/bin/agentsync sync`"
+    assert result.fix == (
+        "the land gate blocked the last sync's commit (1 blocking finding, the BLOCKING lines under ## Lint "
+        f"findings in {shown}): {rel}: {message.removesuffix(', then sync again')}; {then}"
+    ), result.fix
+    assert lints.rebuilt_command(repo, "FRONTMATTER", rel, message) == command
+    assert lints.rebuilt_command(repo, "SYMLINK", rel, message) is None
+
+
 @pytest.mark.skipif(os.geteuid() == 0, reason="root opens a mode-000 file")
 def test_a_page_both_unreadable_and_hand_edited_takes_its_chmod_then_its_checkout_c3656(
     initialised: Config, capsys: pytest.CaptureFixture[str]

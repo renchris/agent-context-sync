@@ -42,6 +42,7 @@ name the docs repo's ``AGENTS.md`` the same way (:func:`_baseline`).
 from __future__ import annotations
 
 import contextlib
+import dataclasses
 import json
 import logging
 import os
@@ -274,7 +275,12 @@ def last_land_gate_step(config: Config, block: LandGateBlock, *, last_run: int |
     """The fix of status's ``last_run.land_gate`` FAIL: :func:`land_gate_step`'s words for the last sync's
     commit, from the block the cycle kept (``cycle.LAND_GATE_BLOCK_META``), its BLOCKING lines under ``## Lint
     findings`` in the docs repo's STATE.md, since status prints none (B13 round 48 C3531 with C3457, ruling
-    223: status after a blocked sync gave the loop's step and exited 0)."""
+    223: status after a blocked sync gave the loop's step and exited 0). ``last_run``: the newest run that
+    ended, given only when it ended ``failed``, which then raised before its gate (B13 round 49 C3640, and its
+    review: a run still running, or one aborted after a kill, wrote no STATE.md and named no failure). A row
+    an older build wrote keeps no command; its finding's is rebuilt from its code, page and the words lints
+    opens it with (:func:`lints.rebuilt_command`), never left as :data:`LAND_GATE_NO_FIX` (C3612 review)."""
+    block = _with_rebuilt_command(config, block)
     state = _shown(expand(config.docs_repo) / _STATE_MD)
     if last_run is not None and last_run != block.run:  # a later run raised before its gate (C3640)
         heading = land_gate_block_heading(block.run)
@@ -296,6 +302,15 @@ def last_land_gate_step(config: Config, block: LandGateBlock, *, last_run: int |
         fixable=block.fixable,
         total=block.count,
     ).text
+
+
+def _with_rebuilt_command(config: Config, block: LandGateBlock) -> LandGateBlock:
+    """``block`` with its first finding's command rebuilt when an older build wrote the row (no ``fixable``,
+    no ``command``), else as it is (B13 round 49 C3612 review)."""
+    if block.fixable is not None or block.command is not None:
+        return block
+    command = lints.rebuilt_command(expand(config.docs_repo), block.code, block.path, block.message)
+    return block if command is None else dataclasses.replace(block, command=command)
 
 
 def failed_cycle_step(

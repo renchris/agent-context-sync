@@ -4265,6 +4265,11 @@ def _check_last_run_cycle(config: Config) -> list[CheckResult]:
     return [_bad(name, cycle_failed_detail(failure), Severity.ERROR, fix=fix)]
 
 
+_NOT_ENDED = frozenset({"running", "aborted"})
+"""The runs-row statuses of a run that never reached its end, so never wrote STATE.md (C3640 review)."""
+_ENDED_SCAN = 50
+"""How many of the newest runs rows ``last_run.land_gate`` reads for the newest that ended."""
+
 LAND_GATE_CLEAR = "no sync's commit is held by the land gate"
 """The ``last_run.land_gate`` check's [ok] detail: no block kept, or no sync yet (B13 round 48 C3531)."""
 
@@ -4296,14 +4301,17 @@ def _check_last_run_land_gate(config: Config) -> list[CheckResult]:
             return [_ok(name, LAND_GATE_CLEAR)]
         with Manifest(db) as manifest:
             block = LandGateBlock.from_meta(manifest.get_meta(LAND_GATE_BLOCK_META))
-            newest = manifest.last_runs(1) if block is not None else []
+            newest = manifest.last_runs(_ENDED_SCAN) if block is not None else []
     except (ManifestNotCurrentError, ManifestBusyError) as exc:  # under manifest.read_only_reads (C560)
         return [_bad(name, read_note(exc), Severity.INFO)]
     except (OSError, sqlite3.Error, AgentSyncError):
         return []
     if block is None:
         return [_ok(name, LAND_GATE_CLEAR)]
-    last_run = newest[0][0] if newest else None
+    # the newest run that ended, as only it wrote STATE.md: a run still running, or one a kill left and the
+    # next run marked aborted, wrote none, and names no failure (C3640 review)
+    ended = next(((run, status) for run, _, status, _ in newest if status not in _NOT_ENDED), None)
+    last_run = ended[0] if ended is not None and ended[1] == "failed" else None
     fix = last_land_gate_step(config, block, last_run=last_run)
     return [_bad(name, land_gate_held_detail(block), Severity.ERROR, fix=fix)]
 

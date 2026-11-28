@@ -301,6 +301,26 @@ _CHMOD_OWNER = "(the person's or the agent's step; the content is untouched)"
 """Whose step the unreadable page's chmod is, after its command (B13 round 47 C3227, ruling 212)."""
 
 
+_UNREADABLE_DENIED = "the page cannot be read (permission denied): "
+"""How the unreadable page's finding opens when a chmod fixes it (:func:`_unreadable_page`)."""
+_HAND_EDITED = "body does not match rendered_sha256: "
+"""How the hand-edited page's FRONTMATTER finding opens (its checkout, :func:`_checkout_advice`)."""
+
+
+def rebuilt_command(repo: Path, code: str, path: str, message: str) -> str | None:
+    """The ``command`` lints gives a finding, rebuilt from its code, page and the fixed words lints opens its
+    message with, for a land gate block row an older build wrote without it: a hand-edited page's checkout,
+    an unreadable page's chmod 600, None for every other (B13 round 49 C3612 review: status's fix for such a
+    row ended in "nothing to run" though the finding is fixable). Never a backtick span of the message."""
+    if code != "FRONTMATTER":
+        return None
+    if message.startswith(_HAND_EDITED):
+        return _checkout_advice(repo, path)
+    if message.startswith(_UNREADABLE_DENIED):
+        return f"{_CHMOD_600}{_fix_path(repo / path)}"
+    return None
+
+
 def _unreadable_command(repo: Path, path: str, exc: OSError) -> str | None:
     """The command that gives an unreadable page its read bit back, None for an error no chmod fixes: the
     finding's ``command`` (B13 round 49 C3612 with C3644, ruling 239)."""
@@ -317,8 +337,8 @@ def _unreadable_page(repo: Path, path: str, exc: OSError) -> str:
     command = _unreadable_command(repo, path, exc)
     if command is not None:
         return (
-            "the page cannot be read (permission denied): agentsync wrote it; restore its read bit with "
-            f"`{command}` {_CHMOD_OWNER}, then sync again"
+            f"{_UNREADABLE_DENIED}agentsync wrote it; restore its read bit with `{command}` {_CHMOD_OWNER}, "
+            "then sync again"
         )
     return f"the page cannot be read ({exc.strerror or exc}), then sync again"
 
@@ -416,7 +436,7 @@ def _lint_one_page(repo: Path, path: str) -> list[LintFinding]:
             LintFinding(
                 "FRONTMATTER",
                 path,
-                f"body does not match rendered_sha256: {top}/ is written only by agentsync (hand edit?); "
+                f"{_HAND_EDITED}{top}/ is written only by agentsync (hand edit?); "
                 f"restore it with `{checkout}` {CHECKOUT_OWNER}",
                 command=checkout,
             )
