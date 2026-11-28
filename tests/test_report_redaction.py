@@ -20,7 +20,13 @@ import pytest
 
 from agentsync import arm_local, cli, net, report_cuts, setup_report
 from agentsync import loop as loop_module
-from agentsync.config import default_config_text, load_config, local_source_table, toml_string
+from agentsync.config import (
+    default_config_text,
+    inbox_source_table,
+    load_config,
+    local_source_table,
+    toml_string,
+)
 from agentsync.ops import doctor
 from agentsync.text import safe_text
 from test_install_oneshot import (  # noqa: F401  (fixture)
@@ -4479,7 +4485,8 @@ def test_one_real_no_folder_runs_next_is_the_loop_lines_c2946(
     """B13 round 45 C2946 with C2801, C2836 and C2932 (ruling 192), the twins fed one run: a real
     `install.sh --no-folder` on a fresh home ends 0 on the person's-choice NEXT, and the setup report it
     writes at that exit said `no folder is synced yet: ... choose the folders to sync` on its Loop line. Both
-    now say NO_FOLDER_CHOSEN_NEXT's words, the Loop line with install.sh's path kept whole."""
+    now say NO_FOLDER_CHOSEN_NEXT's words, the Loop line with install.sh's path kept whole (whole again since
+    B13 round 49 C3604 with C3688, ruling 241, after C3546 cut the check to the words before its run)."""
     done = install_sh(real_env, str(wheel), "--no-folder", timeout=300)
     assert done.returncode == 0, done.stdout + done.stderr
     said = [ln for ln in done.stdout.splitlines() if ln.startswith("NEXT: ")][-1]
@@ -4491,15 +4498,102 @@ def test_one_real_no_folder_runs_next_is_the_loop_lines_c2946(
     ]
     kept = setup_report.INSTALL_SH
     want = setup_report.NO_FOLDER_CHOSEN_NEXT.format(rerun=kept)
-    # B13 round 48 C3546 (ruling 227): status's skill rule yields to a completed none, so the Loop line is
-    # status's own choice NEXT (loop.NO_FOLDER_CHOSEN_LOOP_NEXT, kept by _CHOSEN_LOOP_OPENER), never a patched
-    # skill-missing line; its opening words are install.sh's
-    assert f"NEXT: {loop_module.NO_FOLDER_CHOSEN_LOOP_NEXT}" in loop, loop
+    # B13 round 48 C3546 (ruling 227): status's skill rule yields to a completed none, so status says its own
+    # choice NEXT (loop.NO_FOLDER_CHOSEN_LOOP_NEXT); since B13 round 49 C3604 with C3688 (ruling 241) the Loop
+    # line reads it in install.sh's --source-local form, whole, past ` the run is: ` too
+    assert f"NEXT: {want}" in loop and "add-source" not in loop, loop
     assert "no folder is synced yet" not in loop and "choose the folders" not in loop, loop
-    assert (
-        said.replace(str(INSTALL_SH), kept).split(" the run is: ", 1)[0]
-        == f"NEXT: {want}".split(" the run is: ")[0]
+    assert said.split(" [setup report: ", 1)[0].replace(f"{INSTALL_SH} {wheel}", kept) == f"NEXT: {want}", (
+        said
     )
+
+
+_C3604_SKILL = "NEXT: the agentsync-docs skill is missing or out of date: run ~/.local/bin/agentsync sync"
+_C3604_RULE2 = (
+    "NEXT: no folder is synced yet: ask the operator which folders to sync (`~/src/agent-context-sync/"
+    'scripts/install.sh --list-folders` lists them), then run `~/.local/bin/agentsync add-source "<folder>"` '
+    "for each, then `~/.local/bin/agentsync sync`"
+)
+_C3604_ROUTES = {  # stub knobs, a paused folder, install.sh's closing status NEXT, the report's, a log edit
+    "completed": ({}, False, _C3604_SKILL, "chosen", None),
+    "completed, status's choice": ({}, False, "chosen", "chosen", None),
+    "completed, a paused folder": ({}, True, _C3604_RULE2, _C3604_RULE2, None),
+    "failed": ({"STUB_UV_INSTALL_RC": "1"}, False, _C3604_SKILL, "chosen", None),
+    "status [FAIL]": (
+        {
+            "STUB_DOCTOR_RC": "1",
+            "STUB_DOCTOR_OUT": "[FAIL] sources.alpha — a stub failure (fix: run the stub again)",
+        },
+        False,
+        _C3604_SKILL,
+        "chosen",
+        None,
+    ),
+    "status timeout": (
+        {"STUB_DOCTOR_SLEEP": "4", "__AGENTSYNC_STATUS_LIMIT": "1"},
+        False,
+        _C3604_SKILL,
+        "chosen",
+        None,
+    ),
+    "unfinished": ({}, False, _C3604_SKILL, "chosen", "no end"),
+    "no install run": ({}, False, _C3604_SKILL, "chosen", "later attempt"),
+}
+
+
+@pytest.mark.parametrize("route", list(_C3604_ROUTES))
+def test_install_shs_next_and_the_loop_line_say_one_none_alike_c3604_c3688(
+    env: dict[str, str],  # noqa: F811
+    wheel: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+    route: str,
+) -> None:
+    """B13 round 49 C3604 with C3688 (ruling 241), the twins fed one attempt's records: one `install.sh
+    --no-folder` run (stub agentsync, its closing status's NEXT as install.sh's own run sees it, before its
+    end line) writes install.log, and the report reads that log and status's NEXT at report time on its Loop
+    line. After a completed none, over an inbox-only config or a paused folder beside it, both say
+    NO_FOLDER_CHOSEN_NEXT's words, install.sh's path and arguments read as the report's fixed path: the Loop
+    line said loop.NO_FOLDER_CHOSEN_LOOP_NEXT's add-source run. A failed none, a status [FAIL] or time-out, an
+    unfinished none and an attempt with no install run never say it in install.sh's form: install.sh ends 1
+    on its own NEXT (the unfinished and no-run rows run a completed none, then edit its record) and the Loop
+    line keeps status's words."""
+    stub, paused, closing, at_report, edit = _C3604_ROUTES[route]
+    home = Path(env["HOME"])
+    choice = f"NEXT: {loop_module.NO_FOLDER_CHOSEN_LOOP_NEXT}"
+    body = default_config_text() + inbox_source_table("inbox", home / "agent-context" / "inbox")
+    if paused:
+        body += local_source_table("wombat", home / "Wombat").replace(
+            'kind = "local"', 'kind = "local"\nstate = "paused"'
+        )
+    cfg = _write_config(env)
+    cfg.write_text(body, encoding="utf-8")
+    status_out = choice if closing == "chosen" else closing
+    cp = install_sh({**env, **stub, "STUB_STATUS_OUT": status_out}, str(wheel), "--no-folder")
+    said = [ln for ln in cp.stdout.splitlines() if ln.startswith("NEXT: ")][-1]
+    said = said.split(" [setup report: ", 1)[0].replace(f"{INSTALL_SH} {wheel}", setup_report.INSTALL_SH)
+    log = install_log_path(env)
+    logged = log.read_text(encoding="utf-8")
+    if edit == "no end":  # a run stopped before its end line
+        logged = "".join(ln for ln in logged.splitlines(keepends=True) if " end rc=" not in ln)
+        log.write_text(logged, encoding="utf-8")
+    cfg.write_text(body, encoding="utf-8")  # the report reads the config the run left, as written
+    monkeypatch.setenv("HOME", str(home))
+    report_next = choice if at_report == "chosen" else at_report
+    r = setup_report._Run(cfg, setup_report.ReportHooks(loop_next=lambda _config: [report_next]), 60.0)
+    if edit == "later attempt":  # build_report reads the friction log before the Loop line
+        r.friction = setup_report.parse_friction("Attempt: 2999-01-01T00:00:00Z\nPrompt: v45\n")
+    if route == "status [FAIL]":
+        r.facts.doctor_problems.append(("FAIL", "sources.alpha", "a stub failure"))
+    loop_line = setup_report._loop_line(r)
+    shown = loop_line.split("; NEXT: ", 1)[1]
+    want = setup_report.NO_FOLDER_CHOSEN_NEXT.format(rerun=setup_report.INSTALL_SH)
+    if route.startswith("completed"):
+        assert cp.returncode == 0, cp.stdout + cp.stderr
+        assert said == f"NEXT: {want}" == f"NEXT: {shown}", (said, loop_line)
+        return
+    if edit is None:
+        assert cp.returncode == 1 and setup_report.NO_FOLDER_CHOSEN not in said, said
+    assert "--source-local" not in shown and shown.startswith(report_next[len("NEXT: ") :]), loop_line
 
 
 _PROJECTS_OUTSIDE = "~/Projects/Zephyr Quarry"

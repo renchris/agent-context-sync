@@ -31562,21 +31562,50 @@ def test_a_none_that_did_not_finish_says_its_own_next_says_what_to_do_c3202(
         assert kept not in line, (kept, line)
 
 
-def test_status_own_choice_next_after_a_completed_none_is_kept_c3241(fake_mac: dict[str, Path]) -> None:
-    """B13 round 47 C3241 (ruling 213): lane B's next_step rule 2 says the person's choice itself after a
-    completed none on a config with no source but the inbox (`loop.NO_FOLDER_CHOSEN_LOOP_NEXT`); the Loop line
-    keeps it as status says it, swapped neither for install.sh's form nor for C3202's sentence: once."""
-    hooks = setup_report.ReportHooks(loop_next=lambda _config: [_R202_NEXTS["chosen"]])
+def test_a_completed_nones_choice_next_reads_install_shs_source_local_form_c3604_c3688(
+    fake_mac: dict[str, Path],
+) -> None:
+    """B13 round 47 C3241 (ruling 213) kept status's own choice NEXT (`loop.NO_FOLDER_CHOSEN_LOOP_NEXT`, its
+    `add-source` words) on the Loop line, where install.sh's closing NEXT for the same completed none says its
+    own `--source-local` run, and a paused folder beside the inbox (status's rule 2, swapped) already read
+    install.sh's form: two reports of one none, two forms. B13 round 49 C3604 with C3688 (ruling 241): after a
+    completed none in the attempt the Loop line reads `NO_FOLDER_CHOSEN_NEXT` whatever status said, the
+    inbox-only and paused configs byte for byte alike; a failed or unfinished none, a doctor FAIL, a latest
+    run that is no none and an attempt with no install run keep status's words."""
+    said = {"chosen": _R202_NEXTS["chosen"], "rule2": _R202_NEXTS["rule2"]}
     cfg = fake_mac["config"]
-    cfg.write_text(
-        default_config_text() + inbox_source_table("inbox", Path.home() / "agent-context" / "inbox"),
-        encoding="utf-8",
+    inbox_only = default_config_text() + inbox_source_table("inbox", Path.home() / "agent-context" / "inbox")
+    paused = local_source_table("wombat", Path.home() / "Wombat").replace(
+        'kind = "local"', 'kind = "local"\nstate = "paused"'
     )
-    for logged in (_R213_NONE, _r213_run(1, "--no-folder", 1, config="rc=1 result=failed")):
+    later = "Attempt: 2026-11-25T11:00:00Z\nPrompt: v45\n"  # an attempt after every run below
+
+    def loop(body: str, logged: str, next_: str, *, fail: bool = False, friction: str | None = None) -> str:
+        cfg.write_text(body, encoding="utf-8")
         (fake_mac["setup"] / "install.log").write_text(logged, encoding="utf-8")
-        line = setup_report._loop_line(setup_report._Run(cfg, hooks, 60.0))
-        assert line.count(setup_report.NO_FOLDER_CHOSEN) == 1 and "add-source" in line, line
-        assert "--source-local" not in line, line
+        r = setup_report._Run(cfg, setup_report.ReportHooks(loop_next=lambda _config: [said[next_]]), 60.0)
+        if friction is not None:  # build_report reads it before the Loop line
+            r.friction = setup_report.parse_friction(friction)
+        if fail:
+            r.facts.doctor_problems.append(("FAIL", "state_dir.files", "x"))
+        return setup_report._loop_line(r)
+
+    want = "NEXT: " + setup_report.NO_FOLDER_CHOSEN_NEXT.format(rerun=setup_report.INSTALL_SH)
+    alike = [loop(inbox_only, _R213_NONE, "chosen"), loop(inbox_only + paused, _R213_NONE, "rule2")]
+    for line in alike:
+        assert line.endswith(f"; {want}"), line
+        assert line.count(setup_report.NO_FOLDER_CHOSEN) == 1 and "add-source" not in line, line
+    assert alike[0] == alike[1], alike
+    for logged, kw in (
+        (_r213_run(1, "--no-folder", 1, config="rc=1 result=failed"), {}),  # a failed none
+        (_r213_run(1, "--no-folder", None), {}),  # an unfinished none: no end line
+        (_R213_NONE, {"fail": True}),  # a doctor FAIL: install.sh's [FAIL] branch comes first
+        (_R213_NONE, {"friction": later}),  # no install run in the attempt
+        (_no_folder_run("2026-11-25T10:01:00Z", "", 2), {}),  # a latest run that is no none: the first run
+    ):
+        line = loop(inbox_only, logged, "chosen", **kw)
+        assert f"; {_R202_NEXTS['chosen']}" in line, (logged, kw, line)  # no install run: a bracket after it
+        assert line.count(setup_report.NO_FOLDER_CHOSEN) == 1 and "--source-local" not in line, (kw, line)
 
 
 _N14 = _r213_run(1, "", 0, config="rc=0 result=done note=exists kept=0 added=0")

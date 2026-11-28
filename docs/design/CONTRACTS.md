@@ -47877,6 +47877,10 @@ keeps status's own choice NEXT (an opener of `NEXT: the person chose no folder`,
 `loop.NO_FOLDER_CHOSEN_LOOP_NEXT`) as status says it. Tests: `tests/test_setup_report.py`
 (`test_the_install_log_parser_is_a_module_of_its_own_c3241`,
 `test_status_own_choice_next_after_a_completed_none_is_kept_c3241`).
+Amended 2026-11-28, §16.301 C3604: `_install_sh_said_no_folder` keeps status's own choice NEXT only after a failed or
+unfinished none, a doctor FAIL, a latest run that is no none, or an attempt with no install run; after a completed
+none in the attempt it reads `NO_FOLDER_CHOSEN_NEXT`, install.sh's `--source-local` form, and the C3241 test is now
+`test_a_completed_nones_choice_next_reads_install_shs_source_local_form_c3604_c3688`.
 
 **Step 3's question and the no-folder NEXT are credited only on the route the attempt took** (C3237, C3204,
 C3306, C3337, C3272, C3248 and C3328; ruling 213; amends §16.285 C3029). `_reached_step_3` credited step 3's
@@ -49666,6 +49670,9 @@ status's choice NEXT as it is, C3241). Test: `tests/test_loop.py::test_a_complet
 Amended 2026-11-28, §16.303 C3724: the skill rule also yields when no live source but the inbox exists and
 install.log's newest install run ended `next=no-folder` (`loop._setup_ended_on_no_folder`), the log read once for both
 no-folder tests (`loop._newest_install_run`).
+Amended 2026-11-28, §16.301 C3604: the report no longer keeps status's choice NEXT after a completed none in the
+attempt: its Loop line reads it as `setup_report.NO_FOLDER_CHOSEN_NEXT`, install.sh's `--source-local` form, and keeps
+status's words only after a failed or unfinished none or with no install run in the attempt; loop's words unchanged.
 
 **a converter-cache
 serve is counted from `from_cache`** (C3450; lead call 12; makes worse True for a manifest migration and for dropping the row). An Office name's container rejection (bytes not a ZIP at offset 0) shares the
@@ -50977,6 +50984,25 @@ comment above held_sources_clause, which says the report `builds the same items`
 `test_setup_report.py`'s `test_not_live_clauses_docstring_says_a_held_path_reads_home_relative_under_the_home_c3607`
 (the filler's own output for a paused folder under the home and a retired one outside it, read against the
 docstring).
+
+**After a completed none the Loop line says install.sh's choice NEXT** (C3604 with C3688; ruling 241, ruling 227
+standing; `agentsync.setup_report`; dated lines at §16.290 C3241 and §16.297 C3546). Since C3546 status gives a
+completed none its own rule-2 step, `loop.NO_FOLDER_CHOSEN_LOOP_NEXT`, whose later-folder run is agentsync's
+`add-source` and a sync, and `_install_sh_said_no_folder` kept it as status said it (`_CHOSEN_LOOP_OPENER`, C3241),
+while install.sh's closing NEXT for the same run says its own `--source-local` run and a paused folder beside the
+inbox (status's rule 2, swapped) already read install.sh's form: one none, two forms on two reports' Loop lines.
+`_CHOSEN_LOOP_OPENER` is now one more key of the completed-none branch, below the doctor-FAIL guard, so after a
+completed none in the attempt the Loop line reads `NO_FOLDER_CHOSEN_NEXT` with `rerun` the prompt's fixed
+`setup_report.INSTALL_SH`, whatever status said and whatever the config holds; a failed or unfinished none (not a
+key of C3202's branch), a doctor FAIL, a latest install run that is no none and an attempt with no install run keep
+status's words. loop's words and route are unchanged (C3505). Tests: `test_setup_report.py`'s
+`test_a_completed_nones_choice_next_reads_install_shs_source_local_form_c3604_c3688` (inbox-only and paused configs
+byte for byte alike; a failed, an unfinished and a doctor-FAIL none, a first run and a later attempt keep status's
+words), and `test_report_redaction.py`'s
+`test_install_shs_next_and_the_loop_line_say_one_none_alike_c3604_c3688` (one stub `install.sh --no-folder` run's
+install.log fed to the report; completed, status's choice, a paused folder, failed, status [FAIL], status
+time-out, unfinished and no install run) and `test_one_real_no_folder_runs_next_is_the_loop_lines_c2946` (whole
+again, past ` the run is: `).
 
 ### 16.302 Round 49: the installer: every spelling a folder has had registered, a bare path inside a held folder refused, a status held only by the land gate lets the re-run sync, the logs read as the agentsync report reads them with no FIFO waited on, and C2060 waits on the operator's settings step (2026-11-28, wave B13 round 49 lane RB)
 

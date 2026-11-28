@@ -18480,7 +18480,11 @@ facts alone (:func:`_no_folder_cause`), in place of status's skill-missing, rule
 would send the agent to the folder question or the sync loop the prompt forbids after a none."""
 _CHOSEN_LOOP_OPENER = "NEXT: " + NO_FOLDER_CHOSEN
 """status's own rule-2 NEXT after a completed none (lane B's ``loop.NO_FOLDER_CHOSEN_LOOP_NEXT``, B13 round 47
-C3241, ruling 213), which already carries the person's choice: the Loop line keeps it as status says it."""
+C3241, ruling 213), which already carries the person's choice in agentsync's ``add-source`` words. Since B13
+round 49 C3604 with C3688 (ruling 241) the Loop line reads it as install.sh's closing NEXT does, as
+:data:`NO_FOLDER_CHOSEN_NEXT` in the ``--source-local`` form, after a completed none in the attempt whatever
+the config holds; after a failed or unfinished none, or with no install run in the attempt, it is kept as
+status says it. loop's words are unchanged (C3505)."""
 
 
 def _install_sh_said_no_folder(r: _Run, config: Config, found: str) -> str | None:
@@ -18492,8 +18496,11 @@ def _install_sh_said_no_folder(r: _Run, config: Config, found: str) -> str | Non
 
     - :data:`NO_FOLDER_CHOSEN_NEXT` for a run that recorded the person's none and ended clean
       (:attr:`InstallRun.completed_none`), on the skill-missing NEXT of a config with no source but the inbox
-      in any state, or on either no-folder NEXT whatever the config counts (B13 round 45 C2946 with C2801,
-      C2836 and C2932, ruling 192): the Loop line asked for folders the person had declined;
+      in any state, or on either no-folder NEXT or status's own choice NEXT (:data:`_CHOSEN_LOOP_OPENER`)
+      whatever the config counts (B13 round 45 C2946 with C2801, C2836 and C2932, ruling 192; the choice NEXT
+      since B13 round 49 C3604 with C3688, ruling 241): the Loop line asked for folders the person had
+      declined, or named agentsync's ``add-source`` where install.sh's closing NEXT names its
+      ``--source-local`` run;
     - :data:`NO_FOLDER_FIRST_NEXT` for C2605's no-folder first run (exit 2) on such a config, whatever status
       says, as install.sh's created-config branch comes before its loop NEXT (C2802);
     - :data:`NO_FOLDER_NEXT` for any other run that ended 0, on the skill-missing NEXT of such a config;
@@ -18507,14 +18514,19 @@ def _install_sh_said_no_folder(r: _Run, config: Config, found: str) -> str | Non
 
     B13 round 47 ruling 213: after a ``--no-folder`` run that did not complete its none, status's
     skill-missing, rule-2 or no-folder NEXT reads :data:`NO_FOLDER_UNFINISHED_NEXT` (C3202); and status's own
-    choice NEXT after a completed none (:data:`_CHOSEN_LOOP_OPENER`) is kept as it is (C3241).
+    choice NEXT after a completed none (:data:`_CHOSEN_LOOP_OPENER`) was kept as it is (C3241). B13 round 49
+    C3604 with C3688 (ruling 241): that choice NEXT reads :data:`NO_FOLDER_CHOSEN_NEXT` after a completed none
+    in the attempt, below the doctor-FAIL guard, as install.sh's closing NEXT says it; with no install run in
+    the attempt, after a failed or unfinished none (not one of that branch's keys), or over a latest run that
+    is no none, it is kept as status says it.
 
     B13 round 48 C3497 (ruling 227): the C3202 branch runs above the doctor-FAIL guard, a FAIL-led or sign-in
     NEXT kept; status's skill-missing NEXT is replaced even with a doctor [FAIL], since status puts the skill
     ahead of the FAIL fixes (it read `run agentsync sync` after a failed none). The guard's never-with-a-FAIL
     rule stays for the completed-none and bare-run branches."""
-    if found.startswith(_CHOSEN_LOOP_OPENER):  # B13 round 47 C3241: status already said the choice
-        return None
+    # B13 round 49 C3604 with C3688 (ruling 241): status's own choice NEXT, read as install.sh's after a
+    # completed none below, kept as status says it on every other route
+    chosen_next = found.startswith(_CHOSEN_LOOP_OPENER)
     # B13 round 48 C3497 (ruling 227): the latest attempt's runs alone (every run with no attempt), so a
     # failed none of an earlier attempt never speaks for a later one still waiting on its folder answer;
     # every branch below reads the same run, install.sh's last word in this attempt
@@ -18530,8 +18542,10 @@ def _install_sh_said_no_folder(r: _Run, config: Config, found: str) -> str | Non
     if any(tag == "FAIL" for tag, _name, _detail in r.facts.doctor_problems):
         return None
     if latest.chose_no_folder:
-        chosen = (inbox_only and missing) or found.startswith(_NO_FOLDER_OPENERS)
+        chosen = chosen_next or (inbox_only and missing) or found.startswith(_NO_FOLDER_OPENERS)
         return NO_FOLDER_CHOSEN_NEXT if chosen else None
+    if chosen_next:  # over a latest run that is no none: status's words, never a bare run's form
+        return None
     if latest.rc == 0 and found.startswith(_RULE2_OPENER):  # B13 round 46 C3003
         # a local folder by its path too, escaped as step 1's list escapes a row, its braces doubled: the
         # caller formats this line (B13 round 47 C3332); home-relative (`~/...`), as the report's install.out
