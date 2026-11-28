@@ -683,6 +683,68 @@ def test_a_commit_that_landed_before_the_cycle_failed_is_named_with_its_own_step
     assert git(repo, "rev-parse", "published^{commit}").strip() == head
 
 
+@pytest.mark.skipif(os.geteuid() == 0, reason="root writes into a mode-500 folder")
+def test_a_commit_git_refuses_names_gits_own_error_never_the_cut_argv_c3705(
+    initialised: Config, local_source_dir: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """B13 round 49 C3705, ruling 239: with ``.git/refs/heads`` read-only the commit failed, and the CYCLE
+    finding, the NEXT and STATE.md read ``cycle failed: git commit -q --no-verify ... -- :(literal)mirror
+    ...``, the argv cut at 300 characters before git's own error. They read ``git commit failed (128):``
+    and git's last ``fatal:`` line, the home folder as ``~/``, and never a pathspec."""
+    cfg = str(initialised.config_path)
+    repo = initialised.docs_repo
+    assert cli.main(["sync", "--once", "--config", cfg]) == cli.EXIT_OK
+    (local_source_dir / "projects" / "sample.txt").write_text("changed before a refused commit\n")
+    heads = repo / ".git" / "refs" / "heads"
+    capsys.readouterr()
+    heads.chmod(0o500)
+    try:
+        assert cli.main(["sync", "--config", cfg]) == cli.EXIT_FAILED
+    finally:
+        heads.chmod(0o700)
+    out = capsys.readouterr().out.splitlines()
+    state = (repo / "_sync" / "STATE.md").read_text(encoding="utf-8").splitlines()
+    why = "cycle failed: git commit failed (128): fatal: cannot lock ref 'HEAD': Unable to create '~/"
+    [finding] = [x for x in out if x.startswith("  BLOCKING CYCLE -: ")]
+    [next_line] = [x for x in out if x.startswith(loop.NEXT_PREFIX)]
+    [state_next] = [x for x in state if x.startswith(loop.NEXT_PREFIX)]
+    home = str(Path.home())
+    for line in (finding, next_line, state_next):
+        assert why in line, line
+        assert "main.lock': Permission denied" in line, line
+        assert ":(literal)" not in line and home not in line and os.path.realpath(home) not in line, line
+
+
+def test_a_git_failure_reads_its_command_code_and_last_fatal_line_the_traceback_its_argv_c3705() -> None:
+    """B13 round 49 C3705: the CYCLE finding takes ``GitError.brief``, the subcommand, the code and git's last
+    ``fatal:`` or ``error:`` line (else its last line), the home folder as ``~/`` in either spelling, while
+    ``str()`` keeps the whole argv for the logged traceback; any other exception keeps its text."""
+    home = str(Path.home())
+    stderr = (
+        f"warning: x\nfatal: cannot lock ref 'HEAD': Unable to create '{home}/d/.git/refs/heads/main.lock'"
+        "\nhint: retry\n"
+    )
+    exc = GitError(["commit", "-q", "--", ":(literal)mirror"], 128, stderr)
+    want = (
+        "git commit failed (128): fatal: cannot lock ref 'HEAD': Unable to create "
+        "'~/d/.git/refs/heads/main.lock'"
+    )
+    assert cycle_mod._failure_words(exc) == exc.brief() == want
+    assert str(exc).startswith("git commit -q -- :(literal)mirror failed (128): warning: x")
+    real = os.path.realpath(home)
+    assert (
+        GitError(["add"], 1, f"error: {real}/x: denied\nfatal: done\n").brief()
+        == "git add failed (1): fatal: done"
+    )
+    assert (
+        GitError(["add"], 1, f"error: {real}/x: denied\n").brief() == "git add failed (1): error: ~/x: denied"
+    )
+    assert GitError(["tag"], 1, "just words\n\n").brief() == "git tag failed (1): just words"
+    assert GitError(["tag"], 124, "").brief() == "git tag failed (124)"
+    assert cycle_mod._failure_words(ValueError("plain")) == "plain"
+    assert cycle_mod._failure_words(ValueError()) == "ValueError()"
+
+
 def _name_width(lines: Sequence[str]) -> int:
     """The width status pads its check names to, read from its ``[tag] name — detail`` lines."""
     return max(len(m[1]) for ln in lines if (m := re.match(r"\[(?:ok  |FAIL|warn|info)\] (\S+ *) — ", ln)))

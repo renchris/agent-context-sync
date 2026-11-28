@@ -926,6 +926,14 @@ def _rescreen_suffixes(pending: str | None) -> Sequence[str]:
     return _MAIL_SUFFIXES if (pending or "").startswith(_READER_RESCREEN) else _LABEL_CAPABLE
 
 
+def _failure_words(exc: Exception) -> str:
+    """What a cycle's CYCLE finding says of the exception it raised: a git failure's command, code and own
+    error (:meth:`GitError.brief`, B13 round 49 C3705, ruling 239), any other its text."""
+    if isinstance(exc, GitError):
+        return exc.brief()
+    return str(exc) or repr(exc)
+
+
 def _one_line(text: str, limit: int = 300) -> str:
     """``text`` on one line, cut to ``limit`` characters with ``…``; a quoted name that leads it (a rel_path
     given ``!r``) is kept whole, the cut falling after it, so the report's quoted-span pass still finds its
@@ -2947,9 +2955,7 @@ class _Cycle:
                 raise
             log.exception("cycle %d failed", self.run_id)
             self.manifest.discard_pending(self.run_id)
-            self.findings.append(
-                LintFinding("CYCLE", "-", f"cycle failed: {_one_line(str(exc) or repr(exc))}")
-            )
+            self.findings.append(LintFinding("CYCLE", "-", f"cycle failed: {_one_line(_failure_words(exc))}"))
             # its one record, never read from the finding (C3416), and apart from the landed sha: a raise
             # after the commit landed is both (B13 round 49 C3614 with C3642, ruling 239)
             self._cycle_failed = True

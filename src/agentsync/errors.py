@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import os
+from pathlib import Path
+
 
 class AgentSyncError(Exception):
     """Base class for every error agentsync raises on purpose."""
@@ -184,3 +187,29 @@ class GitError(PublishError):
         self.argv = argv
         self.returncode = returncode
         self.stderr = stderr
+
+    def brief(self) -> str:
+        """``git <cmd> failed (<rc>): <why>``, as a sync's CYCLE finding says it: the subcommand alone, never
+        its arguments, and ``why`` git's last ``fatal:`` or ``error:`` line (else its last line), the home
+        folder in it as ``~/`` (B13 round 49 C3705, ruling 239: the finding was ``str(exc)``, whose argv of up
+        to 21 ``:(literal)`` pathspecs was cut at 300 characters before git's own error). ``str()`` keeps the
+        whole argv, for the logged traceback."""
+        cmd = self.argv[0] if self.argv else ""
+        lines = [ln.strip() for ln in self.stderr.splitlines() if ln.strip()]
+        why = next((ln for ln in reversed(lines) if ln.startswith(("fatal:", "error:"))), "")
+        why = _home_shown(why or (lines[-1] if lines else ""))
+        return f"git {cmd} failed ({self.returncode})" + (f": {why}" if why else "")
+
+
+def _home_shown(text: str) -> str:
+    """``text`` with the home folder, as HOME spells it and as its real path, written ``~/`` (B13 round 49
+    C3705)."""
+    try:
+        home = str(Path.home()).rstrip("/")
+    except (RuntimeError, KeyError):
+        return text
+    if not home:
+        return text
+    for spelled in dict.fromkeys((home, os.path.realpath(home))):
+        text = text.replace(spelled + "/", "~/")
+    return text
