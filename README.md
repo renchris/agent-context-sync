@@ -1233,7 +1233,9 @@ folder is synced yet, and in place of `add-source` in a `nothing to draft yet` l
 `install.sh --confirm-install-agent` builds the signed launcher, syncs once and installs two LaunchAgents (a poll
 every 5 minutes and an hourly reconcile). On their first run, macOS asks once for permission for the launcher to read
 OneDrive files; the installer waits up to 3 minutes for it, so give the command a 10-minute timeout (30 minutes
-while the speech helper is not built: its build alone can take up to 20 minutes).
+while the speech helper is not built: its build alone can take up to 20 minutes, and behind a proxy its fetch of
+the library FluidAudio links up to 20 more before that, on a clock of its own, so 50 minutes there; B13 round 49
+C3653, 373a270bd).
 [`docs/deploy/README.md`](docs/deploy/README.md) covers the rest: every installed path, the
 one-time Allow click, the exit codes, what needs IT, and `agentsync offboard`.
 

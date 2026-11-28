@@ -1413,6 +1413,32 @@ def test_the_guides_quantity_word_clause_names_the_set_quantity_end_reads_c3627(
     assert "one period then the line's end after it" not in page
 
 
+def test_both_install_guides_give_a_first_run_behind_a_proxy_install_shs_50_minutes_c3653() -> None:
+    """B13 round 49 C3653, lane E's 373a270bd: the speech seed now runs on its own 20-minute clock before the
+    build's 20, and install.sh's header gives a first run behind a proxy 50 minutes, while both install guides
+    still said 30 for any Mac whose speech helper is not built. Each guide's timeout sentence takes the
+    header's own words, held to install.sh's comment and to the seed's clock in speech.py."""
+    from agentsync.convert import speech as speech_mod  # noqa: PLC0415
+
+    assert speech_mod._SEED_TIMEOUT_S == 1200
+    proxy = (
+        "behind a proxy its fetch of the library FluidAudio links up to 20 more before that, on a clock of"
+        " its own, so 50 minutes there"
+    )
+    header = " ".join(
+        ln.removeprefix("#")
+        for ln in (ROOT / "scripts/install.sh").read_text(encoding="utf-8").splitlines()[:600]
+        if ln.startswith("#")
+    )
+    assert proxy in " ".join(header.split())
+    for rel in ("README.md", "docs/deploy/README.md"):
+        page = " ".join(_page(rel).split())
+        assert (
+            "(30 minutes while the speech helper is not built: its build alone can take up to 20 minutes, and"
+            f" {proxy}; B13 round 49 C3653, 373a270bd)"
+        ) in page, rel
+
+
 def test_c3450s_words_reach_the_manifest_stub_and_the_run_record_c3660() -> None:
     """B13 round 49 C3660 (ruling 243): §16.297's C3450 paragraph said the §16.28 run-record table gains a
     ``cache_served`` row and the ``Manifest.record_cache`` stub its keywords and bool, and neither was
