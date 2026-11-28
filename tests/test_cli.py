@@ -6005,11 +6005,15 @@ _MANIFEST_TABLES = (
     "schema_migrations",
     "tombstones",
 )
+_TABLES_SINCE_W41 = ("run_restores",)
+"""Tables added after W41's measurement (§16.143 counts :data:`_MANIFEST_TABLES` as it was): damaged too
+(B13 round 49 C3714)."""
 
 
 @pytest.mark.parametrize(
     "table, where",
-    [(t, "root") for t in _MANIFEST_TABLES] + [("cache", "last leaf"), ("outputs", "last leaf")],
+    [(t, "root") for t in (*_MANIFEST_TABLES, *_TABLES_SINCE_W41)]
+    + [("cache", "last leaf"), ("outputs", "last leaf")],
 )
 def test_damage_under_any_table_fails_status_and_stops_the_sync(
     initialised: Config,
@@ -6181,6 +6185,7 @@ _MANIFEST_INDEXES = (
     "item_aliases_by_item",
     "sqlite_autoindex_redacted_items_1",
     "sqlite_autoindex_run_changes_1",
+    "sqlite_autoindex_run_restores_1",
 )
 
 

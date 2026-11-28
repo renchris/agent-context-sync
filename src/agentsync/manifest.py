@@ -372,6 +372,12 @@ CREATE TABLE IF NOT EXISTS run_changes (               -- a run's mirror changes
   prev_path  TEXT,
   PRIMARY KEY (run_id, seq)
 );
+CREATE TABLE IF NOT EXISTS run_restores (              -- the mirror pages a run put back after a hand delete
+  run_id     INTEGER NOT NULL,
+  source_id  TEXT NOT NULL,
+  path       TEXT NOT NULL,
+  PRIMARY KEY (run_id, path)
+);
 """
 """Additive table (created on open, no schema-version bump; an older build ignores it).
 
@@ -1522,7 +1528,7 @@ class Manifest:
         if stored < MANIFEST_SCHEMA_VERSION or key_stored != _key_schema_version():
             self._auto_migrate()
             tables = _user_tables(conn)
-        if not {"item_aliases", "redacted_items", "run_changes"} <= tables:
+        if not {"item_aliases", "redacted_items", "run_changes", "run_restores"} <= tables:
             self._ensure_aliases()
         self._ensure_run_changes_flag()
         if "schema_migrations" not in tables:
@@ -3019,14 +3025,38 @@ class Manifest:
         ]
 
     def clear_run_changes(self, up_to_run: int) -> None:
-        """Forget the recorded changes of ``up_to_run`` and every earlier run (their commit landed)."""
+        """Forget the recorded changes and restores of ``up_to_run`` and every earlier run (their commit
+        landed, or this run made none and ended unblocked; C3714)."""
         self._db.execute("DELETE FROM run_changes WHERE run_id <= ?", (up_to_run,))
+        self._db.execute("DELETE FROM run_restores WHERE run_id <= ?", (up_to_run,))
 
     def clear_run_changes_of(self, run_id: int) -> None:
         """Forget the recorded changes of ``run_id`` alone: a crashed run's, once the next run carried them.
         An earlier run the land gate blocked keeps its rows until a commit lands (B13 round 48 C3411, ruling
         224)."""
         self._db.execute("DELETE FROM run_changes WHERE run_id = ?", (run_id,))
+        self._db.execute("DELETE FROM run_restores WHERE run_id = ?", (run_id,))
+
+    def record_run_restores(self, run_id: int, restores: Iterable[tuple[str, str]]) -> None:
+        """Record each ``(source_id, path)`` of a mirror page ``run_id`` put back after a hand delete, so the
+        commit that later lands a blocked or failed run's changes names its restores too: the in-memory note
+        died with the run (B13 round 49 C3714, ruling 236). An additive table, created on open with no
+        schema-version bump (an older build ignores it), apart from ``run_changes``, whose op letters an
+        older build parses; cleared with ``run_changes``."""
+        with self._atomic():
+            self._db.executemany(
+                "INSERT OR IGNORE INTO run_restores (run_id, source_id, path) VALUES (?, ?, ?)",
+                [(run_id, sid, path) for sid, path in restores],
+            )
+
+    def run_restores(self, run_id: int) -> list[tuple[str, str]]:
+        """The ``(source_id, path)`` pages :meth:`record_run_restores` recorded for ``run_id``, by path."""
+        return [
+            (str(r[0]), str(r[1]))
+            for r in self._db.execute(
+                "SELECT source_id, path FROM run_restores WHERE run_id = ? ORDER BY path", (run_id,)
+            ).fetchall()
+        ]
 
     def mark_absent(self, source_id: str, stable_ids: Iterable[str], run_id: int) -> None:
         """Record the first complete pass that did not list these rows (``extra.absent_since_run``).

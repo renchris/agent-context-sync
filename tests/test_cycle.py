@@ -17,6 +17,7 @@ import logging
 import os
 import re
 import shutil
+import sqlite3
 import struct
 import subprocess
 import sys
@@ -1822,6 +1823,127 @@ def test_a_page_a_blocked_run_changed_with_no_cache_copy_is_put_back_from_head_a
     assert b"changed in a blocked run" in _head_bytes(repo, page)
     assert (repo / page).read_bytes() == _head_bytes(repo, page)
     assert _mirror_name_status(repo) == [f"M\t{page}"]
+
+
+_RESTORED_TAIL = "; to drop a page, exclude its source file"
+
+
+def _restore_lines(repo: Path) -> list[str]:
+    return [x for x in git(repo, "log", "-1", "--format=%b").splitlines() if "deleted by hand" in x]
+
+
+def test_a_page_restored_in_a_blocked_run_is_named_in_the_commit_that_lands_it_c3714(
+    sample_config: Config, local_source_dir: Path
+) -> None:
+    """B13 round 49 C3714, ruling 236: a page put back in a run the land gate blocked was noted only in
+    memory, so the commit that later landed that run's changes said nothing of it. Each restore is a row in
+    ``run_restores``, and the landing commit names the blocked run, with no ``Agentsync-Run`` trailer for
+    it."""
+    repo = sample_config.docs_repo
+    for _ in range(3):
+        run(sample_config)
+    hand = _hand_edit(repo)
+    gone = f"mirror/{SID}/projects/sample.docx.md"
+    (repo / gone).unlink()
+    (local_source_dir / "projects" / "sample.txt").write_text("changed in a blocked run\n", encoding="utf-8")
+    blocked = run(sample_config)
+    assert blocked.run_id == 4 and blocked.commit_sha is None and blocked.land_gate_blocked
+    assert (repo / gone).is_file()
+    with Manifest(sample_config.state_paths.db) as man:
+        assert man.run_restores(4) == [(SID, gone)]
+    _undo(repo, hand)
+    report = run(sample_config)
+    assert report.run_id == 5 and report.commit_sha is not None
+    body = git(repo, "log", "-1", "--format=%b").splitlines()
+    assert f"carried from blocked run 4: {SID} 0a 1m 0r 0d" in body, body
+    assert _restore_lines(repo) == [
+        f"{SID}: 1 mirror page deleted by hand was restored in blocked run 4{_RESTORED_TAIL}"
+    ]
+    assert [x for x in body if x.startswith("Agentsync-Run:")] == ["Agentsync-Run: 5"], body
+    with Manifest(sample_config.state_paths.db) as man:
+        assert man.run_restores(4) == []
+
+
+def test_a_restore_in_a_run_with_nothing_to_land_leaves_no_stale_note_c3714(
+    sample_config: Config, local_source_dir: Path
+) -> None:
+    """C3714: a run that puts a page back and ends unblocked with nothing to land makes no commit and no note
+    (the accepted behavior) and clears its restore rows with its changes, so a later landing names none."""
+    repo = sample_config.docs_repo
+    for _ in range(3):
+        run(sample_config)
+    (repo / f"mirror/{SID}/projects/sample.docx.md").unlink()
+    idle = run(sample_config)
+    assert idle.run_id == 4 and idle.commit_sha is None and not idle.land_gate_blocked
+    with Manifest(sample_config.state_paths.db) as man:
+        assert man.run_restores(4) == []
+    (local_source_dir / "projects" / "sample.txt").write_text("changed later\n", encoding="utf-8")
+    report = run(sample_config)
+    assert report.commit_sha is not None
+    assert _restore_lines(repo) == []
+
+
+def test_a_blocked_runs_restore_an_older_build_landed_is_never_named_c3714(
+    sample_config: Config, local_source_dir: Path
+) -> None:
+    """C3714: an older installed build's landing clears ``run_changes`` but not ``run_restores``; the
+    restores are read only for the runs whose changes the landing carries, so no stale note follows."""
+    repo = sample_config.docs_repo
+    for _ in range(3):
+        run(sample_config)
+    hand = _hand_edit(repo)
+    (repo / f"mirror/{SID}/projects/sample.docx.md").unlink()
+    (local_source_dir / "projects" / "sample.txt").write_text("changed in a blocked run\n", encoding="utf-8")
+    blocked = run(sample_config)
+    assert blocked.run_id == 4 and blocked.commit_sha is None
+    _undo(repo, hand)
+    conn = sqlite3.connect(sample_config.state_paths.db)
+    conn.execute("DELETE FROM run_changes")  # what the older build's landing clears
+    conn.commit()
+    conn.close()
+    report = run(sample_config)
+    assert report.commit_sha is not None
+    assert _restore_lines(repo) == []
+
+
+def test_a_page_restored_in_a_run_that_failed_after_the_gate_is_named_under_failed_c3714(
+    sample_config: Config, local_source_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """C3714 with C3444: a run that fails after the put-back (its commit refused) is named under its own
+    cause, ``failed run N``, in the commit that lands its changes."""
+    repo = sample_config.docs_repo
+    run(sample_config)
+    (repo / f"mirror/{SID}/projects/sample.docx.md").unlink()
+    (local_source_dir / "projects" / "sample.txt").write_text("changed in a failed run\n", encoding="utf-8")
+
+    def refuse(*_a: object, **_k: object) -> None:
+        raise OSError("the commit could not be made")
+
+    with monkeypatch.context() as m:
+        m.setattr(cycle_mod.gitops, "commit_cycle", refuse)
+        failed = run(sample_config)
+    assert failed.commit_sha is None and not failed.land_gate_blocked
+    report = run(sample_config)
+    assert report.commit_sha is not None
+    body = git(repo, "log", "-1", "--format=%b").splitlines()
+    assert f"carried from failed run {failed.run_id}: {SID} 0a 1m 0r 0d" in body, body
+    assert _restore_lines(repo) == [
+        f"{SID}: 1 mirror page deleted by hand was restored in failed run {failed.run_id}{_RESTORED_TAIL}"
+    ]
+
+
+def test_the_carried_restore_notes_count_a_page_once_per_line_and_say_each_cause_apart_c3714() -> None:
+    """C3714: one line per cause and source; a page two blocked runs restored is one page on that line."""
+    restores = {
+        4: [("contoso", "a.md"), ("contoso", "b.md")],
+        5: [("contoso", "a.md")],
+        6: [("fabrikam", "c.md")],
+    }
+    causes = {4: "blocked", 5: "blocked", 6: "failed"}
+    assert cycle_mod._carried_restore_notes(restores, causes) == [
+        f"contoso: 2 mirror pages deleted by hand were restored in blocked runs 4-5{_RESTORED_TAIL}",
+        f"fabrikam: 1 mirror page deleted by hand was restored in failed run 6{_RESTORED_TAIL}",
+    ]
 
 
 def test_a_blocked_rename_this_run_continues_counts_its_old_path_once_c3534(

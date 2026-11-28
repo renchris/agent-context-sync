@@ -1904,3 +1904,26 @@ def test_two_first_opens_that_both_miss_the_unit_removed_column_both_open_c2852(
     monkeypatch.setattr(manifest_mod, "_has_column", lambda _c, _t, _col: False)
     with pytest.raises(sqlite3.OperationalError), Manifest(db_path):
         pass
+
+
+def test_an_older_builds_manifest_takes_run_restores_on_open_with_no_schema_bump_c3714(db_path: Path) -> None:
+    """B13 round 49 C3714, ruling 236: ``run_restores`` is an additive table, created on open of a manifest
+    an older build wrote, with no schema-version bump, so that older build still opens the file."""
+    with Manifest(db_path):
+        pass
+    conn = sqlite3.connect(db_path)
+    conn.execute("DROP TABLE run_restores")  # a manifest from before C3714
+    conn.commit()
+    conn.close()
+    with Manifest(db_path) as man:
+        man.record_run_restores(4, [("contoso", "mirror/contoso/a.md")])
+        assert man.run_restores(4) == [("contoso", "mirror/contoso/a.md")]
+        assert MANIFEST_SCHEMA_VERSION == 1
+        assert man.get_meta("manifest_schema_version") == "1"
+        man.clear_run_changes_of(4)
+        assert man.run_restores(4) == []
+    conn = sqlite3.connect(db_path)
+    try:
+        assert manifest_mod.check_not_newer(conn, db_path)[0] == 1
+    finally:
+        conn.close()

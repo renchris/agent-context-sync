@@ -4935,6 +4935,7 @@ class _Cycle:
         for folder in made:
             with contextlib.suppress(OSError):
                 folder.chmod(0o700)
+        restored: list[tuple[str, str]] = []
         for rel in [*back, *(r for r in owned if r not in rest)]:
             path = self.repo / rel
             with contextlib.suppress(OSError):
@@ -4943,6 +4944,7 @@ class _Cycle:
             page = _sidecar_page(rel, lambda p: (self.repo / p).is_file()) or rel
             sid = self._page_source(page)
             self._hand_deleted.setdefault(sid, set()).add(page)
+            restored.append((sid, page))
             if page in rebuilt:
                 how = "rebuilt as its source's current version from the converter cache"
             elif page in behind:
@@ -4955,6 +4957,8 @@ class _Cycle:
             log.warning(
                 "%s: %s was deleted by hand; %s (to drop a page, exclude its source file)", sid, rel, how
             )
+        # durable, so the commit that lands a blocked or failed run names its restores too (C3714)
+        self.manifest.record_run_restores(self.run_id, restored)
 
     def _rebuild_moved_pages(self, owned: Sequence[str]) -> tuple[set[str], set[str]]:
         """``(rebuilt, behind)`` among the pages ``owned`` (files deleted by hand) belong to: a page whose
@@ -5049,6 +5053,9 @@ class _Cycle:
             for sid, n in sorted(by_source.items())
         ]
         notes += _carried_notes(self._carried_through, self._carried_causes)
+        notes += _carried_restore_notes(
+            {run: self.manifest.run_restores(run) for run in self._carried_causes}, self._carried_causes
+        )
         notes += [
             f"{sid}: {plural(len(pages), 'mirror page')} deleted by hand "
             f"{'was' if len(pages) == 1 else 'were'} restored; to drop a page, exclude its source file"
@@ -9033,6 +9040,35 @@ def _carried_notes(
             f"carried from {cause} {run_span(sorted(named))}: {sid} {n[ChangeOp.ADDED]}a "
             f"{n[ChangeOp.MODIFIED]}m {n[ChangeOp.RENAMED]}r {n[ChangeOp.DELETED]}d"
             for sid, (n, named) in sorted(per_source.items())
+        ]
+    return lines
+
+
+def _carried_restore_notes(
+    restores: Mapping[int, Sequence[tuple[str, str]]], causes: Mapping[int, str]
+) -> list[str]:
+    """The commit body's line per cause and source for the pages earlier failed runs put back after a hand
+    delete, ``<source>: 1 mirror page deleted by hand was restored in blocked run 4; ...``: a blocked run
+    never commits, so its restore note died with it (B13 round 49 C3714, ruling 236). ``restores`` is each
+    carried run's recorded ``(source_id, page)`` pairs, read for every run in ``causes`` and never filtered
+    by the kept changes (a restored page is clean against HEAD); the runs are named, never given an
+    ``Agentsync-Run`` trailer (:func:`_carried_notes`' rule). A page restored by two runs of one cause is
+    counted once on that line."""
+    lines: list[str] = []
+    for cause in ("blocked", "failed"):
+        per_source: dict[str, tuple[set[str], set[int]]] = {}
+        for run, pairs in restores.items():
+            if causes.get(run, "failed") != cause:
+                continue
+            for sid, page in pairs:
+                pages, named = per_source.setdefault(sid, (set(), set()))
+                pages.add(page)
+                named.add(run)
+        lines += [
+            f"{sid}: {plural(len(pages), 'mirror page')} deleted by hand "
+            f"{'was' if len(pages) == 1 else 'were'} restored in {cause} {run_span(sorted(named))}; "
+            "to drop a page, exclude its source file"
+            for sid, (pages, named) in sorted(per_source.items())
         ]
     return lines
 

@@ -49411,6 +49411,9 @@ so a staged deletion of a page this sync wrote again is neither put back nor cou
 Amended 2026-11-28, §16.303 C3655: a page a blocked run rewrote and the person deleted is put back as its row's
 current output, rebuilt from the converter cache, not HEAD's older copy; HEAD's copy only when HEAD's bytes hash to
 the row's `page_sha256`, or when the cache cannot rebuild it, the item then set MAYBE_CHANGED.
+Amended 2026-11-28, §16.303 C3714: a run that makes no commit (the land gate blocked it, or it failed after the
+put-back) keeps each restore as a `run_restores` row, and the commit that lands its changes carries the note, naming it
+(`<sid>: N mirror page(s) deleted by hand was/were restored in blocked run(s) <span>; ...`).
 
 **Status FAILs while the land gate's block of the last sync stands** (C3531 with C3457; ruling 223; amends
 §16.292 C3227). After a sync the land gate blocked, `agentsync status` printed the loop's own step (a baseline
@@ -50810,6 +50813,27 @@ source file)`. Tests: `tests/test_cycle.py::test_a_page_a_blocked_run_changed_an
 (now asserting the new text, the subject, the carried note and `M`),
 `::test_a_page_a_blocked_run_changed_with_no_cache_copy_is_put_back_from_head_and_fetched_again_c3655`,
 `tests/test_gitops.py::test_head_blob_sha256s_hashes_heads_own_bytes_of_each_file_it_holds_c3655`.
+
+**A page put back in a run that made no commit is named in the commit that lands that run** (C3714; ruling 236;
+amends §16.297 C3534's "noted in the commit body per source"). A run the land gate blocked, or one that failed after
+the put-back, kept its restore note only in memory (`Cycle._hand_deleted`), so the commit that later landed its
+changes said `carried from blocked run N` and nothing of the page put back. `Cycle._put_back_deleted_pages` now also
+writes each restore, `(run_id, source_id, path)`, to `run_restores`, an additive table created on open with no
+`MANIFEST_SCHEMA_VERSION` bump (an older build ignores it) and apart from `run_changes`, whose op letters an older
+build parses; `Manifest.clear_run_changes` and `clear_run_changes_of` clear it with `run_changes`, so a run that puts
+a page back and ends unblocked with nothing to land still makes no note. `Cycle._commit` reads the restores of the runs
+`Manifest.failed_runs_by_cause` names (those whose changes the commit carries, never filtered by the kept rows, since
+a restored page is clean against HEAD; a landing by an older build clears those runs' changes, so their restores are
+never named later) and `_carried_restore_notes` adds one line per cause and source, `<sid>: N mirror page(s) deleted
+by hand was/were restored in blocked run(s) <span>; to drop a page, exclude its source file` (`failed` for a run that
+failed otherwise), a page counted once per line, the runs named with no `Agentsync-Run` trailer; this run's own note
+is unchanged. Tests:
+`tests/test_cycle.py::test_a_page_restored_in_a_blocked_run_is_named_in_the_commit_that_lands_it_c3714`,
+`::test_a_restore_in_a_run_with_nothing_to_land_leaves_no_stale_note_c3714`,
+`::test_a_blocked_runs_restore_an_older_build_landed_is_never_named_c3714`,
+`::test_a_page_restored_in_a_run_that_failed_after_the_gate_is_named_under_failed_c3714`,
+`::test_the_carried_restore_notes_count_a_page_once_per_line_and_say_each_cause_apart_c3714`,
+`tests/test_manifest.py::test_an_older_builds_manifest_takes_run_restores_on_open_with_no_schema_bump_c3714`.
 
 **init reads a config it cannot reach as add-source does** (C3701; ruling 237; turn, data integrity). `_cmd_init`
 decided a fresh config by `exists()`, which raises in a folder this account cannot search, so an AGENTSYNC_CONFIG there
