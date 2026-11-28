@@ -47996,6 +47996,9 @@ Step 2 over a paused folder prints `already configured: source ... (local, pause
 `test_install_oneshot.py::test_step_2_over_a_paused_folder_says_already_configured_and_the_held_clause_c3269` and
 `test_both_held_folder_readers_read_as_the_loader_does_c3003`,
 `test_report_redaction.py::test_both_reports_cut_a_folder_step_1_marked_paused_or_retired_c3332`.
+Amended 2026-11-28, §16.301 C3607: setup_report._install_sh_said_no_folder's items are the same but home-relative
+under this home (`~/...`, since C3504) where held_sources_clause writes the path absolute, so the two agree byte for
+byte outside the home and, under it, once the report's home cut has run (ruling 241).
 
 **Step 2's nothing-to-draft NEXT names its own `--source-local` run** (C3206; makes worse True for changing loop.py's
 words; amends ruling 191's NEXT, dated line at §16.281). With EXIT_RC 0 and no `--no-folder`, the `(`
@@ -50954,6 +50957,17 @@ names both reasons with their constants. Tests: `test_setup_report.py`'s
 forms; a bare run, a `--cwd` folder named like the option, the option's word as `--launcher`'s value and an escaped
 blank), the C3508 tests' `--source-local` route and a v45 `--source-local` row in the C3512 Summary, attempt line,
 issue link and Items test; `test_deploy_pack.py` holds the guide's words.
+
+**NOT_LIVE_CLAUSE's docstring says a held path reads home-relative under the home** (C3607; ruling 241;
+`agentsync.setup_report`; dated line at §16.291 C3332). The docstring still said each local folder's ` at <path>`
+is its path as load_config holds it, `install.sh's held_sources_clause, byte for byte`, but since C3504 the
+report's filler writes a path under the home as `~/...` (`_home_tilde`) while install.sh writes it absolute. The
+docstring, edited in place, says install.sh writes the absolute path, the report the home-relative one under the
+home, the two agreeing byte for byte outside it and, under it, once the report's home cut has run. install.sh's
+comment above held_sources_clause, which says the report `builds the same items`, is lane RB's (§16.302). Test:
+`test_setup_report.py`'s `test_not_live_clauses_docstring_says_a_held_path_reads_home_relative_under_the_home_c3607`
+(the filler's own output for a paused folder under the home and a retired one outside it, read against the
+docstring).
 
 ### 16.302 Round 49: the installer: every spelling a folder has had registered, a bare path inside a held folder refused, a status held only by the land gate lets the re-run sync, the logs read as the agentsync report reads them with no FIFO waited on, and C2060 waits on the operator's settings step (2026-11-28, wave B13 round 49 lane RB)
 

@@ -18455,8 +18455,10 @@ NOT_LIVE_CLAUSE = (
 """install.sh's clause after :data:`NO_FOLDER_NEXT` naming each folder sources.toml holds that is not live, as
 ``<id> (paused)`` or ``<id> (retired)`` in config order, joined by ``, `` (B13 round 46 C3003, amending ruling
 191): the one copy of its words. Since B13 round 47 C3332 a local folder's item ends `` at <path>``, its
-path as load_config holds it, escaped as step 1's list escapes a row (install.sh's held_sources_clause, byte
-for byte)."""
+path as load_config holds it (install.sh's held_sources_clause writes the same absolute path), escaped as step
+1's list escapes a row. Since B13 round 48 C3504 (ruling 221) a path under this home reads home-relative here
+(``~/...``, :func:`_home_tilde`) where install.sh writes it absolute, so the two agree byte for byte outside
+the home and, under it, once the report's home cut has run (B13 round 49 C3607, ruling 241)."""
 _NOT_LIVE_OPENER = NOT_LIVE_CLAUSE.split("{folders}", 1)[0]
 """``; not live: ``, :data:`NOT_LIVE_CLAUSE`'s opener: :func:`_loop_line` runs :func:`loop_next_text` only on
 the text before it, so each held folder's path stays whole and home-relative (``~/...``), cut only by the

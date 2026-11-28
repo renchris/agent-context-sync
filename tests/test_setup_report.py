@@ -31343,6 +31343,53 @@ def test_the_loop_line_shows_a_held_folders_path_as_the_install_out_excerpt_does
     assert str(home) not in loop and "/Users/" not in loop, loop
 
 
+def test_not_live_clauses_docstring_says_a_held_path_reads_home_relative_under_the_home_c3607(
+    fake_mac: dict[str, Path], tmp_path: Path
+) -> None:
+    """B13 round 49 C3607 (ruling 241): NOT_LIVE_CLAUSE's docstring said each local folder's ` at <path>` is
+    its path as load_config holds it, `install.sh's held_sources_clause, byte for byte`, but since C3504 the
+    filler (:func:`_install_sh_said_no_folder`) writes a path under the home as `~/...` while install.sh
+    writes it absolute. The docstring says what the filler does, read against the filler's own output for a
+    paused folder under the home and a retired one outside it."""
+    home = Path.home()
+    inside, outside = home / "Kestrel Plans", tmp_path / "Zephyr Out"
+    assert not outside.is_relative_to(home), outside
+    cfg = fake_mac["config"]
+    cfg.write_text(
+        default_config_text()
+        + inbox_source_table("inbox", home / "agent-context" / "inbox")
+        + local_source_table("kestrel", inside).replace('kind = "local"', 'kind = "local"\nstate = "paused"')
+        + local_source_table("zephyr", outside).replace(
+            'kind = "local"', 'kind = "local"\nstate = "retired"\nretired_reason = "made-up"'
+        ),
+        encoding="utf-8",
+    )
+    run = "2026-11-25T10:00:00Z run=20261125T100000Z-7"
+    (fake_mac["setup"] / "install.log").write_text(
+        f"{run} start install.sh compat=43 commit=0123456789ab kind=checkout source=- args=\n"
+        f"{run} end rc=0\n",
+        encoding="utf-8",
+    )
+    rule2 = "NEXT: no folder is synced yet: ask the operator which folders to sync (made up)"
+    r = setup_report._Run(cfg, setup_report.ReportHooks(loop_next=lambda _config: [rule2]), 60.0)
+    said = setup_report._install_sh_said_no_folder(r, load_config(cfg), rule2)
+    assert said is not None
+    assert f"kestrel (paused) at ~/{inside.name}, zephyr (retired) at {outside}: " in said, said
+    tree = ast.parse(inspect.getsource(setup_report))
+    body = tree.body
+    [i] = [
+        n
+        for n, node in enumerate(body)
+        if isinstance(node, ast.Assign) and [ast.unparse(t) for t in node.targets] == ["NOT_LIVE_CLAUSE"]
+    ]
+    doc_node = body[i + 1]
+    assert isinstance(doc_node, ast.Expr) and isinstance(doc_node.value, ast.Constant), doc_node
+    doc = " ".join(str(doc_node.value.value).split())
+    assert "(install.sh's held_sources_clause, byte for byte)" not in doc, doc  # the false claim
+    assert "a path under this home reads home-relative here (``~/...``" in doc, doc
+    assert "where install.sh writes it absolute" in doc and "byte for byte outside the home" in doc, doc
+
+
 @pytest.mark.parametrize("mac", ["synced", "new"])
 def test_the_expected_turns_name_step_3s_at_most_folder_question_c3029(
     fake_mac: dict[str, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mac: str
