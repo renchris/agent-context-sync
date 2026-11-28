@@ -51311,6 +51311,19 @@ guarding the writers alone). Tests:
 `tests/test_install_oneshot.py::test_the_shell_report_reads_no_refused_log_and_names_each_one_not_read_c3635_c3603_c3706`,
 `::test_no_writer_or_reader_of_a_log_waits_on_a_fifo_c3700_c3610_c3667`.
 
+**A provider folder this account cannot read gets its own exit 3** (C3684; ruling 237). A provider folder, or
+~/Library/CloudStorage itself, at mode 000 fell to the empty branch's `sign in to OneDrive` NEXT. list_folders keys
+a new `unreadable` list on the folder itself being refused (`[ -r ] && [ -x ]` false, or find's last line `find:
+<path>: Permission denied`; for CloudStorage, `ls`'s Permission denied), never on a subfolder, which lists as
+before. With nothing listed it ends 3, note `unreadable` (`--json` reason `unreadable`): `NEXT: <path> cannot be
+read by this account (Permission denied: its owner or permissions refuse it; not a sign-in and not a macOS privacy
+setting): giving this account read access to that folder (Finder > Get Info > Sharing & Permissions, or its owner
+and mode) is the person's, not the agent's, then re-run: ...`; a synced Mac's NEXT names it in its `no folder to
+add is listed` bracket, and beside a readable provider the list ends 0 with `; <path> could not be read by this
+account (Permission denied), so its folders are not listed`. setup_report's `_LIST_FOLDERS_NOTE_WORDS` and
+`_LIST_STOPS` take the note. Test:
+`tests/test_install_list.py::test_a_provider_folder_this_account_cannot_read_gets_its_own_exit_3_c3684`.
+
 
 ### 16.303 Round 49: a mirror page put back from the copy the run owns, a blocked or failed run stored whole with every finding and its command, git's own error, the person's entries answered in one set of words, and a cache serve counted only across runs (2026-11-28, wave B13 round 49 lane B)
 

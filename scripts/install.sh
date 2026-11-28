@@ -2185,6 +2185,7 @@ reason_for_list() { # NOTE_WORD
 	tcc-pending) printf 'tcc_pending' ;;
 	not-signed-in) printf 'not_signed_in' ;;
 	no-folders) printf 'no_folders' ;;
+	unreadable) printf 'unreadable' ;; # B13 round 49 C3684
 	esac
 }
 # VALUE as one JSON string, its quotes included and no newline: no jq or python3 before the install. Byte by byte
@@ -12167,12 +12168,17 @@ list_folders() {
 	local heldin="" # how many of them are inside a held folder (C3506), empty for none
 	local TWIN_DEADLINE="" # list_twins' bound, set to deadline's only once a provider was denied or asked (C1464)
 	local line missing=0 gone=0 gonepaths="" others=0 other="" libs=0 libpaths="" apps="" tokens="" tok="" stuck=0 more=""
+	local unreadable="" unread_next="" # B13 round 49 C3684: the provider folders this account cannot read
 	local sn them ungone first one mirror pages vback=0 vother=0 vpaths="" vreal="" vplain="" vtail="" vlog="" cerr="" ctail="" clog="" stail="" crole="" clink="" cunread="" lwhat="" lfix="" lfact="" lown="" chbmode="" cshort="" cmis="" cmisread="" sfix="" cside="" codd="" fnoun="" stopsat="" chold="" ccut="" rcut="" rrc=0 rt0=0"" rtail="" cfg_abs=""
 	step_start list-folders
 	tmp="$(tmp_make -d)"
 	: >"$tmp/list0"
 	if [ -d "$cs" ] && ! ls "$cs" >/dev/null 2>"$tmp/err"; then
-		grep -q 'Operation not permitted' "$tmp/err" && denied="OneDrive"
+		if grep -q 'Operation not permitted' "$tmp/err"; then
+			denied="OneDrive"
+		elif grep -q 'Permission denied' "$tmp/err"; then
+			unreadable="$(list_name "$cs")" # its mode or owner, never a sign-in (B13 round 49 C3684)
+		fi
 	fi
 	for e in "$cs"/*; do
 		[ -d "$e" ] || continue
@@ -12194,10 +12200,21 @@ list_folders() {
 			case ", $denied," in *", $label,"*) ;; *) denied="${denied:+$denied, }$label" ;; esac
 		elif [ "$rc" -eq 143 ]; then
 			case ", $asking," in *", $label,"*) ;; *) asking="${asking:+$asking, }$label" ;; esac
-		elif [ -s "$tmp/err" ]; then
-			warn "listing $e: $(tail -1 "$tmp/err")"
+		else
+			# B13 round 49 ruling 237 (C3684): the provider folder itself refused by its mode or owner, which
+			# the empty branch read as a sign-in; a subfolder it cannot read lists as before
+			if ! { [ -r "$e" ] && [ -x "$e" ]; } || [ "$(tail -1 "$tmp/err")" = "find: $e: Permission denied" ]; then
+				unreadable="${unreadable:+$unreadable, }$(list_name "$e")"
+			fi
+			[ ! -s "$tmp/err" ] || warn "listing $e: $(tail -1 "$tmp/err")"
 		fi
 	done
+	if [ -n "$unreadable" ]; then
+		case "$unreadable" in
+		*", "*) unread_next="$unreadable cannot be read by this account (Permission denied: their owner or permissions refuse them; not a sign-in and not a macOS privacy setting): giving this account read access to those folders (Finder > Get Info > Sharing & Permissions, or their owner and mode) is the person's, not the agent's" ;;
+		*) unread_next="$unreadable cannot be read by this account (Permission denied: its owner or permissions refuse it; not a sign-in and not a macOS privacy setting): giving this account read access to that folder (Finder > Get Info > Sharing & Permissions, or its owner and mode) is the person's, not the agent's" ;;
+		esac
+	fi
 	LC_ALL=C tr '\n\000' '\036\n' <"$tmp/list0" >"$tmp/list" # one folder a line, a newline in it as RS
 	total="$(wc -l <"$tmp/list" | tr -d ' ')"
 	case "$LIST_MAX" in '') ;; all) max="$total" ;; *) max="$LIST_MAX" ;; esac
@@ -12725,6 +12742,9 @@ list_folders() {
 		# Before the two exits 3: with nothing listed this Mac is still set up, and the same run keeps it.
 		if [ "$providers" -eq 0 ]; then
 			NEXT_MSG="this Mac already syncs $sn, and a re-run keeps $them: run $SELF (no folder to add is listed: OneDrive is not signed in on this Mac)"
+			[ -z "$unread_next" ] || NEXT_MSG="this Mac already syncs $sn, and a re-run keeps $them: run $SELF (no folder to add is listed: $unread_next)"
+		elif [ "$total" -eq 0 ] && [ -n "$unread_next" ]; then
+			NEXT_MSG="this Mac already syncs $sn, and a re-run keeps $them: run $SELF (no folder to add is listed: $unread_next)"
 		elif [ "$total" -eq 0 ]; then
 			NEXT_MSG="this Mac already syncs $sn, and a re-run keeps $them: run $SELF (no folder to add is listed: no folders are synced yet in $cs)"
 		else
@@ -12761,9 +12781,14 @@ list_folders() {
 			NEXT_MSG="$NEXT_MSG; $libs of them are not on disk because their SharePoint libraries are not synced on this Mac (each organization's OneDrive folder is there): $libpaths. Step 2's status fails on each and names the fix (sync each SharePoint library to this Mac with Sync on its SharePoint page, or fix its [[source]] path in $CONFIG), so step 2 runs no first sync until then; a sync still mirrors the folders that are there"
 		fi
 		NEXT_MSG="$NEXT_MSG$heldtail$vtail$ctail"
+		[ -z "$unreadable" ] || [ "$total" -eq 0 ] || NEXT_MSG="$NEXT_MSG; $unreadable could not be read by this account (Permission denied), so its folders are not listed" # C3684
 		gone=$((gone + others + libs))
 		[ "$gone" -eq 0 ] || more=" gone=$gone"
 		step_end "done" 0 "listed-$total synced=$synced$more$vlog$clog"
+	elif [ "$total" -eq 0 ] && [ -n "$unread_next" ]; then
+		rc=3
+		NEXT_MSG="$unread_next, then re-run: $RERUN$heldtail$kept"
+		step_end failed "$rc" "unreadable${synced:+ synced=$synced}$unread"
 	elif [ "$providers" -eq 0 ]; then
 		rc=3
 		# the held clause in every branch that prints a held row, before $kept, the exit-0 order unchanged (B13 round
@@ -12782,6 +12807,7 @@ list_folders() {
 		step_end "done" 0 "listed-$total$unread"
 	else
 		NEXT_MSG="choose the folders to sync from the list above (project folders rather than a whole library), then run: $SELF --source-local '<folder>' (one --source-local per folder)$heldtail$vtail$ctail$kept"
+		[ -z "$unreadable" ] || [ "$total" -eq 0 ] || NEXT_MSG="$NEXT_MSG; $unreadable could not be read by this account (Permission denied), so its folders are not listed" # C3684
 		step_end "done" 0 "listed-$total${synced:+ synced=$synced}$unread$vlog$clog"
 	fi
 	NEXT_MSG="$NEXT_MSG$rtail" # every branch: step 2 refuses the setting whatever the list found (C2816)

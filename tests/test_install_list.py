@@ -362,6 +362,50 @@ def test_a_folder_inside_a_held_one_is_refused_by_its_plain_path_c3664_c3683(
     assert open_.returncode == 0 and "usage error" not in open_.stderr, open_.stdout + open_.stderr
 
 
+@pytest.mark.parametrize("case", ["provider", "cloudstorage", "subfolder", "second"])
+def test_a_provider_folder_this_account_cannot_read_gets_its_own_exit_3_c3684(
+    env: dict[str, str],  # noqa: F811
+    case: str,
+) -> None:
+    """B13 round 49 ruling 237 (C3684): a provider folder (or ~/Library/CloudStorage itself) at mode 000 got
+    the empty branch's `sign in to OneDrive` NEXT, a sign-in that fixes nothing. It gets its own exit-3
+    `unreadable` branch naming read access as the person's fix, never a sign-in or a privacy setting; a
+    subfolder it cannot read lists as before, and beside a readable provider the list ends 0 with a clause
+    naming the folder it could not read."""
+    cs = _cloud(env)
+    lib = cs / "OneDrive-Contoso"
+    (lib / "Alpha" / "Sub").mkdir(parents=True)
+    if case == "second":
+        (cs / "OneDrive-Personal" / "Beta").mkdir(parents=True)
+    shut = {"provider": lib, "cloudstorage": cs, "subfolder": lib / "Alpha" / "Sub", "second": lib}[case]
+    shut.chmod(0)
+    try:
+        cp = install_sh(env, "--list-folders")
+        js = install_sh(env, "--list-folders", "--json")
+    finally:
+        shut.chmod(0o755)
+    nxt = _next_line(cp)
+    if case == "subfolder":
+        assert cp.returncode == 0 and f"{lib}/Alpha" in cp.stdout.splitlines(), cp.stdout + cp.stderr
+        assert "cannot be read by this account" not in nxt, nxt
+        return
+    if case == "second":
+        assert cp.returncode == 0 and f"{cs}/OneDrive-Personal/Beta" in cp.stdout.splitlines(), cp.stdout
+        assert (
+            f"; {lib} could not be read by this account (Permission denied), so its folders are not listed"
+            in (nxt)
+        ), nxt
+        return
+    assert cp.returncode == 3, cp.stdout + cp.stderr
+    assert nxt.startswith(f"NEXT: {shut} cannot be read by this account (Permission denied: its owner"), nxt
+    assert "giving this account read access to that folder" in nxt and "the person's, not the agent's" in nxt
+    assert "sign in" not in nxt and "System Settings" not in nxt, nxt
+    assert install_log(env)[-2].endswith(" rc=3 result=failed note=unreadable"), install_log(env)
+    doc = json.loads(js.stdout or js.stderr or "{}")
+    assert doc.get("reason") == "unreadable", js.stdout + js.stderr
+    assert setup_report._LIST_FOLDERS_NOTE_WORDS["unreadable"] and setup_report._LIST_STOPS["unreadable"]
+
+
 @pytest.mark.parametrize("state", ["paused", "retired"])
 def test_an_escaped_held_row_takes_the_kept_escaped_mark_and_the_held_refusal_c3426(
     env: dict[str, str],  # noqa: F811

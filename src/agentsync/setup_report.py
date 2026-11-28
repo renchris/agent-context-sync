@@ -8239,6 +8239,8 @@ _LIST_FOLDERS_NOTE_WORDS = {
     "denied": "this terminal app was denied access to the folders",
     "tcc-pending": "macOS is asking whether this terminal app may read the folders",
     "no-folders": "no folders are synced yet in CloudStorage",
+    # B13 round 49 ruling 237 (C3684): a provider folder or CloudStorage itself this account cannot read
+    "unreadable": "a provider folder this account cannot read (Permission denied)",
 }
 """install.log's list-folders notes with no number -> the report's words (B13 round 12 N4). A sign-in exit's
 note is worded by its own branch in the Installer row (:func:`_signed_out`, B13 round 13 O1), never here."""
@@ -15165,6 +15167,7 @@ def _stopped_before_the_list(att: Attempt, runs: Sequence[InstallRun]) -> bool:
 _LIST_STOPS = {
     "not-signed-in": "OneDrive is not signed in",  # worded from its list's apps= (_list_stop_words)
     "no-folders": "no folders are synced yet",
+    "unreadable": "a provider folder this account cannot read",  # B13 round 49 ruling 237 (C3684)
     "denied": "",
     "tcc-pending": "",
 }
