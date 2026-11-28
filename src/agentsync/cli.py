@@ -1680,12 +1680,28 @@ def _add_folder_hint() -> str:
     return f"; run {loop.BIN} add-source <folder>"
 
 
+def _config_absent(cfg_path: Path) -> bool:
+    """True only when ``lstat`` finds nothing at the config's name, so init and add-source write the
+    template only there (B13 round 48 C3469, round 49 C3701, ruling 237). ``exists()`` follows a link and
+    raises in a folder this account cannot search, so a looping link was written over and an unsearchable
+    AGENTSYNC_CONFIG folder gave a traceback; any other answer (an entry, a refused search, a parent that is
+    not a folder) is load_config's to word, with exit 78."""
+    try:
+        os.lstat(cfg_path)
+    except FileNotFoundError:
+        return True
+    except OSError:  # an unsearchable or not-a-folder parent: load_config words its own error
+        return False
+    return False
+
+
 def _cmd_init(args: argparse.Namespace) -> int:
     """Hidden since KISS K14 (add-source does the same and adds a folder): idempotent, no options."""
     cfg_path = expand(args.config or default_config_path())
-    if cfg_path.exists():
+    if not _config_absent(cfg_path):
         # loaded first: a config that fails to load is named by its error, never announced as in use
-        # (B13 round 11 M26)
+        # (B13 round 11 M26); a config in a folder this account cannot search, or a looping or dangling
+        # link, is load_config's own `cannot read` refusal, exit 78, never written over (B13 round 49 C3701)
         config = load_config(cfg_path)
         _out(f"using existing {cfg_path}")
     else:
@@ -1774,14 +1790,7 @@ def _cmd_add_source(args: argparse.Namespace) -> int:
     ruling 225: ``exists()`` follows the link, so add-source replaced a looping link with a new file and a
     link into a folder it could not search raised a traceback)."""
     cfg_path = expand(args.config or default_config_path())
-    try:
-        os.lstat(cfg_path)
-    except FileNotFoundError:
-        fresh = True
-    except OSError:  # an unsearchable or not-a-folder parent: load_config words its own error
-        fresh = False
-    else:
-        fresh = False
+    fresh = _config_absent(cfg_path)
     template = default_config_text()
     # A broken sources.toml exits 78 before anything is written; a missing one is checked as the template.
     config = parse_config(template, config_path=cfg_path) if fresh else load_config(cfg_path)

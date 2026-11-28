@@ -10421,6 +10421,7 @@ def test_status_sync_and_add_source_never_write_over_a_config_link_they_cannot_r
             ["status", "--config", str(cfg)],
             ["sync", "--config", str(cfg)],
             ["add-source", str(local_source_dir), "--config", str(cfg)],
+            ["init", "--config", str(cfg)],  # B13 round 49 C3701: init takes the same lstat check
         ):
             capsys.readouterr()
             rc = cli.main(argv)
@@ -10576,6 +10577,42 @@ def test_a_sync_stop_never_waits_on_or_writes_into_a_log_that_is_not_a_file_ruli
         stops.unlink()
     cli._record_sync_stop(args, said, initialised.state_paths.lock)
     assert " sync-stop file=" in stops.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("verb", ["init", "add-source"])
+def test_init_and_add_source_refuse_a_config_in_a_folder_they_cannot_search_c3701(
+    tmp_path: Path, local_source_dir: Path, verb: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """B13 round 49 C3701 (turn; ruling 237): init decided a fresh config by ``exists()``, which raises in a
+    folder this account cannot search, so an AGENTSYNC_CONFIG there gave `This is a bug in agentsync`. init
+    and add-source now share one lstat check (``cli._config_absent``): both exit 78 with load_config's own
+    `cannot read` words, as status and sync do, and write nothing."""
+    if os.geteuid() == 0:
+        pytest.skip("root searches a mode-000 folder")
+    locked = tmp_path / "locked"
+    locked.mkdir()
+    cfg = locked / "sources.toml"
+    cfg.write_text("", encoding="utf-8")
+    argv = ["init", "--config", str(cfg)]
+    if verb == "add-source":
+        argv = ["add-source", str(local_source_dir), "--config", str(cfg)]
+    locked.chmod(0)
+    try:
+        capsys.readouterr()
+        rc = cli.main(argv)
+        out, err = capsys.readouterr()
+        statuses = []
+        for other in (["status", "--config", str(cfg)], ["sync", "--config", str(cfg)]):
+            statuses.append(cli.main(other))
+        other_err = capsys.readouterr().err
+    finally:
+        locked.chmod(0o700)
+    assert rc == cli.EXIT_CONFIG, (rc, out, err)
+    assert f"{cfg}: cannot read: " in err and "Permission denied" in err, err
+    assert "bug in agentsync" not in err + out, err
+    assert statuses == [cli.EXIT_CONFIG, cli.EXIT_CONFIG]
+    assert f"{cfg}: cannot read: " in other_err  # the same words every reader gives
+    assert cfg.read_text(encoding="utf-8") == ""  # nothing written
 
 
 def test_a_sync_over_a_corrupt_heartbeat_warns_of_it_once_c3004(
