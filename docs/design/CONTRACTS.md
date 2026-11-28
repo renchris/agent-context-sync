@@ -50800,7 +50800,36 @@ reason, an impact and tests that a scan of tests/ finds.
 
 ### 16.301 Round 49: the report: every line a sync or install.sh prints cut in each form it takes, a configured name in every spelling its value can hold, an unread friction log called not read, each route decided once from the run's own record, and serves counted as serves (2026-11-28, wave B13 round 49 lane RA)
 
-Reserved for round 49 lane RA of B13 (`docs/plans/bring-back-ocr.md`, "B13 round 49").
+Round 49 lane RA of B13 (`docs/plans/bring-back-ocr.md`, "B13 round 49"): the agentsync report's halves of rulings
+232, 237, 240, 241 and 243, and the report items C3677, C3693 and C3723. A dated line this round writes in another
+section reads `Amended <date>, §16.301 C<n>: ...`.
+
+**A configured name's safe_text spelling is cut fuzzily, and its LF or CR reads as a blank** (C3669 with C3703;
+ruling 232, ruling 217 standing; makes worse True for both finders' fixes; privacy; `agentsync.setup_report`).
+safe_text drops U+0085, U+2028 and U+2029, so `Kestrel<U+2028>Plans` shows as `KestrelPlans`, which
+`_alias_escaped` aliased as written only: `Kestrel Plans`, `kestrel-plans`, `kestrel_plans` and `KESTREL PLANS`
+printed in clear where the shell report, whose esc_alias tail gives that spelling the name's own flag, cut each. And
+`Juniper\nLedger` was one token, its LF no separator, so `Juniper Ledger`, `JuniperLedger` and `juniper_ledger`
+printed in clear where install.sh's tbasic reads a TOML `\n` or `\r` as a blank. `_alias_escaped` takes `kind` and
+`fuzzy`, how each caller registered the name (a CloudStorage component, a library, a project value, a vanished
+root's, a logged folder, a listed row), and registers two more spellings through `Redactor.add(..., of=target)`
+under the value's own number, which keeps add's report-word, joined and short-word guards: a fuzzy name's safe_text
+spelling, fuzzily (C3669), and a value holding an LF or CR read with each as one blank, fuzzy unless it holds a `/`
+(C3703). The word guard before them is the shell's: a safe_text spelling with no blank, `_` or `-` that is a generic
+folder or product word adds nothing and the report stays public, and one that is a report word adds nothing and
+makes it private only (`Ho<U+2028>Me` shows as `HoMe`, so `home` stays), where it fired only for a one-token
+spelling. There is no raw LF-as-nothing alias, which cut a folder `Set\nup`'s `## Setup report` to `## <folder-1>
+report`; the joined spelling is the fuzzy reading's. `report_cuts`' separators gain no LF, CR, U+0085, U+2028 or
+U+2029, so no match spans two lines. A name whose word after the break starts lowercase (`kestrel<U+2028>plans`)
+still prints `kestrel plans` in clear in both reports; closing it splits at the breaks in `_tokens`, `_norm` and
+install.sh's fuzzy() and fuzzy_flag together. Tests: `test_report_redaction.py`'s
+`test_a_line_break_names_shown_spelling_is_cut_fuzzily_under_its_number_c3669`,
+`test_both_reports_cut_a_name_with_a_line_break_in_every_spelling_c3669` (a configured and a listed-only folder,
+U+0085, U+2028 and U+2029, both locales, six spellings each, shell == python),
+`test_both_reports_keep_home_of_a_line_break_folder_ho_me_and_go_private_c3669`,
+`test_a_folders_lf_or_cr_reads_as_a_blank_under_its_number_c3703` (LF, CR and CRLF; `Set\nup` keeps `## Setup
+report`; no separator is a line break), `test_both_reports_cut_an_unloaded_configs_lf_folder_alike_c3703`
+(rehearsal q217a's shape) and `test_both_reports_cut_a_cloud_folder_with_an_lf_alike_c3703`.
 
 ### 16.302 Round 49: the installer: every spelling a folder has had registered, a bare path inside a held folder refused, a status held only by the land gate lets the re-run sync, the logs read as the agentsync report reads them with no FIFO waited on, and C2060 waits on the operator's settings step (2026-11-28, wave B13 round 49 lane RB)
 

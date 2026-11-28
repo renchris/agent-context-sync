@@ -2430,6 +2430,158 @@ def test_both_reports_cut_a_name_with_a_nonascii_blank_in_every_spelling_c3405(
         assert lines == python and shell_private == python_private, list(zip(lines, python, strict=True))
 
 
+def _c3669_spellings(first: str, second: str, brk: str) -> list[str]:
+    """A two-word name's six spellings an agent writes, the second word after a line break in the folder's
+    own name: an ASCII blank, the slug, joined, as written, the underscore form and in capitals."""
+    return [
+        *_c3405_spellings(first, second, brk),
+        f"{first.upper()} {second.upper()} loud",
+    ]
+
+
+@pytest.mark.parametrize("brk", _C3405_LINE_BREAKS, ids=[f"U+{ord(c):04X}" for c in _C3405_LINE_BREAKS])
+def test_a_line_break_names_shown_spelling_is_cut_fuzzily_under_its_number_c3669(brk: str) -> None:
+    """B13 round 49 C3669 (ruling 232; privacy): safe_text drops U+0085, U+2028 and U+2029, so
+    ``Kestrel<break>Plans`` shows as ``KestrelPlans``, which ``_alias_escaped`` cut only as written: ``Kestrel
+    Plans``, ``kestrel-plans``, ``kestrel_plans`` and ``KESTREL PLANS`` printed in clear where the shell cut
+    each. That spelling is now registered fuzzily under the name's own number, as install.sh's esc_alias tail
+    gives it the name's flag, and a match still never spans two lines. ``Ho<break>Me`` shows as ``HoMe``, a
+    report word with no blank: the shell's guard, so ``home`` stays and the report goes private only."""
+    red = setup_report.Redactor()
+    name = f"Kestrel{brk}Plans"
+    red.add("folder", name, ignore_case=True, fuzzy=True)
+    setup_report._alias_escaped(red, name, fuzzy=True)
+    said = _c3669_spellings("Kestrel", "Plans", brk)
+    heads = ["the person named ", "slug ", "joined ", "raw ", "", ""]
+    tails = ["", "", "", "", "", " loud"]
+    assert [red.redact(s) for s in said] == [f"{h}<folder-1>{t}" for h, t in zip(heads, tails, strict=True)]
+    assert red.redact("a Kestrel\nPlans b") == "a Kestrel\nPlans b"  # never across two lines
+    red = setup_report.Redactor()
+    red.add("folder", f"Ho{brk}Me", ignore_case=True, fuzzy=True)
+    setup_report._alias_escaped(red, f"Ho{brk}Me", fuzzy=True)
+    assert red.redact("at home, HOME") == "at home, HOME"
+    assert red.private_only
+
+
+@pytest.mark.parametrize("locale", ["C", "en_US.UTF-8"])
+@pytest.mark.parametrize("brk", _C3405_LINE_BREAKS, ids=[f"U+{ord(c):04X}" for c in _C3405_LINE_BREAKS])
+def test_both_reports_cut_a_name_with_a_line_break_in_every_spelling_c3669(
+    env: dict[str, str],  # noqa: F811
+    brk: str,
+    locale: str,
+) -> None:
+    """B13 round 49 C3669 (ruling 232; privacy): a configured ``Kestrel<break>Plans`` and a listed
+    ``Wombat<break>Ledger`` (U+0085, U+2028, U+2029) printed 8 of their 12 spellings in clear in the agentsync
+    report, the shell report cutting all 12. Both now print the same line and verdict, every spelling under
+    its own name's ``<folder-N>``."""
+    said = [*_c3669_spellings("Kestrel", "Plans", brk), *_c3669_spellings("Wombat", "Ledger", brk)]
+    shell, python, shell_private, python_private = _both_reports(
+        env, [f"Kestrel{brk}Plans"], said, locale, listed=[f"Wombat{brk}Ledger"]
+    )
+    assert len(python) == len(said), python
+    heads = ["the person named ", "slug ", "joined ", "raw ", "", ""]
+    tails = ["", "", "", "", "", " loud"]
+    for at in (0, 6):
+        found = re.fullmatch(r"the person named (<folder-\d+>)", python[at])
+        assert found is not None, python
+        assert python[at : at + 6] == [f"{h}{found.group(1)}{t}" for h, t in zip(heads, tails, strict=True)]
+    assert python[0] != python[6], python
+    assert shell == python and shell_private == python_private, list(zip(shell, python, strict=True))
+
+
+@pytest.mark.parametrize("brk", _C3405_LINE_BREAKS, ids=[f"U+{ord(c):04X}" for c in _C3405_LINE_BREAKS])
+def test_both_reports_keep_home_of_a_line_break_folder_ho_me_and_go_private_c3669(
+    env: dict[str, str],  # noqa: F811
+    brk: str,
+) -> None:
+    """B13 round 49 C3669's negative row (ruling 232): ``Ho<break>Me`` shows as ``HoMe``, which spells the
+    report word ``home``: neither report cuts ``home`` or ``HOME``, and both go private only."""
+    shell, python, shell_private, python_private = _both_reports(
+        env, [f"Ho{brk}Me"], ["went home", "HOME again"], "en_US.UTF-8"
+    )
+    assert python == ["went home", "HOME again"], python
+    assert python_private and shell_private, (shell_private, python_private)
+    assert shell == python, (shell, python)
+
+
+def test_a_folders_lf_or_cr_reads_as_a_blank_under_its_number_c3703() -> None:
+    """B13 round 49 C3703 (ruling 232; privacy): ``Juniper\\nLedger`` was one token, its LF no separator, so
+    ``Juniper Ledger``, ``JuniperLedger`` and ``juniper_ledger`` printed in clear where the shell report,
+    which reads a TOML ``\\n`` or ``\\r`` as a blank, cut them. ``_alias_escaped`` adds that reading
+    fuzzily under the value's own number, through ``add(..., of=)``: ``Set\\nup`` cuts ``Set up`` and keeps
+    the report's own ``## Setup report`` (a raw LF-as-nothing alias cut it to ``## <folder-1> report``), and
+    no match spans two lines, since no line break is a separator (ruling 217)."""
+    for name in ("Juniper\nLedger", "Juniper\rLedger", "Juniper\r\nLedger"):
+        red = setup_report.Redactor()
+        red.add("folder", "Kestrel Alder", ignore_case=True, fuzzy=True)
+        red.add("folder", name, ignore_case=True, fuzzy=True)
+        setup_report._alias_escaped(red, name, fuzzy=True)
+        said = (
+            "Sync of juniper-ledger stopped on Juniper Ledger, JuniperLedger, juniper_ledger; Kestrel Alder"
+        )
+        assert red.redact(said) == (
+            "Sync of <folder-2> stopped on <folder-2>, <folder-2>, <folder-2>; <folder-1>"
+        ), (name, red.redact(said))
+        assert red.redact("Juniper \nLedger") == "Juniper \nLedger", name
+    red = setup_report.Redactor()
+    red.add("folder", "Set\nup", ignore_case=True, fuzzy=True)
+    setup_report._alias_escaped(red, "Set\nup", fuzzy=True)
+    text = "## Setup report: the setup ran; Set up, set-up"
+    assert red.redact(text) == "## Setup report: the setup ran; <folder-1>, <folder-1>"
+    one = re.compile(report_cuts.sep_class())
+    assert not [c for c in "\n\r\x85\u2028\u2029" if one.search(c)]
+
+
+@pytest.mark.parametrize("locale", ["C", "en_US.UTF-8"])
+def test_both_reports_cut_an_unloaded_configs_lf_folder_alike_c3703(
+    env: dict[str, str],  # noqa: F811
+    locale: str,
+) -> None:
+    """B13 round 49 C3703 (ruling 232; privacy), rehearsal q217a's shape: a sources.toml that does not load
+    (an unknown key) with ``path = ".../Development/Juniper\\nLedger"`` under id ``juniper-ledger``. The
+    agentsync report printed ``Sync of <source-1> stopped on Juniper Ledger``; both reports now print
+    ``Sync of <folder-N> stopped on <folder-N>`` with one N, and cut every spelling of the folder."""
+    home = Path(env["HOME"])
+    folder = home / "Development" / "Juniper\nLedger"
+    folder.mkdir(parents=True)
+    body = "bogus = 1\n" + default_config_text() + local_source_table("juniper-ledger", folder)
+    said = [
+        "Sync of juniper-ledger stopped on Juniper Ledger",
+        "slug juniper-ledger and JuniperLedger and juniper_ledger",
+    ]
+    texts: list[str] = []
+    shell, python, shell_private, python_private = _both_reports(
+        env,
+        [],
+        said,
+        locale,
+        config=home / "agent-context" / "sources.toml",
+        config_body=body,
+        texts_out=texts,
+    )
+    found = re.fullmatch(r"Sync of (<folder-\d+>) stopped on (<folder-\d+>)", python[0])
+    assert found is not None and found.group(1) == found.group(2), python
+    assert python[1] == "slug {0} and {0} and {0}".format(found.group(1)), python
+    for name, text in zip(("shell", "agentsync"), texts, strict=True):
+        leaks = [ln for ln in text.splitlines() if re.search("(?i)juniper|ledger", ln)]
+        assert not leaks, (name, leaks)
+    assert shell == python and shell_private == python_private, (shell, python)
+
+
+@pytest.mark.parametrize("locale", ["C", "en_US.UTF-8"])
+def test_both_reports_cut_a_cloud_folder_with_an_lf_alike_c3703(
+    env: dict[str, str],  # noqa: F811
+    locale: str,
+) -> None:
+    """B13 round 49 C3703 (ruling 232; privacy): a CloudStorage source ``OneDrive-Contoso/Heron\\nCove``
+    printed ``Heron Cove``, ``heron_cove`` and ``HeronCove`` in clear in the agentsync report; both reports
+    now cut each to that folder's one number."""
+    said = ["Heron Cove and heron_cove and HeronCove"]
+    shell, python, shell_private, python_private = _both_reports(env, ["Heron\nCove"], said, locale)
+    assert re.fullmatch(r"(<folder-\d+>) and \1 and \1", python[0]), python
+    assert shell == python and shell_private == python_private, (shell, python)
+
+
 def test_a_recut_of_another_builds_render_says_so_under_its_redaction_section_c1406(tmp_path: Path) -> None:
     """B13 round 38 C1406 (ruling 126): another build's render that this checkout's recut changed showed
     `/Users/<path>` and `<path>` its own legend neither names nor counts. One line right after its

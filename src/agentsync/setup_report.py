@@ -5975,7 +5975,9 @@ def _unconfigured_roots(config: Config, ids: Sequence[str]) -> list[Path]:
     return [Path(root) for root in sorted(roots) if root]
 
 
-def _alias_escaped(red: Redactor, value: str, *, of: str | None = None) -> None:
+def _alias_escaped(
+    red: Redactor, value: str, *, of: str | None = None, kind: str = "folder", fuzzy: bool = False
+) -> None:
     """Register ``value``'s spelling in a TOML string, as add-source echoes the path it adds
     (``path = "~/Projects/Zephyrine\\tQuarry"``, :func:`config.toml_string`), under the placeholder ``value``
     already has (B13 round 21 Y2: a TAB, a ``"`` or a ``\\`` in a folder's name left that echo in clear in
@@ -5985,7 +5987,9 @@ def _alias_escaped(red: Redactor, value: str, *, of: str | None = None) -> None:
     C1840 with C1887: add-source's echo printed a DEL folder in clear in both reports). An alias, never a
     second number for one folder; nothing for a name with none of those characters. ``of``: another value's
     number, ``value`` itself aliased to it first (B13 round 45 C2873: step 1's escaped spelling of a listed
-    name, under the decoded name's number)."""
+    name, under the decoded name's number). ``kind`` and ``fuzzy``: how the caller registered the name, so its
+    safe_text spelling and its LF or CR reading are added as it was, under its number (B13 round 49 C3669 with
+    C3703, ruling 232)."""
     if of is not None:
         red.alias(value, of)
     target = of if of is not None else value
@@ -5994,17 +5998,33 @@ def _alias_escaped(red: Redactor, value: str, *, of: str | None = None) -> None:
     for spelling in folder_spellings(value):  # B13 round 38 C1414, C1439 (ruling 126)
         if spelling != value:
             red.alias(spelling, target)
+    if ("\n" in value or "\r" in value) and red._known(target) is not None:
+        # B13 round 49 C3703 (ruling 232; privacy): its LF or CR read as a blank, as install.sh's tbasic reads
+        # a TOML ``\n`` or ``\r``, fuzzy under the value's own number, so ``Juniper Ledger``,
+        # ``juniper_ledger`` and ``JuniperLedger`` of ``Juniper\nLedger`` are cut as the shell report cuts
+        # them. Through add's ``of``, which keeps its report-word, joined and short-word guards: never a raw
+        # LF-as-nothing alias, which cut ``## Setup report`` of a folder ``Set\nup``
+        reading = value.replace("\r", " ").replace("\n", " ")
+        red.add(kind, reading, ignore_case=True, fuzzy="/" not in reading, of=target)
     shown = safe_text(value).strip()
     if shown != value and len(shown) >= 2:
-        if len(_tokens(shown)) == 1:
+        if not any(c in shown for c in " _-"):
             # B13 round 39 C1635: a generic folder or product word first, as Redactor.add exempts one (G48,
             # Y72): it reads back as nothing private, so no alias (install.sh adds no pair) and the report
-            # stays public; seven generic names (Documents, Desktop, ...) are report words too
+            # stays public; seven generic names (Documents, Desktop, ...) are report words too. B13 round 49
+            # C3669 (ruling 232): for any spelling without a blank, ``_`` or ``-``, as the shell's guard,
+            # since ``HoMe`` of ``Ho<U+2028>Me`` is now matched fuzzily below
             if shown in _GENERIC_FOLDERS or _agent_words(shown):
                 return
             if _norm(shown) in report_words():
                 red.stripped_word_named = True  # never an alias that cuts the report's own words
                 return
+        if fuzzy:
+            # B13 round 49 C3669 (ruling 232; privacy): fuzzy, as install.sh's esc_alias tail gives the shown
+            # spelling the name's own flag: ``KestrelPlans`` of ``Kestrel<U+2028>Plans`` (safe_text drops
+            # U+0085, U+2028 and U+2029) was cut only as written, its blank, slug and underscore forms in
+            # clear. Before the alias, which would make it known; under the value's own number (ruling 208)
+            red.add(kind, shown, ignore_case=True, fuzzy=True, of=target)
         red.alias(shown, target)
         for spelling in _toml_spellings(shown):
             red.alias(spelling, target)
@@ -6684,7 +6704,8 @@ def _build_redactor(r: _Run) -> Redactor:
                     orgs.append(host.split(".", 1)[0])
                 name = site_path.rstrip("/").rsplit("/", 1)[-1]
                 red.add("library", unquote(name), fuzzy=True)
-                _alias_escaped(red, unquote(name))  # every spelling, as a folder's (B13 round 38 ruling 126)
+                # every spelling, as a folder's (B13 round 38 ruling 126)
+                _alias_escaped(red, unquote(name), kind="library", fuzzy=True)
     r.provider_heads = frozenset(heads)
     red.set_app_heads(heads)
     for org in orgs:
@@ -6703,10 +6724,10 @@ def _build_redactor(r: _Run) -> Redactor:
         shared = provider.startswith("OneDrive-SharedLibraries-") and bool(comps)
         if shared:
             red.add("library", comps[0], fuzzy=True)
-            _alias_escaped(red, comps[0])
+            _alias_escaped(red, comps[0], kind="library", fuzzy=True)
         for c in comps[1:] if shared else comps:
             red.add("folder", c, fuzzy=True)
-            _alias_escaped(red, c)
+            _alias_escaped(red, c, fuzzy=True)
     # Every folder the setup prompt's listing showed, configured or not (the agent may have quoted them).
     listing_ok = True
     late: queue.Queue[list[tuple[str, int, str]]] = queue.Queue(maxsize=1)
@@ -6772,8 +6793,9 @@ def _build_redactor(r: _Run) -> Redactor:
             # slug (``contoso-ledger``) reads as its <folder-N>; a path value (a "/") or a joined report word
             # stays one literal
             joined = len(_tokens(value)) >= 2 and _norm(value) in report_words()
-            red.add("folder", value, ignore_case=True, fuzzy="/" not in value and not joined)
-            _alias_escaped(red, value)
+            fuzzy = "/" not in value and not joined
+            red.add("folder", value, ignore_case=True, fuzzy=fuzzy)
+            _alias_escaped(red, value, fuzzy=fuzzy)
     # B13 round 22 Z21, Z28: agentsync's own folders where sources.toml moves them, after the source folders,
     # so theirs keep their numbers; whole-word literals, never fuzzy
     if cfg is not None:
@@ -6860,10 +6882,10 @@ def _build_redactor(r: _Run) -> Redactor:
                     shared = provider.startswith("OneDrive-SharedLibraries-") and bool(comps)
                     if shared:
                         red.add("library", comps[0], fuzzy=True)
-                        _alias_escaped(red, comps[0])
+                        _alias_escaped(red, comps[0], kind="library", fuzzy=True)
                     for c in comps[1:] if shared else comps:
                         red.add("folder", c, fuzzy=True)
-                        _alias_escaped(red, c)
+                        _alias_escaped(red, c, fuzzy=True)
                 elif (below := _project_place(root, own, inbox_targets)) is not None:
                     # B13 round 47 C3242 (ruling 206): below the kept inbox's target, the own-folder filter.
                     # B13 round 48 C3471 (ruling 217, reversing ruling 207's carve-out; privacy): fuzzy, as a
@@ -6872,8 +6894,9 @@ def _build_redactor(r: _Run) -> Redactor:
                     # joined report word stays one literal
                     for value in _own_folder_values(root, Path("/")) if below else _project_values(root):
                         joined = len(_tokens(value)) >= 2 and _norm(value) in report_words()
-                        red.add("folder", value, ignore_case=True, fuzzy="/" not in value and not joined)
-                        _alias_escaped(red, value)
+                        fuzzy = "/" not in value and not joined
+                        red.add("folder", value, ignore_case=True, fuzzy=fuzzy)
+                        _alias_escaped(red, value, fuzzy=fuzzy)
     # Then every hold scope no source registered: ``hold`` takes any id-shaped scope, one set before its
     # source is added or kept on a removed one, so a matter name typed there printed in the HOLD line and the
     # lost-hold FAIL. A <source-N> after the sources' own numbers (B13 round 30 C386; ruling 39)
@@ -6969,8 +6992,9 @@ def _build_redactor(r: _Run) -> Redactor:
             for i, c in enumerate(comps):
                 if c in _GENERIC_FOLDERS or _agent_words(c):
                     continue
-                red.add("library" if library and i == 0 else "folder", c, fuzzy=True)
-                _alias_escaped(red, c)
+                kind = "library" if library and i == 0 else "folder"
+                red.add(kind, c, fuzzy=True)
+                _alias_escaped(red, c, kind=kind, fuzzy=True)
     _add_config_cut(red, r.config_path)
     # B13 round 45 C2839 (ruling 188; privacy): a config that does not load still cuts its pandoc path, read
     # raw, stripped then expanded as config's _str and expand read it, as the shell report reads it either way
@@ -21248,8 +21272,8 @@ def _add_listed(
     fuzzy alias of the row's number (:meth:`Redactor.add`'s ``of``), so the RS reading of a ``\\n`` row cuts
     ``Wombat Ledger``, ``WombatLedger`` and ``wombat-ledger``, where the LF reading, LF being no separator,
     cut none of them; the shared separator class is unchanged."""
-    # (an escaped row's name, "") or (its escaped spelling or other decoding, that name)
-    late: list[tuple[str, str]] = []
+    # (an escaped row's name, "", the row's kind) or (its escaped spelling or other decoding, that name, kind)
+    late: list[tuple[str, str, str]] = []
     # B13 round 47 C3288 (ruling 208; privacy): (another decoding of an escaped row, its name, the row's kind)
     readings: list[tuple[str, str, str]] = []
     for n, (provider, depth, written) in enumerate(entries):
@@ -21266,17 +21290,17 @@ def _add_listed(
         readings += [(other, name, kind) for other in dict.fromkeys(names) if other != name]
         # an escaped row: its list spelling is the one a plain row may have (C3082), so after the loop
         if names:
-            late.append((name, ""))
+            late.append((name, "", kind))
         else:
-            _alias_escaped(red, name)  # its list, $'...' and safe_text spellings too (ruling 126)
-        late += [(other, name) for other in dict.fromkeys(c for c in (written, *names) if c != name)]
+            _alias_escaped(red, name, kind=kind, fuzzy=True)  # its list, $'...' and safe_text spellings (126)
+        late += [(other, name, kind) for other in dict.fromkeys(c for c in (written, *names) if c != name)]
         placeholder = red._known(name)
         if fresh and placeholder is not None and name.casefold() not in red.configured_names:
             red.listed_only.add(placeholder)  # B13 round 39 C1656 with C1601
     for other, name, kind in readings:  # each other reading's fuzzy forms, under the row's one number
         red.add(kind, other, fuzzy=True, of=name)
-    for other, name in late:
-        _alias_escaped(red, other, of=name or None)
+    for other, name, kind in late:
+        _alias_escaped(red, other, of=name or None, kind=kind, fuzzy=True)
 
 
 _LATE_LISTING_S = 0.5  # how long build_report waits, at most, for a listing that missed _LISTING_S
