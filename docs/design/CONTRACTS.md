@@ -50871,20 +50871,28 @@ from the file).
 privacy; `agentsync.setup_report`; dated line at §16.295 C3535). `_scrub_item_paths` split a line at `: ` before
 `_FETCH_FAILED_RE` saw it, and a rel_path holds `: ` (a mail subject's, a Finder name's `/`), so `fetch of Private
 Division: plan.docx failed: timed out` read `fetch of Private Division: <path>: timed out`, and a mail item's
-`.../Alice-Fabrikam: Project Alpha: pricing.eml` left its middle in clear. Lane B's cycle.py logs the field with `%r`,
+`.../Alice-Kestrel: Project Alpha: pricing.eml` left its middle in clear. Lane B's cycle.py logs the field with `%r`,
 which `_QUOTED_RE` already cuts before the split (`fetch of '<path>' failed: ...`, the error's detail kept). For an
 old unquoted field in an own line, after the quoted pass and before the split, `_cut_fetch_field` cuts it whole to
 `fetch of <path> failed`: `_FETCH_FIELD_RE` greedily to the last claimed suffix (`_CLAIMED_SUFFIX`, which
 `_PATH_IN_LOG_RE` is built from) right before ` failed` and `: ` or the line's end (C3646: every name the cycle
 fetches ends in one, `_no_converter` refusing the rest), else `_FETCH_ANY_RE` greedily to the last ` failed` before
-`: ` or the end (C3634), so a name holding ` failed: ` leaves no word either. A field with no claimed suffix can lose
+`: ` or the end (C3634), so a name holding ` failed: ` leaves no word either. `_FETCH_ANY_RE` takes no field a quote
+opens (lane B's `'<path>'`, whose detail stays), and neither looks ahead for lane B's form, so an old name that opens
+with a quoted word (`'Q3' failed: Zephyr: plan.docx`) is cut whole at its claimed suffix. Before both,
+`_cut_open_quote` cuts a quote opened and never closed through to the line's end (`'<path>`): cycle.py's `_one_line`
+cuts an error line at 300 characters, which can drop a long `%r` name's closing quote, and the part before its first
+`: ` was left in clear; a line whose quotes all close is untouched. A field with no claimed suffix can lose
 the error's first words to the greedy cut; it never keeps a name. The segment rule stays for other lines. The shell
 report has no twin: it copies no err.log or install.out error text. The cycle's other rel_path heads (acc.errors'
 and acc.alarms' indented lines, the convert loggers' name heads) are lane B's and lane E's `%r`. Tests:
 `test_setup_report.py`'s `test_an_unquoted_fetch_field_is_cut_whole_to_its_last_claimed_suffix_c3646` (two mail
 subjects through `graph.mail.message_rel_path`, a top-level `Private Client: roadmap.potx`) and
 `test_an_unquoted_fetch_field_is_cut_whole_to_its_last_failed_c3634` (a name holding ` failed: `, one with no claimed
-suffix, both `%r` quote marks, and Recent errors and the install.out tail of a report).
+suffix, both `%r` quote marks, and Recent errors and the install.out tail of a report),
+`test_an_old_fetch_name_that_opens_with_a_quoted_word_is_cut_whole_c3634` and
+`test_a_quoted_name_cut_off_at_300_characters_is_cut_to_the_line_end_c3634` (through `cycle._one_line`, indented,
+labelled and in the fetch warning).
 
 ### 16.302 Round 49: the installer: every spelling a folder has had registered, a bare path inside a held folder refused, a status held only by the land gate lets the re-run sync, the logs read as the agentsync report reads them with no FIFO waited on, and C2060 waits on the operator's settings step (2026-11-28, wave B13 round 49 lane RB)
 

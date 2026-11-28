@@ -13962,11 +13962,28 @@ def _scrub_item_paths(line: str) -> str:
         rest = _QUOTED_RE.sub(
             lambda m: m.group(0) if _keep_stage(m) else f"{m.group(0)[0]}<path>{m.group(0)[-1]}", rest
         )
-        rest = _cut_fetch_field(rest)
+        rest = _cut_fetch_field(_cut_open_quote(rest))
     return name + sep + ": ".join(_scrub_segment(part) for part in rest.split(": "))
 
 
-_FETCH_HEAD = r"(?:(?<=^)|(?<=: ))(fetch of )(?![\'\"]<path>[\'\"] failed(?=: |$))"
+_OPEN_QUOTE_RE = re.compile(_QUOTED_RE.pattern + r"""|(?<![A-Za-z0-9])(['"])""")
+"""A quoted value (:data:`_QUOTED_RE`, matched first, so a quote that closes is passed over) or a quote that
+opens one and never closes it."""
+
+
+def _cut_open_quote(rest: str) -> str:
+    """``rest`` (an own line after its quoted values were cut) with a quote opened and never closed cut
+    through to the line's end (``'<path>``): cycle.py's ``_one_line`` cuts an error line at 300 characters, so
+    a long ``%r`` name loses its closing quote and the quoted-value rule passes it by, and the part before its
+    first ``: `` was left in clear (B13 round 49 C3634's review, ruling 232). A line whose quotes all close is
+    returned as it is."""
+    for m in _OPEN_QUOTE_RE.finditer(rest):
+        if m.group(1):
+            return rest[: m.start()] + m.group(1) + "<path>"
+    return rest
+
+
+_FETCH_HEAD = r"(?:(?<=^)|(?<=: ))(fetch of )"
 _FETCH_FIELD_RE = re.compile(_FETCH_HEAD + r"(.+" + _CLAIMED_SUFFIX + r")( failed)(?=: |$)", re.IGNORECASE)
 """An unquoted rel_path in the cycle's failed-fetch warning (``<source>: fetch of <rel_path> failed:
 <error>``, as cycle.py logged it with ``%s`` before B13 round 49): every name the cycle fetches ends in a
@@ -13974,16 +13991,21 @@ suffix a converter claims (``_no_converter`` refuses the rest unfetched), so the
 last such suffix right before `` failed`` (C3646). A rel_path holds ``: `` (a mail subject's, a Finder name's
 ``/``), so the field is found before the line is split at ``: ``, which left a fragment of the name its own
 segment."""
-_FETCH_ANY_RE = re.compile(_FETCH_HEAD + r"(.+)( failed)(?=: |$)")
-"""The same field with no claimed suffix before `` failed``: greedily to the last `` failed`` before ``: `` or
-the line's end, so a name holding `` failed: `` leaves no word either (C3634). Cutting past the true end loses
-only the error's first words, never shows a name."""
+_FETCH_ANY_RE = re.compile(_FETCH_HEAD + r"(?!['\"])(.+)( failed)(?=: |$)")
+"""The same field with no claimed suffix before `` failed`` and no quote opening it: greedily to the last
+`` failed`` before ``: `` or the line's end, so a name holding `` failed: `` leaves no word either (C3634).
+Cutting past the true end loses only the error's first words, never shows a name. A field a quote opens is
+lane B's ``%r``, already ``'<path>'``, and keeps the error's detail after it; an old unquoted name that opens
+with a quoted word (``'Q3' failed: Zephyr: plan.docx``) still ends in a claimed suffix, which
+:data:`_FETCH_FIELD_RE` cuts whole (C3634's review: a lookahead that took ``'<path>' failed`` for lane B's
+form left ``Zephyr`` in clear)."""
 
 
 def _cut_fetch_field(rest: str) -> str:
     """``rest`` (an own line after its quoted values were cut) with an old unquoted failed-fetch field cut
     whole to ``fetch of <path> failed``, before the ``: `` split (B13 round 49 C3634 with C3646, ruling 232).
-    A quoted ``%r`` field is already ``'<path>'`` and is left as it is, with the error's detail after it."""
+    A quoted ``%r`` field is already ``'<path>'``: :data:`_FETCH_FIELD_RE` finds no claimed suffix in it and
+    :data:`_FETCH_ANY_RE` takes no field a quote opens, so the error's detail after it stays."""
     cut, n = _FETCH_FIELD_RE.subn(r"\1<path>\3", rest, count=1)
     return cut if n else _FETCH_ANY_RE.sub(r"\1<path>\3", rest, count=1)
 

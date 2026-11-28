@@ -946,6 +946,50 @@ def test_the_quoted_sync_lines_lane_b_writes_are_cut_whole_c3634() -> None:
         assert setup_report._scrub_item_paths(line) == cut, line
 
 
+def test_an_old_fetch_name_that_opens_with_a_quoted_word_is_cut_whole_c3634() -> None:
+    """B13 round 49 C3634's review (ruling 232; privacy): the quoted-value pass turns an old unquoted name's
+    leading ``'Q3'`` into ``'<path>'``, and a lookahead took ``'<path>' failed`` for lane B's quoted field, so
+    the rest of the name was split at ``: `` and ``Zephyr`` printed in clear. The field runs to its last
+    claimed suffix before `` failed`` whatever opens it; lane B's quoted field keeps the error's detail."""
+    head = f"{LOG_HEAD}cycle: src-1: "
+    for field in (
+        "'Q3' failed: Zephyr: plan.docx",
+        '"Q3" failed: Zephyr Kestrel: plan.docx',
+        "'Q3' failed: Zephyr/plan.docx",
+    ):
+        scrubbed = setup_report._scrub_item_paths(f"{head}fetch of {field} failed: timed out")
+        assert scrubbed == f"{head}fetch of <path> failed: timed out", (field, scrubbed)
+    quoted = (
+        f"{head}fetch of {'Kestrel: plan.docx'!r} failed: /Users/contoso/x: read failed: Permission denied"
+    )
+    assert setup_report._scrub_item_paths(quoted) == (
+        f"{head}fetch of '<path>' failed: <path>: read failed: Permission denied"
+    )
+
+
+def test_a_quoted_name_cut_off_at_300_characters_is_cut_to_the_line_end_c3634() -> None:
+    """B13 round 49 C3634's review (ruling 232; privacy): cycle.py's ``_one_line`` cuts an error line at 300
+    characters, so a long ``%r`` name lost its closing quote, the quoted-value rule passed it by, and the part
+    before its first ``: `` printed in clear, indented and under install.sh's label alike. In an own line a
+    quote opened and never closed is cut through to the line's end; a line whose quotes all close is not."""
+    rel = "Zephyr Kestrel: Board Papers/" + "/".join(["Quarterly Reviews FY26"] * 12) + "/minutes.docx"
+    error = cycle._one_line(
+        f"{rel!r}: MaterialiseError: /Users/contoso/{rel}: read failed: Permission denied"
+    )
+    assert error.endswith("…") and error.count("'") == 1, error
+    for head in ("    error: ", "first sync: error: ", "sync: error: "):
+        assert setup_report._scrub_item_paths(head + error) == f"{head}'<path>", head
+    fetch = cycle._one_line(f"fetch of {rel!r} failed: timed out")
+    assert setup_report._scrub_item_paths(f"{LOG_HEAD}cycle: src-1: {fetch}") == (
+        f"{LOG_HEAD}cycle: src-1: fetch of '<path>"
+    )
+    closed = "    error: 'Kestrel: plan.docx': OSError: the source's folder said \"no\""
+    assert (
+        setup_report._scrub_item_paths(closed)
+        == "    error: '<path>': OSError: the source's folder said \"<path>\""
+    )
+
+
 def test_an_unquoted_fetch_field_is_cut_whole_to_its_last_failed_c3634(
     fake_mac: dict[str, Path], tmp_path: Path
 ) -> None:
