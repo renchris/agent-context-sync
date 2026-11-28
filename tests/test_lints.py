@@ -776,6 +776,38 @@ def test_land_gate_clean_then_catches_unreported_hand_edit(repo: Path) -> None:
     assert codes(blocking) == [("FRONTMATTER", "mirror/src/a.docx.md", True)]
 
 
+@pytest.mark.skipif(os.geteuid() == 0, reason="root opens a mode-000 file")
+def test_the_gates_fix_commands_are_the_findings_own_and_its_messages_whole_span_c3612_c3644(
+    repo: Path,
+) -> None:
+    """B13 round 49 C3612 with C3644, ruling 239: a finding's fix command is data (``LintFinding.command``),
+    set only on the hand-edited page's checkout and the unreadable page's chmod; the message's backtick span
+    is that same command, whole even when the page's name holds a backtick (written ``\\140`` inside
+    ``$'...'``); every other blocking finding has none."""
+    edited, locked = "mirror/src/a-`b`.docx.md", "mirror/src/c-`d`.docx.md"
+    for rel in (edited, locked):
+        write(repo, rel, page())
+    write(repo, "INDEX.md", "# index\n")
+    gitops.commit_cycle(repo, "sync: seed")
+    (repo / edited).write_text(page().replace("hello", "edited"), encoding="utf-8")
+    (repo / locked).write_text(page() + "\n", encoding="utf-8")
+    (repo / "topics").mkdir()
+    (repo / "topics/link.md").symlink_to(repo / "INDEX.md")
+    (repo / locked).chmod(0)
+    try:
+        found = {f.path: f for f in lints.run_land_gate(repo, [edited, locked]) if f.blocking}
+    finally:
+        (repo / locked).chmod(0o600)
+    assert found[edited].command == lints._checkout_advice(repo, edited)
+    assert found[edited].command.endswith(" checkout -- $'mirror/src/a-\\140b\\140.docx.md')"), found[edited]
+    assert found[locked].command == f"chmod 600 $'{repo}/mirror/src/c-\\140d\\140.docx.md'", found[locked]
+    for rel in (edited, locked):
+        command = found[rel].command
+        assert command is not None and "`" not in command, found[rel]
+        assert found[rel].message.count("`") == 2 and f"`{command}`" in found[rel].message, found[rel]
+    assert found["topics/link.md"].command is None
+
+
 def test_land_gate_blocks_symlinks_and_tokens(repo: Path) -> None:
     write(repo, "INDEX.md", "# index\n")
     write(repo, "CHANGELOG.md", "leak: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTYifQ.c2ln\n")

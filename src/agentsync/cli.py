@@ -1953,28 +1953,32 @@ def _sync_document(config: Config, report: CycleReport) -> None:
     if not clio.json_mode():
         return
     fixes = _unavailable_steps(config, report)
-    held = loop.held_step(report, where=IN_THIS_DOCUMENT)
+    held = loop.held(report, where=IN_THIS_DOCUMENT)
     if held is None:
         _emit(_run_doc(report) | _loop_doc(loop.next_lines(config, fixes=fixes, quiet=True)))
         return
-    doc = _loop_doc(loop.held_lines(config, held, fixes=fixes, quiet=True))
+    doc = _loop_doc(loop.held_lines(config, held.text, fixes=fixes, quiet=True))
     _emit(_run_doc(report) | doc | {"next": _held_next(held)})
 
 
-def _held_next(step: str) -> list[dict[str, object]]:
-    """A held sync's ``next`` entries, built by hand: a fix's command runs in a shell (``(umask 077 && ...)``
-    is no program), so its argv is ``['/bin/sh', '-c', <command>]``, and the sync follows as a second entry;
-    a step whose only command is the sync, or that names none, is :func:`_step`'s one entry (B13 round 48
-    C3410, makes worse True for feeding the text line through _step)."""
-    found = _COMMAND_SPAN.search(step)
-    sync = f"{loop.BIN} sync"
-    if found is None or found.group(1) == sync:
-        return [_step(step)]
-    command = found.group(1)
-    return [
-        {"command": command, "argv": ["/bin/sh", "-c", command], "when": step},
-        _step(f"then run `{sync}`"),
+def _held_next(held: loop.HeldStep) -> list[dict[str, object]]:
+    """A held sync's ``next`` entries, built from the step's own data (:class:`loop.HeldStep`), never from a
+    backtick span of its text, which can hold a page's name or a CYCLE message's (B13 round 49 C3612 with
+    C3644, ruling 239): each fix command runs in a shell (``(umask 077 && ...)`` is no program), so its argv
+    is ``['/bin/sh', '-c', <command>]``, and the sync, from :data:`loop.BIN`, follows only when the step says
+    so; a step with no command and no sync is one entry with a null command and an empty argv, and a failed
+    cycle's is the sync alone (B13 round 48 C3410)."""
+    entries: list[dict[str, object]] = [
+        {"command": command, "argv": ["/bin/sh", "-c", command], "when": held.text}
+        for command in held.commands
     ]
+    if held.sync:
+        sync = f"{loop.BIN} sync"
+        when = held.text if not held.commands else f"then run `{sync}`"
+        entries.append({"command": sync, "argv": _argv(sync), "when": when})
+    elif not entries:
+        entries.append({"command": None, "argv": [], "when": held.text})
+    return entries
 
 
 def _run_doc(report: CycleReport) -> dict[str, object]:

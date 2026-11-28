@@ -253,33 +253,71 @@ agentsync, so putting it back is the agent's, and the words say what it discards
 223: the finding named no owner, against the setup prompt's never-edit and no-reset rules)."""
 
 
+def _fix_word(text: str) -> str:
+    """``text`` as one shell word of a fix command, as doctor writes one (:func:`doctor._quoted`), but one
+    holding a backtick in :func:`doctor.ansi_c_word`'s ``$'...'`` form with each backtick as ``\\140``, so
+    the command's backtick span in the finding stays whole: a page named ``contoso-`draft`-plan.docx.md``
+    cut the checkout at its first backtick (B13 round 49 C3612 with C3644, ruling 239). macOS /bin/sh is bash,
+    which reads ``$'...'``. Only the lint fixes take this form, never doctor's every fix."""
+    from agentsync.ops import doctor  # noqa: PLC0415 - doctor imports this module
+
+    if "`" in text:
+        return doctor.ansi_c_word(text).replace("`", "\\140")
+    return doctor._quoted(text)
+
+
+def _fix_path(path: Path) -> str:
+    """``path`` as one shell word of a fix command: :func:`doctor._shell_path`'s ``~/'<rest>'`` form, the
+    quoted part written by :func:`_fix_word`."""
+    from agentsync.ops import doctor  # noqa: PLC0415 - doctor imports this module
+
+    text = str(path)
+    if "`" not in text:
+        return doctor._shell_path(path)
+    rest = doctor._below_home(text)
+    if rest is None:
+        return _fix_word(text)
+    return "~/" + _fix_word(rest) if rest else "~"
+
+
 def _checkout_advice(repo: Path, path: str) -> str:
     """The command that puts a hand-edited page back: ``git checkout`` under ``umask 077`` in a subshell,
     since git writes a working-tree file under the shell's umask whatever ``core.sharedRepository`` says, so a
     plain checkout under umask 022 left the page 644 and docs_repo.permissions failing (B13 round 47 C3226,
-    ruling 212). Both paths are written as doctor writes a path in a fix. ``--literal-pathspecs`` makes the
-    page's name a path, never a glob: ``mirror/src/a[b].md`` put back ``mirror/src/ab.md`` too (B13 round 48
-    C3448, ruling 223)."""
-    from agentsync.ops import doctor  # noqa: PLC0415 - doctor imports this module
+    ruling 212). Both paths are written as doctor writes a path in a fix, a backtick as :func:`_fix_word`
+    writes it. ``--literal-pathspecs`` makes the page's name a path, never a glob: ``mirror/src/a[b].md`` put
+    back ``mirror/src/ab.md`` too (B13 round 48 C3448, ruling 223). The finding keeps it as its ``command``
+    (B13 round 49 C3612 with C3644, ruling 239)."""
+    return f"{_CHECKOUT_HEAD}{_fix_path(repo)}{_CHECKOUT_MID}{_fix_word(path)})"
 
-    return (
-        f"(umask 077 && git --literal-pathspecs -C {doctor._shell_path(repo)} checkout -- "
-        f"{doctor._quoted(path)})"
-    )
+
+_CHECKOUT_HEAD = "(umask 077 && git --literal-pathspecs -C "
+_CHECKOUT_MID = " checkout -- "
+"""How :func:`_checkout_advice`'s command reads around its two words: the docs repo, then the page."""
+_CHMOD_600 = "chmod 600 "
+"""How the unreadable page's command starts, its page's word after it (:func:`_unreadable_page`)."""
+_CHMOD_OWNER = "(the person's or the agent's step; the content is untouched)"
+"""Whose step the unreadable page's chmod is, after its command (B13 round 47 C3227, ruling 212)."""
+
+
+def _unreadable_command(repo: Path, path: str, exc: OSError) -> str | None:
+    """The command that gives an unreadable page its read bit back, None for an error no chmod fixes: the
+    finding's ``command`` (B13 round 49 C3612 with C3644, ruling 239)."""
+    if exc.errno in (errno.EACCES, errno.EPERM):
+        return f"{_CHMOD_600}{_fix_path(repo / path)}"
+    return None
 
 
 def _unreadable_page(repo: Path, path: str, exc: OSError) -> str:
     """A page the land gate cannot read, worded by its errno: a permission error is the chmod that gives
-    the read bit back, the person's or the agent's step; any other names its error (B13 round 47 C3227,
-    ruling 212: it said ``unreadable file``, no cause and no fix). Never a mode it did not read: an ACL or a
-    file flag refuses the same way as mode 000."""
-    if exc.errno in (errno.EACCES, errno.EPERM):
-        from agentsync.ops import doctor  # noqa: PLC0415 - doctor imports this module
-
+    the read bit back (:func:`_unreadable_command`), the person's or the agent's step; any other names its
+    error (B13 round 47 C3227, ruling 212: it said ``unreadable file``, no cause and no fix). Never a mode it
+    did not read: an ACL or a file flag refuses the same way as mode 000."""
+    command = _unreadable_command(repo, path, exc)
+    if command is not None:
         return (
             "the page cannot be read (permission denied): agentsync wrote it; restore its read bit with "
-            f"`chmod 600 {doctor._shell_path(repo / path)}` (the person's or the agent's step; the content "
-            "is untouched), then sync again"
+            f"`{command}` {_CHMOD_OWNER}, then sync again"
         )
     return f"the page cannot be read ({exc.strerror or exc}), then sync again"
 
@@ -292,7 +330,14 @@ def _lint_one_page(repo: Path, path: str) -> list[LintFinding]:
         text = full.read_bytes().decode("utf-8", errors="replace")
     except OSError as exc:
         log.warning("cannot read %s: %s", full, exc.strerror)
-        return [LintFinding("FRONTMATTER", path, _unreadable_page(repo, path, exc))]
+        return [
+            LintFinding(
+                "FRONTMATTER",
+                path,
+                _unreadable_page(repo, path, exc),
+                command=_unreadable_command(repo, path, exc),
+            )
+        ]
     try:
         data, body = parse_frontmatter(text)
     except FrontmatterError as exc:
@@ -323,12 +368,14 @@ def _lint_one_page(repo: Path, path: str) -> list[LintFinding]:
         )
     rendered = data.get("rendered_sha256")
     if status is not PageStatus.DELETED and rendered is not None and not _body_matches(body, str(rendered)):
+        checkout = _checkout_advice(repo, path)
         findings.append(
             LintFinding(
                 "FRONTMATTER",
                 path,
                 f"body does not match rendered_sha256: {top}/ is written only by agentsync (hand edit?); "
-                f"restore it with `{_checkout_advice(repo, path)}` {CHECKOUT_OWNER}",
+                f"restore it with `{checkout}` {CHECKOUT_OWNER}",
+                command=checkout,
             )
         )
     # A tombstone opens with the banner, then its heading (B13 round 4 Q9); one written before that opens

@@ -5267,7 +5267,14 @@ def test_land_gate_step_with_no_command_sends_the_agent_to_the_report_c3421() ->
         "restore it with `(umask 077 && git checkout -- 'mirror/s/a.md')` (the agent's step: x), "
         "then sync again"
     )
-    run = LintFinding("FRONTMATTER", "mirror/s/a.md", fix, blocking=True)
+    command = "(umask 077 && git checkout -- 'mirror/s/a.md')"
+    # B13 round 49 C3612 with C3644, ruling 239: the finding's own command, never a backtick span of its text
+    assert loop.land_gate_step([LintFinding("FRONTMATTER", "mirror/s/a.md", fix)]) == (
+        "the land gate blocked this sync's commit (1 blocking finding, the BLOCKING lines above): "
+        "mirror/s/a.md: restore it with `(umask 077 && git checkout -- 'mirror/s/a.md')` (the agent's step: "
+        "x); " + loop.LAND_GATE_NO_FIX
+    )
+    run = LintFinding("FRONTMATTER", "mirror/s/a.md", fix, blocking=True, command=command)
     assert loop.land_gate_step([run, bare]) == (
         "the land gate blocked this sync's commit (2 blocking findings, the BLOCKING lines above): "
         "mirror/s/a.md: restore it with `(umask 077 && git checkout -- 'mirror/s/a.md')` (the agent's step: "

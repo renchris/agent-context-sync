@@ -414,6 +414,11 @@ class LintFinding:
     path: str
     message: str
     blocking: bool = True
+    # the shell command that fixes it, as agentsync built it (the hand-edited page's checkout, the unreadable
+    # page's chmod), None for every other finding: the land gate's step and sync --json's ``next`` read it,
+    # never a backtick span of the message, which can hold a page's name or quote page content (B13 round 49
+    # C3612 with C3644, ruling 239)
+    command: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

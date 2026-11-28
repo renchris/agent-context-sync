@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import dataclasses
 import io
 import json
 import logging
@@ -18,7 +19,7 @@ from typing import Any
 
 import pytest
 
-from agentsync import __version__, cli, clio, governance
+from agentsync import __version__, cli, clio, governance, loop
 from agentsync.config import Config, load_config
 from agentsync.graph import auth as graph_auth
 from agentsync.graph import discover
@@ -595,6 +596,114 @@ def test_a_blocked_sync_json_gives_the_gate_step_with_a_shell_argv_then_the_sync
     assert gate["argv"] == ["/bin/sh", "-c", gate["command"]], gate
     assert then["command"] == "~/.local/bin/agentsync sync" and then["argv"][1:] == ["sync"], then
     assert all(not s["argv"] or not s["argv"][0].startswith("(") for s in doc["next"]), doc["next"]
+
+
+def test_a_hand_edited_page_whose_name_holds_backticks_gives_its_whole_checkout_as_argv_c3612_c3644(
+    initialised: Config, local_source_dir: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """B13 round 49 C3612 with C3644, ruling 239: slugify keeps a backtick, so a source file named
+    ``Contoso `draft` plan.txt`` is the page ``contoso-`draft`-plan.txt.md``; after a hand edit, sync --json's
+    ``next`` read the first backtick span of the whole step, ``['/bin/sh', '-c', 'draft']``, and the
+    checkout was cut at the page's backtick. The argv is the finding's own command, whole, its backtick
+    written ``\\140`` inside ``$'...'``, and running it puts the page back so the next sync exits 0; the text
+    step names the page in a longer fence and its command span is that same command. Status's JSON after
+    the block names no ``draft`` argv."""
+    shutil.copy2(
+        local_source_dir / "projects" / "sample.txt",
+        local_source_dir / "projects" / "Contoso `draft` plan.txt",
+    )
+    cfg = _synced(initialised, capsys)
+    repo = initialised.docs_repo
+    page = repo / "mirror" / "source" / "projects" / "contoso-`draft`-plan.txt.md"
+    committed = page.read_bytes()
+    page.write_text(page.read_text(encoding="utf-8") + "hand edit\n", encoding="utf-8")
+    rc, doc, _err = _doc(["sync", "--config", cfg], capsys)
+    assert rc == cli.EXIT_FAILED and doc["outcome"] == "blocked", doc
+    gate, then = doc["next"]
+    rel = "mirror/source/projects/contoso-`draft`-plan.txt.md"
+    word = "$'mirror/source/projects/contoso-\\140draft\\140-plan.txt.md'"
+    assert gate["command"] == (
+        f"(umask 077 && git --literal-pathspecs -C {doctor._shell_path(repo)} checkout -- {word})"
+    ), gate
+    assert gate["argv"] == ["/bin/sh", "-c", gate["command"]], gate
+    assert f"``{rel}``: " in gate["when"] and f"`{gate['command']}`" in gate["when"], gate
+    assert then["command"] == "~/.local/bin/agentsync sync" and then["argv"][1:] == ["sync"], then
+    subprocess.run(gate["argv"], check=True)
+    assert page.read_bytes() == committed
+    rc, doc, _err = _doc(["status", "--config", cfg], capsys)
+    steps = doc["status"]["next"]
+    assert steps and all("draft" not in arg for step in steps for arg in step["argv"]), steps
+    rc, doc, _err = _doc(["sync", "--config", cfg], capsys)
+    assert rc == cli.EXIT_OK and doc["outcome"] == "unchanged", doc  # the checkout left nothing to land
+
+
+def test_a_blocking_symlink_under_a_backticked_folder_gives_one_null_step_and_no_sync_c3644(
+    initialised: Config, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """B13 round 49 C3644, ruling 239: a symlink at ``topics/a`touch X`/link`` has no fix, yet sync --json's
+    ``next`` was ``['/bin/sh', '-c', 'touch X']`` and then a sync that blocks again. It is one entry, a null
+    command and an empty argv, its step ending in the no-fix words."""
+    cfg = _synced(initialised, capsys)
+    folder = initialised.docs_repo / "topics" / "a`touch X`"
+    folder.mkdir(parents=True)
+    (folder / "link").symlink_to("../../README.md")
+    rc, doc, _err = _doc(["sync", "--config", cfg], capsys)
+    assert rc == cli.EXIT_FAILED and doc["outcome"] == "blocked", doc
+    (step,) = doc["next"]
+    assert step["command"] is None and step["argv"] == [], step
+    assert step["when"].endswith(loop.LAND_GATE_NO_FIX), step
+    assert not (initialised.docs_repo / "X").exists()
+
+
+def _held_doc(config: Config, report: Any, capsys: pytest.CaptureFixture[str]) -> dict[str, Any]:
+    """The document sync --json emits for ``report``."""
+    capsys.readouterr()
+    clio.set_json(True)
+    try:
+        cli._sync_document(config, report)
+    finally:
+        clio.set_json(False)
+    doc: dict[str, Any] = json.loads(capsys.readouterr().out)
+    return doc
+
+
+def test_a_held_steps_next_never_reads_a_command_out_of_a_name_in_its_text_c3612(
+    initialised: Config, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """B13 round 49 C3612, ruling 239: ``_held_next`` searched the whole step for its first backtick span, so
+    a CYCLE message naming ``Contoso `open -a Calculator` notes`` gave ``['/bin/sh', '-c', 'open -a
+    Calculator']``, and a source_id finding quoting page content did the same and added a sync. A failed
+    cycle's ``next`` is the sync alone, from loop.BIN; a finding with no command is one null entry, no
+    sync."""
+    from agentsync.model import CycleMode, CycleReport, LintFinding  # noqa: PLC0415
+
+    cycle = LintFinding(
+        "CYCLE",
+        "-",
+        "cycle failed: [Errno 1] Operation not permitted: '/Users/x/Contoso `open -a Calculator` notes'",
+    )
+    failed = CycleReport(
+        run_id=4,
+        mode=CycleMode.POLL,
+        sources=(),
+        changes=(),
+        commit_sha=None,
+        lint_findings=(cycle,),
+        cycle_failed=True,
+    )
+    (step,) = _held_doc(initialised, failed, capsys)["next"]
+    assert step["command"] == "~/.local/bin/agentsync sync", step
+    assert step["argv"] == cli._argv("~/.local/bin/agentsync sync"), step
+    assert step["when"].startswith("this sync failed before its commit landed"), step
+    quoted = LintFinding(
+        "FRONTMATTER",
+        "mirror/contoso/a.md",
+        "source_id 'contoso`open -a Calculator`' does not match the mirror/<id>/ dir",
+    )
+    blocked = dataclasses.replace(failed, lint_findings=(quoted,), cycle_failed=False, land_gate_blocked=True)
+    (step,) = _held_doc(initialised, blocked, capsys)["next"]
+    assert step["command"] is None and step["argv"] == [], step
+    assert step["when"].endswith(loop.LAND_GATE_NO_FIX), step
 
 
 def test_sync_json_verbose_writes_each_log_record_as_json_c1484(

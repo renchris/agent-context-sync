@@ -6129,7 +6129,8 @@ def test_the_v45_runs_the_land_gates_checkout_of_one_page_in_lane_bs_words_c3421
         "body does not match rendered_sha256: mirror/ is written only by agentsync (hand edit?); restore it"
         f" with `{lints._checkout_advice(Path('/tmp/docs'), page)}` {owner}"
     )
-    step = loop.land_gate_step([LintFinding("FRONTMATTER", page, fix)])
+    command = lints._checkout_advice(Path("/tmp/docs"), page)  # the finding's own (C3612, ruling 239)
+    step = loop.land_gate_step([LintFinding("FRONTMATTER", page, fix, command=command)])
     assert step is not None and step.startswith(
         "the land gate blocked this sync's commit (1 blocking finding"
     )

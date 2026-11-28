@@ -400,10 +400,11 @@ class LandGateBlock:
     code: str
     path: str
     message: str
+    command: str | None = None  # the finding's own fix command (B13 round 49 C3612 with C3644, ruling 239)
 
     def finding(self) -> LintFinding:
         """The first blocking finding, as the cycle had it."""
-        return LintFinding(self.code, self.path, self.message)
+        return LintFinding(self.code, self.path, self.message, command=self.command)
 
     def to_meta(self) -> str:
         """The meta value: one JSON object."""
@@ -414,6 +415,7 @@ class LandGateBlock:
                 "code": self.code,
                 "path": self.path,
                 "message": self.message,
+                "command": self.command,
             },
             sort_keys=True,
         )
@@ -436,7 +438,8 @@ class LandGateBlock:
         if not all(isinstance(t, str) for t in texts):
             return None
         code, path, message = (str(t) for t in texts)
-        return cls(run, count, code, path, message)
+        command = data.get("command")  # absent from a row an older build wrote: no command, as it had none
+        return cls(run, count, code, path, message, command if isinstance(command, str) else None)
 
 
 _REREAD_STREAK = 3
@@ -4280,7 +4283,9 @@ class _Cycle:
         count and the first blocking finding, so status names the block after this sync's screen is gone (B13
         round 48 C3531 with C3457, ruling 223)."""
         first = next(f for f in self.findings if f.blocking)
-        block = LandGateBlock(self.run_id, self._blocking_count(), first.code, first.path, first.message)
+        block = LandGateBlock(
+            self.run_id, self._blocking_count(), first.code, first.path, first.message, first.command
+        )
         self.manifest.set_meta(LAND_GATE_BLOCK_META, block.to_meta())
 
     def _report(self, commit_sha: str | None, *, promoted: bool = False) -> CycleReport:

@@ -138,6 +138,19 @@ LAND_GATE_NO_FIX = (
 """How :func:`land_gate_step` ends when its first blocking finding names no command (B13 round 48 C3421)."""
 
 
+@dataclass(frozen=True, slots=True)
+class HeldStep:
+    """The step of a sync that committed nothing for a cause, as data: its ``text`` (the NEXT, STATE.md's
+    ``## Next``), the fix ``commands`` it names in that order, each one the agent runs as written, and
+    whether the sync follows them (``sync``). sync --json builds its ``next`` from these, never by reading a
+    backtick span back out of ``text``, which can hold a page's name (B13 round 49 C3612 with C3644, ruling
+    239)."""
+
+    text: str
+    commands: tuple[str, ...] = ()
+    sync: bool = True
+
+
 def land_gate_step(
     findings: Sequence[LintFinding], *, where: str = "above", whose: str = "this sync's"
 ) -> str | None:
@@ -146,25 +159,54 @@ def land_gate_step(
     first one's page and fix, then the sync. ``sync`` prints it in place of the loop's NEXT and STATE.md's
     ``## Next`` takes it as rule 1's fix, one text for both (B13 round 47 C3227, ruling 212: a blocked sync
     read ``commit none (no content change)`` and then the loop's step, a baseline question, as if it had
-    landed). A first finding whose message holds no command in backticks gives :data:`LAND_GATE_NO_FIX` in
-    place of the sync: the agent has nothing to run, and a sync would block again (B13 round 48 C3421, ruling
-    223). ``whose``: whose commit it was, ``the last sync's`` in status's record line
-    (:func:`last_land_gate_step`, B13 round 48 C3531)."""
+    landed). A first finding with no ``command`` gives :data:`LAND_GATE_NO_FIX` in place of the sync: the
+    agent has nothing to run, and a sync would block again (B13 round 48 C3421, ruling 223; the command is
+    the finding's own since round 49 C3612 with C3644, ruling 239, never a backtick span of its message).
+    ``whose``: whose commit it was, ``the last sync's`` in status's record line (:func:`last_land_gate_step`,
+    B13 round 48 C3531)."""
+    held = land_gate_held(findings, where=where, whose=whose)
+    return None if held is None else held.text
+
+
+def land_gate_held(
+    findings: Sequence[LintFinding], *, where: str = "above", whose: str = "this sync's"
+) -> HeldStep | None:
+    """:func:`land_gate_step` as a :class:`HeldStep`."""
     blocking = [f for f in findings if f.blocking]
     if not blocking:
         return None
-    return _land_gate_words(blocking[0], len(blocking), where=where, whose=whose)
+    return _land_gate_held(blocking[0], len(blocking), where=where, whose=whose)
+
+
+def _prose_path(path: str) -> str:
+    """A finding's page as a step's prose names it: as it is, or in a code span whose fence is longer than
+    any run of backticks in it when it holds one (the CommonMark rule), so a backtick in a page's name never
+    opens a span a reader takes for a command (B13 round 49 C3644, ruling 239)."""
+    if "`" not in path:
+        return path
+    fence = "`" * (1 + max(len(run) for run in re.findall(r"`+", path)))
+    pad = " " if path.startswith("`") or path.endswith("`") else ""
+    return f"{fence}{pad}{path}{pad}{fence}"
 
 
 def _land_gate_words(first: LintFinding, count: int, *, where: str, whose: str) -> str:
     """:func:`land_gate_step`'s text for ``count`` blocking findings, ``first`` the first of them."""
+    return _land_gate_held(first, count, where=where, whose=whose).text
+
+
+def _land_gate_held(first: LintFinding, count: int, *, where: str, whose: str) -> HeldStep:
+    """:func:`_land_gate_words` as a :class:`HeldStep`: the sync follows only when ``first`` has a command
+    (B13 round 49 C3612 with C3644, ruling 239)."""
     fix = first.message.removesuffix(", then sync again")
     counted = plural(count, "blocking finding")
-    then = f"then run `{BIN} sync`" if re.search(r"`[^`]+`", fix) else LAND_GATE_NO_FIX
-    return (
-        f"the land gate blocked {whose} commit ({counted}, the BLOCKING lines {where}): {first.path}: "
-        f"{fix}; {then}"
+    then = f"then run `{BIN} sync`" if first.command is not None else LAND_GATE_NO_FIX
+    text = (
+        f"the land gate blocked {whose} commit ({counted}, the BLOCKING lines {where}): "
+        f"{_prose_path(first.path)}: {fix}; {then}"
     )
+    if first.command is None:
+        return HeldStep(text, (), sync=False)
+    return HeldStep(text, (first.command,))
 
 
 def last_land_gate_step(config: Config, block: LandGateBlock) -> str:
@@ -195,12 +237,20 @@ def held_step(report: CycleReport, *, where: str = "above") -> str | None:
     """The one step of a sync that committed nothing for a cause, None otherwise: a land gate block takes
     :func:`land_gate_step`, a cycle failure :func:`failed_cycle_step`, each keyed on the report's own flag
     (B13 round 48 C3409, ruling 222); every other sync gives the loop's step."""
+    step = held(report, where=where)
+    return None if step is None else step.text
+
+
+def held(report: CycleReport, *, where: str = "above") -> HeldStep | None:
+    """:func:`held_step` as a :class:`HeldStep`: a cycle failure's names no command of its own, only the sync,
+    since its message can quote any name the error held (B13 round 49 C3612, ruling 239)."""
     if report.commit_sha:
         return None
     if report.land_gate_blocked:
-        return land_gate_step(report.lint_findings, where=where)
+        return land_gate_held(report.lint_findings, where=where)
     if report.cycle_failed:
-        return failed_cycle_step(report.lint_findings, where=where)
+        text = failed_cycle_step(report.lint_findings, where=where)
+        return None if text is None else HeldStep(text)
     return None
 
 
