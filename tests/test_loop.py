@@ -517,6 +517,51 @@ def test_a_completed_none_gives_the_choice_with_the_skill_not_written_c3546(
     assert fixed[0] == ("NEXT: run the fix doctor names" if chosen else skill_next)
 
 
+_BARE_NO_FOLDER = (
+    "2026-11-25T11:00:00Z run=20261125T110000Z-4343 start args=\n"
+    "2026-11-25T11:00:01Z run=20261125T110000Z-4343 step=config result=done note=existing\n"
+    "2026-11-25T11:00:03Z run=20261125T110000Z-4343 end rc=0 seconds=3 next=no-folder\n"
+)
+"""A bare step 2 after the none: install.sh ended it on its no-folder NEXT (C3467's end key)."""
+
+
+@pytest.mark.parametrize("case", ["bare no-folder run", "folder added by hand", "doctor fix", "no log"])
+def test_the_skill_rule_yields_to_a_setup_run_that_ended_on_no_folder_c3724(
+    tmp_path: Path, folder: Path, monkeypatch: pytest.MonkeyPatch, case: str
+) -> None:
+    """B13 round 49 C3724 (ruling 241): after a bare step 2 on a none Mac (its end line `next=no-folder`, its
+    run no completed none), the skill was still unwritten, so status sent the reader to run a sync while
+    step 2's NEXT sent them to the folder question. The skill rule also yields when no live source but the
+    inbox exists and the newest install run ended `next=no-folder`, the log read once: rule 2's own words.
+    A folder added by hand, or no log, keeps the skill rule; a doctor fix still comes first."""
+    table = local_source_table("work", folder) if case == "folder added by hand" else ""
+    config = _setup(tmp_path, table)
+    ensure_inbox(config.config_path)
+    config = load_config(config.config_path)
+    assert loop.skill_state(expand(config.docs_repo)) != "current"
+    setup_log = tmp_path / "setup" / "install.log"
+    setup_log.parent.mkdir(parents=True, exist_ok=True)
+    if case != "no log":
+        setup_log.write_text(_NONE_CLEAN + _BARE_NO_FOLDER, encoding="utf-8")
+    monkeypatch.setenv(loop.SETUP_LOG_ENV, str(setup_log))
+    skill_next = (
+        f"NEXT: the agentsync-docs skill is missing or out of date: run `{BIN} sync` (it writes the skill; "
+        "if this line is still here after that sync, the skills folder cannot be written: tell the operator)"
+    )
+    rule_2 = (
+        "NEXT: no folder is synced yet: ask the operator which folders to sync "
+        "(`~/src/agent-context-sync/scripts/install.sh --list-folders` lists them), then run "
+        f'`{BIN} add-source "<folder>"` for each, then `{BIN} sync`'
+    )
+    if case == "doctor fix":
+        assert loop.next_step(config, fixes=["run the fix doctor names"]).lines()[0] == (
+            "NEXT: run the fix doctor names"
+        )
+        return
+    want = rule_2 if case == "bare no-folder run" else skill_next
+    assert _lines(config) == [want]
+
+
 # ---- rule 3: the sync has not caught up --------------------------------------------------------------------
 
 
@@ -5195,10 +5240,10 @@ def test_the_loop_and_the_report_read_one_setup_log_c3468(
     got, refused = setup_report._env_log(setup_report.SETUP_LOG_ENV, setup_report.SETUP_LOG_DEFAULT)
     if spelled.startswith("~olga"):
         assert (got, refused) == (Path("~olga/install.log"), "~olga/install.log")
-        assert loop._person_chose_no_folder(config) is False
+        assert loop._person_chose_no_folder(config, loop._newest_install_run(config)) is False
         return
     assert (got, refused) == (want, None)
-    assert loop._person_chose_no_folder(config) is True
+    assert loop._person_chose_no_folder(config, loop._newest_install_run(config)) is True
     assert loop.SETUP_LOG_DEFAULT == setup_report.SETUP_LOG_DEFAULT
 
 

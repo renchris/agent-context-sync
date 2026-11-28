@@ -104,7 +104,7 @@ from agentsync.cycle import (
     _reread_records,
 )
 from agentsync.errors import AccountHomeError, AgentSyncError, ConfigError
-from agentsync.install_log import install_runs_only, read_install_runs
+from agentsync.install_log import InstallRun, install_runs_only, read_install_runs
 from agentsync.manifest import Manifest, ManifestBusyError, ManifestNotCurrentError
 from agentsync.model import CycleReport, LintFinding, PassKind, RowState, SourceKind, Verdict
 from agentsync.ops import launchd
@@ -236,26 +236,44 @@ SETUP_LOG_DEFAULT = "~/agent-context/setup/install.log"
 """install.sh's own log where ``$AGENTSYNC_SETUP_LOG`` names none, as ``setup_report.SETUP_LOG_DEFAULT``."""
 
 
-def _person_chose_no_folder(config: Config) -> bool:
-    """Whether rule 2 gives the person's choice: sources.toml holds no source but the inbox, in any state
-    (paused and retired ones count, as install.sh's own count does), and install.log's latest install run
-    (``install_log.install_runs_only``: a ``--list-folders`` run skipped) chose no folder and completed its
-    none (``chose_no_folder`` and ``completed_none``), the parser the report reads with, so the two never
-    drift. Never a marker in the config, which would outlive a source added by hand or a later run. A log
-    that cannot be read, or a value naming another account's home, is no choice: rule 2's own words (B13
-    round 47 C3241, ruling 213)."""
-    if any(s.kind is not SourceKind.INBOX for s in config.sources):
-        return False
+def _newest_install_run(config: Config) -> InstallRun | None:
+    """install.log's latest install run (``install_log.install_runs_only``: a ``--list-folders`` run
+    skipped), read with the report's resolver so the two read one file (B13 round 48 C3468, ruling 228), or
+    None: no run, a log that cannot be read, a FIFO or folder at its name (stat follows a link; never
+    opened), or a value naming another account's home. next_step reads it once for both no-folder tests
+    (B13 round 49 C3724)."""
+    del config  # the log is the setup's, not the config's: one per account
     try:
-        # the report's resolver, so the two read one file (B13 round 48 C3468, ruling 228)
         log, refused = env_log_path(SETUP_LOG_ENV, SETUP_LOG_DEFAULT)
-        # stat follows a link; a FIFO or folder is no log, and is never opened
         if refused is not None or not log.is_file():
-            return False
+            return None
         runs = install_runs_only(read_install_runs(log))
     except (AccountHomeError, OSError, ValueError):
+        return None
+    return runs[-1] if runs else None
+
+
+def _person_chose_no_folder(config: Config, newest: InstallRun | None) -> bool:
+    """Whether rule 2 gives the person's choice: sources.toml holds no source but the inbox, in any state
+    (paused and retired ones count, as install.sh's own count does), and install.log's latest install run
+    (``newest``, :func:`_newest_install_run`) chose no folder and completed its none (``chose_no_folder``
+    and ``completed_none``), the parser the report reads with, so the two never drift. Never a marker in the
+    config, which would outlive a source added by hand or a later run. A log that cannot be read, or a value
+    naming another account's home, is no choice: rule 2's own words (B13 round 47 C3241, ruling 213)."""
+    if any(s.kind is not SourceKind.INBOX for s in config.sources):
         return False
-    return bool(runs) and runs[-1].chose_no_folder and runs[-1].completed_none
+    return newest is not None and newest.chose_no_folder and newest.completed_none
+
+
+def _setup_ended_on_no_folder(live: Sequence[SourceConfig], newest: InstallRun | None) -> bool:
+    """Whether the skill rule yields to rule 2 after a setup run that ended on its no-folder NEXT: no live
+    source but the inbox (rule 2's own test) and install.log's latest install run ended ``next=no-folder``
+    (``InstallRun.ended_on_no_folder``, C3467). A bare step 2 on a none Mac ends so, and no sync runs after
+    it, so the skill rule sent status's reader to a sync while step 2 sent them to the folder question (B13
+    round 49 C3724, ruling 241); a folder added by hand, or no log, keeps the skill rule."""
+    if any(s.kind is not SourceKind.INBOX for s in live):
+        return False
+    return newest is not None and newest.ended_on_no_folder
 
 
 ROWS_PER_SESSION = 10
@@ -2065,8 +2083,14 @@ def next_step(
     waits += draft_waits
     # the skill rule yields to a completed none: no sync runs after it, so the skill is never written and the
     # rule would send the reader to a sync the setup never runs; sign-in and fixes still come first (B13
-    # round 48 C3546, ruling 227)
-    if skill_state(docs) != "current" and not _person_chose_no_folder(config):
+    # round 48 C3546, ruling 227); and to a setup run that ended `next=no-folder` with no live folder, the
+    # log read once for both (B13 round 49 C3724, ruling 241)
+    setup_run = _newest_install_run(config)
+    if (
+        skill_state(docs) != "current"
+        and not _person_chose_no_folder(config, setup_run)
+        and not _setup_ended_on_no_folder(live, setup_run)
+    ):
         return done(
             f"the agentsync-docs skill is missing or out of date: run `{BIN} sync` (it writes the skill; "
             "if this line is still here after that sync, the skills folder cannot be written: tell the "
@@ -2080,7 +2104,7 @@ def next_step(
 
     # Rule 2: something to sync.
     if not any(s.kind is not SourceKind.INBOX for s in live):
-        if _person_chose_no_folder(config):
+        if _person_chose_no_folder(config, setup_run):
             return done(NO_FOLDER_CHOSEN_LOOP_NEXT, 2)
         return done(
             f"no folder is synced yet: ask the operator which folders to sync (`{INSTALL_SH} --list-folders` "
