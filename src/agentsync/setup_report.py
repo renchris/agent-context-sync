@@ -15430,7 +15430,7 @@ _ROOT_BOTH = frozenset({"listable", "volume"})
 _ROOT_LISTABLE = frozenset({"listable"})
 
 
-def _source_root_unusable(root: Path, *, inbox: bool = False) -> frozenset[str]:
+def _source_root_unusable(root: Path, *, inbox_kind: bool = False) -> frozenset[str]:
     """Which of a [[source]]'s checks (``listable``, ``volume``) are the person's because its root is there
     but no folder this account can list (B13 round 48 C3513, ruling 226), as doctor's listable row reads it
     with the person's fix: both when it is not a folder (a file, a link to a file, a fifo, a dangling link,
@@ -15450,7 +15450,7 @@ def _source_root_unusable(root: Path, *, inbox: bool = False) -> frozenset[str]:
     try:
         root.lstat()
     except OSError as exc:  # a folder above refuses a search, or one above is a file or loops
-        if inbox and exc.errno == errno.ELOOP:
+        if inbox_kind and exc.errno == errno.ELOOP:
             return _ROOT_LISTABLE
         if exc.errno == errno.ENOTDIR:
             return _ROOT_BOTH
@@ -15458,7 +15458,7 @@ def _source_root_unusable(root: Path, *, inbox: bool = False) -> frozenset[str]:
     try:
         st = root.stat()
     except OSError as exc:  # a dangling link, a link through a file or into a folder that refuses a search
-        if inbox and exc.errno == errno.ELOOP:  # a link to itself, or two that point at each other
+        if inbox_kind and exc.errno == errno.ELOOP:  # a link to itself, or two that point at each other
             return _ROOT_LISTABLE
         if exc.errno in (errno.ENOENT, errno.ENOTDIR):
             return _ROOT_BOTH
@@ -15505,7 +15505,7 @@ def _source_root_reads(r: _Run) -> dict[str, Callable[[], frozenset[str]]]:
             if kept_inbox_not_a_folder(c, src) is not None:
                 return _ROOT_BOTH
             assert src.path is not None
-            return _source_root_unusable(expand(src.path), inbox=src.kind is SourceKind.INBOX)
+            return _source_root_unusable(expand(src.path), inbox_kind=src.kind is SourceKind.INBOX)
 
         reads[f"source\0{src.id}\0{src.path}"] = read
     return reads
