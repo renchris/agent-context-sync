@@ -147,11 +147,12 @@ def fake_mac(monkeypatch: pytest.MonkeyPatch) -> dict[str, Path]:
 @pytest.fixture
 def clean_doctor(monkeypatch: pytest.MonkeyPatch) -> None:
     """The CLI's status build without its FAIL checks (this tmp HOME has no launcher, so a check FAILs, and a
-    doctor FAIL is part of the outcome)."""
+    doctor FAIL is part of the outcome). Every keyword reaches the real build: ``cli._build_status_once``
+    passes ``loop_checks`` and ``loop_waits``, which a stub taking only ``offline`` refused (TypeError)."""
     real = cli._status_checks
 
-    def clean(config: Config, *, offline: bool = False) -> list[doctor.CheckResult]:
-        return [c for c in real(config, offline=offline) if c.ok or c.severity is not doctor.Severity.ERROR]
+    def clean(config: Config, **kwargs: Any) -> list[doctor.CheckResult]:
+        return [c for c in real(config, **kwargs) if c.ok or c.severity is not doctor.Severity.ERROR]
 
     monkeypatch.setattr(cli, "_status_checks", clean)
 
