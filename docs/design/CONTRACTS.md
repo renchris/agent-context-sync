@@ -51242,6 +51242,13 @@ every ASCII name ate that `?` in the shell report alone). None of these decodes 
 `::test_a_folder_on_disk_listed_in_an_older_lossless_spelling_is_not_gone_c3608`, and ruling 133's hostile set with
 a mid-name U+00A0 and U+3000 (`::test_both_reports_print_one_line_over_a_hostile_name_set_ruling_133`).
 
+**A `~` or `~/` configured folder keeps its configured mode** (C3668 with C3670; ruling 233; privacy). project_values
+expanded such a path with `set --`, which dropped its `configured` argument, so the shell report registered the
+folder by its exact name alone and printed `kestrel-<source-N>`, `kestrel_plans`, `KestrelPlans` and, for a name
+ending in a blank, `Kestrel Plans` itself in clear. Both `set --` arms keep the mode; the stored value is never
+trimmed (ruling 209). Test:
+`tests/test_report_redaction.py::test_both_reports_cut_a_tilde_configured_folders_fuzzy_spellings_c3668_c3670`.
+
 
 ### 16.303 Round 49: a mirror page put back from the copy the run owns, a blocked or failed run stored whole with every finding and its command, git's own error, the person's entries answered in one set of words, and a cache serve counted only across runs (2026-11-28, wave B13 round 49 lane B)
 

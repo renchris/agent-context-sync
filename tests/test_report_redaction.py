@@ -5550,6 +5550,66 @@ def test_both_reports_cut_a_refused_source_path_written_with_an_escape_c3303(
 
 @pytest.mark.parametrize("locale", ["C", "en_US.UTF-8"])
 @pytest.mark.parametrize("python", ["tomllib", "none"])
+@pytest.mark.parametrize(
+    "written",
+    [
+        "~/Kestrel Plans",
+        "~/Kestrel Plans ",
+        "~/Development/KestrelPlans",
+        "<home>/Kestrel Plans",
+        "~/Kestrel\tPlans",
+    ],
+)
+def test_both_reports_cut_a_tilde_configured_folders_fuzzy_spellings_c3668_c3670(
+    env: dict[str, str],  # noqa: F811
+    written: str,
+    python: str,
+    locale: str,
+) -> None:
+    """B13 round 49 ruling 233 (C3668 with C3670; privacy): project_values expanded a `~` or `~/` path with
+    `set --`, which dropped its `configured` mode, so the shell report registered such a folder by its exact
+    name alone and printed `kestrel-<source-N>`, `kestrel_plans`, `KestrelPlans` and, for a name ending in a
+    blank, `Kestrel Plans` itself in clear while the agentsync report cut every spelling. The mode is kept now
+    (the value never trimmed, ruling 209): no spelling of the name in either report, the same rows, one
+    verdict, the source id `plans` one of the name's words."""
+    if python == "tomllib":
+        _tool_python(env["HOME"])
+    home = Path(env["HOME"])
+    rel = written.replace("<home>/", "").replace("~/", "").replace("\\t", " ")
+    (home / rel).mkdir(parents=True)
+    juniper = _cloud(env) / "OneDrive-Contoso" / "Juniper Notes"
+    juniper.mkdir(parents=True)
+    body = (
+        default_config_text()
+        + local_source_table("juniper", juniper)
+        + f'\n[[source]]\nid = "plans"\nkind = "local"\npath = "{written.replace("<home>", str(home))}"\n'
+    )
+    said = [
+        "I worked in Kestrel Plans today",
+        "see ~/Kestrel Plans/notes.md",
+        "and kestrel-plans too",
+        "and kestrel_plans too",
+        "KESTREL PLANS loud",
+        "KestrelPlans joined",
+    ]
+    texts: list[str] = []
+    shell, python_rows, shell_private, python_private = _both_reports(
+        env,
+        [],
+        said,
+        locale,
+        config=home / "agent-context" / "sources.toml",
+        config_body=body,
+        texts_out=texts,
+    )
+    for label, text in zip(("shell", "agentsync"), texts, strict=True):
+        leaks = [ln for ln in text.splitlines() if re.search("(?i)kestrel", ln)]
+        assert not leaks, (label, leaks)
+    assert shell == python_rows and shell_private == python_private, (shell, python_rows)
+
+
+@pytest.mark.parametrize("locale", ["C", "en_US.UTF-8"])
+@pytest.mark.parametrize("python", ["tomllib", "none"])
 @pytest.mark.parametrize("parsed", ["loaded", "unparsed"])
 @pytest.mark.parametrize("written", ["  ~/Kestrel Plans", "  <home>/Kestrel Plans"])
 def test_both_reports_read_a_configured_path_past_its_leading_blanks_c3439(

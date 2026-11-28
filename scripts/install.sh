@@ -4520,7 +4520,9 @@ redaction_pairs() {
 	}
 	project_values() { # PATH [configured]
 		local rel first rest
-		case "$1" in \~) set -- "$HOME" ;; \~/*) set -- "$HOME/${1#\~/}" ;; esac
+		# the mode kept: `set --` replaced every argument, so a ~ or ~/ folder lost `configured` and was cut by
+		# its exact name alone (B13 round 49 C3668 with C3670; the stored value is never trimmed, ruling 209)
+		case "$1" in \~) set -- "$HOME" "${2:-}" ;; \~/*) set -- "$HOME/${1#\~/}" "${2:-}" ;; esac
 		own_folder "$1" && return 0
 		case "$1" in
 		"$HOME"/*) rel="${1#"$HOME"/}" ;;
