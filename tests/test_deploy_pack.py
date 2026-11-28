@@ -16033,7 +16033,7 @@ def test_the_folder_placeholder_row_names_a_project_folders_slug_id() -> None:
     from agentsync import setup_report  # noqa: PLC0415
 
     build = inspect.getsource(setup_report._build_redactor)
-    assert 'fuzzy="/" not in value and not joined' in build and "red.alias(src.id," in build
+    assert 'fuzzy = "/" not in value and not joined' in build and "red.alias(src.id," in build
     row = _guide_line("`<library-N>`, `<folder-N>`, `<source-N>`")
     assert (
         "an id that is its cloud folder's name in slug form is that folder's `<folder-N>`, as, in the"
