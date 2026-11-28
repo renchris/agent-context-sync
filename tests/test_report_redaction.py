@@ -2627,6 +2627,60 @@ def test_both_reports_cut_a_cloud_folder_with_an_lf_alike_c3703(
     assert shell == python and shell_private == python_private, (shell, python)
 
 
+def test_both_reports_cut_a_name_with_a_line_break_and_an_lf_alike_c3669(
+    env: dict[str, str],  # noqa: F811
+) -> None:
+    """B13 round 49 C3669 with C3703 (review of 92c5457e1; privacy): ``Kestrel<U+2028>Pl\\nans`` had its LF
+    reading registered but not that reading's safe_text spelling, so ``KestrelPl ans`` and its blank and
+    underscore forms printed in clear in the agentsync report only. The reading's shown spelling is cut too,
+    under the name's one number."""
+    said = ["at Kestrel Pl ans", "at KestrelPl ans", "at kestrel_pl_ans"]
+    shell, python, shell_private, python_private = _both_reports(
+        env, [f"Kestrel{chr(0x2028)}Pl\nans"], said, "en_US.UTF-8"
+    )
+    found = re.fullmatch(r"at (<folder-\d+>)", python[0])
+    assert found is not None and python == [f"at {found.group(1)}"] * 3, python
+    assert shell == python and shell_private == python_private, (shell, python)
+
+
+@pytest.mark.parametrize("lead", ["\n", "\r"], ids=["LF", "CR"])
+def test_both_reports_cut_a_name_with_a_leading_line_break_alike_c3703(
+    env: dict[str, str],  # noqa: F811
+    lead: str,
+) -> None:
+    """B13 round 49 C3703 (review of 92c5457e1; privacy, at its parent too): a folder ``\\nKestrel Plans``
+    was registered stripped while ``_alias_escaped`` looked its number up unstripped, found none and added no
+    alias, so the agentsync report printed ``\\nKestrel Plans`` where the shell report cut it. Both cut the
+    name to one number now; the agentsync report's TOML-escaped alias also takes the leading ``\\n``, which
+    the shell leaves before the placeholder (no name either way)."""
+    escaped = {"\n": "\\n", "\r": "\\r"}[lead]
+    said = [f"at {escaped}Kestrel Plans", "at Kestrel Plans", "at kestrel_plans"]
+    shell, python, shell_private, python_private = _both_reports(
+        env, [f"{lead}Kestrel Plans"], said, "en_US.UTF-8"
+    )
+    found = re.fullmatch(r"at (<folder-\d+>)", python[1])
+    assert found is not None and python == [f"at {found.group(1)}"] * 3, python
+    assert shell == [f"at {escaped}{found.group(1)}", *python[1:]], shell
+    assert shell_private == python_private, (shell_private, python_private)
+
+
+def test_both_reports_keep_a_non_fuzzy_lf_names_joined_spellings_alike_c3703(
+    env: dict[str, str],  # noqa: F811
+) -> None:
+    """B13 round 49 C3703 (review of 92c5457e1): the LF reading was registered fuzzy whatever its caller's
+    ``fuzzy``, so for an own folder (``state_dir = "~/Kestrel\\nPlans"``), which both reports cut only as
+    written, the agentsync report also cut ``kestrel-plans`` and ``KestrelPlans`` and the shell kept them. A
+    non-fuzzy caller's reading stays non-fuzzy, as a plain blank's does."""
+    home = Path(env["HOME"])
+    body = '[agentsync]\nstate_dir = "~/Kestrel\\nPlans"\n\n' + default_config_text()
+    said = ["at Kestrel Plans", "at kestrel-plans", "at KestrelPlans"]
+    shell, python, shell_private, python_private = _both_reports(
+        env, [], said, "en_US.UTF-8", config=home / "agent-context" / "sources.toml", config_body=body
+    )
+    assert python[1:] == ["at kestrel-plans", "at KestrelPlans"], python
+    assert shell == python and shell_private == python_private, (shell, python)
+
+
 def test_a_recut_of_another_builds_render_says_so_under_its_redaction_section_c1406(tmp_path: Path) -> None:
     """B13 round 38 C1406 (ruling 126): another build's render that this checkout's recut changed showed
     `/Users/<path>` and `<path>` its own legend neither names nor counts. One line right after its

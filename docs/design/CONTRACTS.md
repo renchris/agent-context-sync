@@ -50821,8 +50821,12 @@ printed in clear where install.sh's tbasic reads a TOML `\n` or `\r` as a blank.
 `fuzzy`, how each caller registered the name (a CloudStorage component, a library, a project value, a vanished
 root's, a logged folder, a listed row), and registers two more spellings through `Redactor.add(..., of=target)`
 under the value's own number, which keeps add's report-word, joined and short-word guards: a fuzzy name's safe_text
-spelling, fuzzily (C3669), and a value holding an LF or CR read with each as one blank, fuzzy unless it holds a `/`
-(C3703). The word guard before them is the shell's: a safe_text spelling with no blank, `_` or `-` that is a generic
+spelling, fuzzily (C3669), and a value holding an LF or CR read with each as one blank, fuzzy only for a fuzzy
+caller and unless it holds a `/` (C3703: an own folder's or a refused value's reading stays as written, as the shell
+keeps `kestrel-plans` of `state_dir = "~/Kestrel\nPlans"`), with that reading's own safe_text spelling added the
+same way (`KestrelPl ans` of `Kestrel<U+2028>Pl\nans`). The value's number is looked up stripped, as add strips
+it, so a leading LF or CR (`\nKestrel Plans`) no longer leaves every alias unadded; the agentsync report's
+TOML-escaped alias then cuts the `\n` with the name, where the shell keeps it before the placeholder. The word guard before them is the shell's: a safe_text spelling with no blank, `_` or `-` that is a generic
 folder or product word adds nothing and the report stays public, and one that is a report word adds nothing and
 makes it private only (`Ho<U+2028>Me` shows as `HoMe`, so `home` stays), where it fired only for a one-token
 spelling. There is no raw LF-as-nothing alias, which cut a folder `Set\nup`'s `## Setup report` to `## <folder-1>
@@ -50836,7 +50840,10 @@ U+0085, U+2028 and U+2029, both locales, six spellings each, shell == python),
 `test_both_reports_keep_home_of_a_line_break_folder_ho_me_and_go_private_c3669`,
 `test_a_folders_lf_or_cr_reads_as_a_blank_under_its_number_c3703` (LF, CR and CRLF; `Set\nup` keeps `## Setup
 report`; no separator is a line break), `test_both_reports_cut_an_unloaded_configs_lf_folder_alike_c3703`
-(rehearsal q217a's shape) and `test_both_reports_cut_a_cloud_folder_with_an_lf_alike_c3703`.
+(rehearsal q217a's shape), `test_both_reports_cut_a_cloud_folder_with_an_lf_alike_c3703`,
+`test_both_reports_cut_a_name_with_a_line_break_and_an_lf_alike_c3669`,
+`test_both_reports_cut_a_name_with_a_leading_line_break_alike_c3703` (LF and CR) and
+`test_both_reports_keep_a_non_fuzzy_lf_names_joined_spellings_alike_c3703`.
 
 **A sync's error line under install.sh's step label cuts its item path** (C3601 with C3633, C3720 and C3704, one
 defect from four finders, built once; ruling 232; privacy; `agentsync.setup_report`; dated line at §16.296 C3537). Since C3537 show_first_sync

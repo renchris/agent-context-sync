@@ -5993,7 +5993,9 @@ def _alias_escaped(
     C3703, ruling 232)."""
     if of is not None:
         red.alias(value, of)
-    target = of if of is not None else value
+    # stripped as Redactor.add strips a value, so a leading LF's name is known by its number (B13 round 49
+    # C3703's review: ``\nKestrel Plans`` was registered stripped and every alias of it was skipped)
+    target = (of if of is not None else value).strip()
     for spelling in _toml_spellings(value):
         red.alias(spelling, target)
     for spelling in folder_spellings(value):  # B13 round 38 C1414, C1439 (ruling 126)
@@ -6004,9 +6006,13 @@ def _alias_escaped(
         # a TOML ``\n`` or ``\r``, fuzzy under the value's own number, so ``Juniper Ledger``,
         # ``juniper_ledger`` and ``JuniperLedger`` of ``Juniper\nLedger`` are cut as the shell report cuts
         # them. Through add's ``of``, which keeps its report-word, joined and short-word guards: never a raw
-        # LF-as-nothing alias, which cut ``## Setup report`` of a folder ``Set\nup``
+        # LF-as-nothing alias, which cut ``## Setup report`` of a folder ``Set\nup``. Fuzzy only for a fuzzy
+        # caller, as the shell reads its own folders' and refused values' spellings as written; and the
+        # reading's own safe_text spelling too, by this same function (it holds no LF or CR, so once):
+        # ``Kestrel<U+2028>Pl\nans`` printed ``KestrelPl ans`` in clear (C3669 with C3703's review)
         reading = value.replace("\r", " ").replace("\n", " ")
-        red.add(kind, reading, ignore_case=True, fuzzy="/" not in reading, of=target)
+        red.add(kind, reading, ignore_case=True, fuzzy=fuzzy and "/" not in reading, of=target)
+        _alias_escaped(red, reading, of=target, kind=kind, fuzzy=fuzzy)
     shown = safe_text(value).strip()
     if shown != value and len(shown) >= 2:
         if not any(c in shown for c in " _-"):
