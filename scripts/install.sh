@@ -7543,11 +7543,45 @@ origin_label() { # URL
 # config files, as `checkout <path> (install.sh ran from it; no checkout at ~/src/agent-context-sync)`, never
 # $repo itself: a folder name may name a person or a company or hold a control character, and the line printed
 # no path before (B13 round 47 C3208, as setup_report._installed_from shows a checkout elsewhere).
+# B13 round 49 ruling 241 (C3708; makes worse True for install.log's last run, which names a checkout whose install
+# may have failed before it replaced the copy): the checkout the installed agentsync was built from, as
+# setup_report._installed_from reads it: the tool environment's direct_url.json, its `file:` url percent-decoded
+# with no eval, only with dir_info and only a folder holding .git; else, when no direct_url.json is read, the
+# .agentsync-install-source stamp's source= path, a folder holding .git; else nothing.
+installed_source_dir() {
+	local uv dir="$HOME/.local/share/uv/tools" f p
+	uv="$(find_uv)"
+	[ -z "$uv" ] || dir="$("$uv" tool dir 2>/dev/null || printf '%s' "$dir")"
+	f="$(/usr/bin/find "$dir/agentsync/lib" -maxdepth 4 -path '*/site-packages/agentsync-*.dist-info/direct_url.json' -type f 2>/dev/null | LC_ALL=C head -n 1)" || f=""
+	if [ -n "$f" ] && [ -r "$f" ]; then
+		LC_ALL=C grep -q '"dir_info"' "$f" 2>/dev/null || return 0
+		p="$(LC_ALL=C sed -n 's/.*"url"[[:space:]]*:[[:space:]]*"file:\/\/[^/"]*\(\/[^"]*\)".*/\1/p' "$f" 2>/dev/null | LC_ALL=C head -n 1)" || p=""
+		p="$(P="$p" LC_ALL=C awk 'BEGIN {
+			s = ENVIRON["P"]; o = ""; x = "0123456789abcdef"
+			for (i = 1; i <= length(s); i++) {
+				c = substr(s, i, 1)
+				if (c == "%" && substr(s, i + 1, 2) ~ /^[0-9A-Fa-f][0-9A-Fa-f]$/) {
+					o = o sprintf("%c", (index(x, tolower(substr(s, i + 1, 1))) - 1) * 16 + index(x, tolower(substr(s, i + 2, 1))) - 1)
+					i += 2
+				} else o = o c
+			}
+			printf "%s", o }')"
+	else
+		p="$(LC_ALL=C sed -n 's/^commit=[^ ]* source=//p' "$dir/agentsync/.agentsync-install-source" 2>/dev/null | LC_ALL=C head -n 1)" || p=""
+	fi
+	[ -n "$p" ] && [ -e "$p/.git" ] || return 0
+	printf '%s' "$p"
+}
 fallback_install_source_line() {
-	local dir="$HOME/src/agent-context-sync" g v url="" keys=0 had=0 cleared=0 ran=""
+	local dir="$HOME/src/agent-context-sync" g v url="" keys=0 had=0 cleared=0 ran="" inst
 	# shellcheck disable=SC2088 # the ~ is printed
 	local where="~/src/agent-context-sync"
-	if [ ! -e "$dir/.git" ]; then
+	inst="$(installed_source_dir)"
+	if [ -n "$inst" ] && [ "$inst" != "$dir" ] && [ "$(cd "$inst" 2>/dev/null && pwd -P)" != "$(cd "$dir" 2>/dev/null && pwd -P)" ]; then
+		# the installed agentsync's own checkout first (C3708), never its path
+		dir="$inst" ran="$inst"
+		where="<path> (the installed agentsync's source)"
+	elif [ ! -e "$dir/.git" ]; then
 		if [ -z "${repo:-}" ] || [ ! -e "$repo/.git" ]; then
 			say "- install source: no checkout at ~/src/agent-context-sync"
 			return 0

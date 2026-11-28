@@ -3330,6 +3330,51 @@ def test_the_shell_report_has_the_install_source_line_the_git_quote_promises(
     assert "contoso-mirror" not in text
 
 
+@pytest.mark.parametrize("record", ["direct-url", "stamp", "direct-url-src"])
+def test_the_shell_reports_install_source_is_the_installed_copys_checkout_c3708(
+    env: dict[str, str], tmp_path: Path, record: str
+) -> None:
+    """B13 round 49 ruling 241 (C3708; makes worse True for install.log's last run): with
+    ~/src/agent-context-sync present, the shell report named it as the install source while the installed
+    agentsync came from another checkout, as the agentsync report's _installed_from reads it. The installed
+    copy's direct_url.json is read first (its `file:` url percent-decoded, with dir_info), then the
+    .agentsync-install-source stamp, then today's order: the other checkout is `checkout <path>` with its own
+    origin, and a record naming ~/src keeps ~/src's line."""
+    home = Path(env["HOME"])
+    src = home / "src" / "agent-context-sync" / ".git"
+    src.mkdir(parents=True)
+    (src / "config").write_text(
+        '[remote "origin"]\n\turl = git@github.com:renchris/agent-context-sync.git\n', encoding="utf-8"
+    )
+    other = home / "Work" / "acs copy"
+    (other / ".git").mkdir(parents=True)
+    (other / ".git" / "config").write_text(
+        '[remote "origin"]\n\turl = https://git.contoso-mirror.invalid/contoso/acs.git\n', encoding="utf-8"
+    )
+    tool = home / ".local" / "share" / "uv" / "tools" / "agentsync"
+    named = src.parent if record == "direct-url-src" else other
+    if record == "stamp":
+        tool.mkdir(parents=True)
+        (tool / ".agentsync-install-source").write_text(f"commit=0123abcd source={named}\n", encoding="utf-8")
+    else:
+        info = tool / "lib" / "python3.12" / "site-packages" / "agentsync-0.1.dist-info"
+        info.mkdir(parents=True)
+        url = "file://" + str(named).replace(" ", "%20")
+        (info / "direct_url.json").write_text(json.dumps({"url": url, "dir_info": {}}), encoding="utf-8")
+    cp = install_sh(env, "--report-only")
+    assert cp.returncode == 0 and "(shell fallback: agentsync is not installed)" in cp.stdout, cp.stdout
+    text = report_path(env).read_text(encoding="utf-8")
+    line = next(ln for ln in text.splitlines() if ln.startswith("- install source: "))
+    if record == "direct-url-src":
+        origin = "github.com/renchris/agent-context-sync"
+        assert line == f"- install source: checkout ~/src/agent-context-sync · origin: {origin}", line
+    else:
+        assert line == (
+            "- install source: checkout <path> (the installed agentsync's source) · origin: other (redacted)"
+        ), line
+    assert "contoso-mirror" not in text and "acs copy" not in text
+
+
 _MIRROR_URL = "https://git.contoso-mirror.invalid:8443/contoso/agent-context-sync.git"
 _GITHUB_URL = "https://github.com/renchris/agent-context-sync.git"
 

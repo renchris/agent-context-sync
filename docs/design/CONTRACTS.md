@@ -51355,6 +51355,14 @@ completed none (C3546); it keeps that claim and adds `unless install.log's lates
 which this run never is while it runs, so the inbox-only arm still reads as live code. Test:
 `tests/test_install_oneshot.py::test_the_inbox_only_comment_keeps_its_order_claim_and_names_the_completed_none_c3605`.
 
+**The shell report's install source is the installed copy's checkout** (C3708; ruling 241; makes worse True for
+install.log's last run). With ~/src/agent-context-sync present the shell named it while the installed agentsync
+came from another checkout. installed_source_dir reads the tool environment's direct_url.json first (its `file:`
+url percent-decoded with no eval, only with dir_info, a folder holding .git), then the .agentsync-install-source
+stamp's source= path, then today's order; another checkout reads `checkout <path> (the installed agentsync's
+source)` with its own origin, never its path, and its insteadOf rules are read; one naming ~/src keeps its line.
+Test: `tests/test_install_oneshot.py::test_the_shell_reports_install_source_is_the_installed_copys_checkout_c3708`.
+
 
 ### 16.303 Round 49: a mirror page put back from the copy the run owns, a blocked or failed run stored whole with every finding and its command, git's own error, the person's entries answered in one set of words, and a cache serve counted only across runs (2026-11-28, wave B13 round 49 lane B)
 
