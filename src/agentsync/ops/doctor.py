@@ -1377,9 +1377,27 @@ def _check_config(config: Config) -> list[CheckResult]:
 
 
 DOCS_PATH_UNCHECKED = "not checked: the docs repo path is not a folder (see docs_repo.git)"
-"""docs_repo.permissions' and governance.time_machine's line while the docs path is not a folder or cannot
-be created: no walk, no sync fix, since a sync stops on that path (B13 round 48 C3545 with C3529, ruling
-226)."""
+"""docs_repo.permissions' and governance.time_machine's [info] line while the docs path is not a folder
+(``docs_repo_state`` ``not_a_folder``): no walk, no sync fix, since a sync stops on that path (B13 round 48
+C3545 with C3529, ruling 226; round 49 C3616: that state only)."""
+
+DOCS_PATH_UNCREATABLE_UNCHECKED = (
+    "not checked: the docs repo path does not exist and cannot be created (see docs_repo.git)"
+)
+"""The same two checks' [info] line while nothing is at the docs path and it cannot be created
+(``uncreatable``): it said "is not a folder" of a path with nothing there (B13 round 49 C3616, ruling 237).
+Both texts keep "the docs repo path", which setup_report._names_docs_repo matches."""
+
+
+def docs_path_unchecked(repo: Path) -> str | None:
+    """The one not-checked text docs_repo.permissions and governance.time_machine give for the docs path's
+    state (``docs_repo_state``), so both say the same of it, else None (B13 round 49 C3616)."""
+    state = docs_repo_state(repo)[0]
+    if state == "not_a_folder":
+        return DOCS_PATH_UNCHECKED
+    if state == "uncreatable":
+        return DOCS_PATH_UNCREATABLE_UNCHECKED
+    return None
 
 
 def _docs_uncreatable(repo: Path, anchor: Path) -> tuple[str, str]:
@@ -4532,10 +4550,12 @@ def _check_permissions(config: Config) -> list[CheckResult]:
     While the docs path is not a folder or cannot be created (``docs_repo_state``), one line points at
     docs_repo.git, no walk and no fix: the sync the fix named stops on that path before it changes a mode,
     and a file the person put there is not a path agentsync owns (B13 round 48 C3545 with C3529, ruling
-    226)."""
+    226). Its text is ``docs_path_unchecked``'s, by state, and the line is [info], as
+    governance.time_machine's is: judged nothing, never [ok] (B13 round 49 C3616, as C642)."""
     repo = expand(config.docs_repo)
-    if docs_repo_state(repo)[0] in ("not_a_folder", "uncreatable"):
-        return [_ok("docs_repo.permissions", DOCS_PATH_UNCHECKED)]
+    unchecked = docs_path_unchecked(repo)
+    if unchecked is not None:
+        return [_bad("docs_repo.permissions", unchecked, Severity.INFO)]
     out: list[CheckResult] = []
     roots = [repo, repo / ".git" / "objects", repo / "mirror"]
     for key, folder, default in (

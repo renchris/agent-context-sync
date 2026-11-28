@@ -5116,7 +5116,7 @@ def test_a_file_at_the_docs_path_is_the_persons_in_status_c3238(
     assert doc["next"][0]["when"] == document_form, doc
 
 
-@pytest.mark.parametrize("layout", ["docs a file", "a file above the docs path"])
+@pytest.mark.parametrize("layout", ["docs a file", "a file above the docs path", "a parent at 0500"])
 def test_no_docs_path_line_names_a_sync_that_stops_on_the_same_file_c3545(
     initialised: Config, monkeypatch: pytest.MonkeyPatch, layout: str
 ) -> None:
@@ -5124,26 +5124,44 @@ def test_no_docs_path_line_names_a_sync_that_stops_on_the_same_file_c3545(
     the docs repo belongs, docs_repo.permissions FAILed both paths with ``run agentsync sync``, and
     governance.time_machine warned with the same sync, which stops on that file before it changes a mode.
     While the docs path is not a folder or cannot be created, each gives one [ok]/[info] line pointing at
-    docs_repo.git, no walk and no fix."""
+    docs_repo.git, no walk and no fix. B13 round 49 C3616 (ruling 237): the text follows the state, `is not a
+    folder` only where something not a folder is at the path, `does not exist and cannot be created` where
+    nothing is and it cannot be made (a file above it, a parent this account cannot write), and both lines
+    are [info], judged nothing."""
+    if layout == "a parent at 0500" and os.geteuid() == 0:
+        pytest.skip("root writes a mode-0500 folder")
     ctx = initialised.config_path.parent
+    parent: Path | None = None
     if layout == "docs a file":
         config = initialised
         shutil.rmtree(config.docs_repo)
         config.docs_repo.write_text("not a folder\n", encoding="utf-8")
         config.docs_repo.chmod(0o644)
-    else:
+    elif layout == "a file above the docs path":
         above = ctx / "contoso-note"
         above.write_text("not a folder\n", encoding="utf-8")
         config = dataclasses.replace(initialised, docs_repo=above / "docs")
+    else:
+        parent = ctx / "contoso-shut"
+        parent.mkdir()
+        parent.chmod(0o500)
+        config = dataclasses.replace(initialised, docs_repo=parent / "docs")
     ctx.chmod(0o755)
     cache = expand(config.cache_dir)
     monkeypatch.setattr(
         governance, "time_machine_status", lambda c: [(config.docs_repo / "mirror", False), (cache, False)]
     )
     words = "not checked: the docs repo path is not a folder (see docs_repo.git)"
-    [perm] = [r for r in doctor._check_permissions(config) if r.name == "docs_repo.permissions"]
-    assert perm.ok and perm.detail == words and perm.fix is None, perm
-    [tm] = cli._time_machine_checks(config)
+    if layout != "docs a file":
+        words = "not checked: the docs repo path does not exist and cannot be created (see docs_repo.git)"
+    try:
+        [perm] = [r for r in doctor._check_permissions(config) if r.name == "docs_repo.permissions"]
+        [tm] = cli._time_machine_checks(config)
+    finally:
+        if parent is not None:
+            parent.chmod(0o700)
+    assert perm.ok is False and perm.severity is doctor.Severity.INFO, perm
+    assert perm.detail == words and perm.fix is None, perm
     assert tm.ok is False and tm.severity is doctor.Severity.INFO and tm.detail == words and tm.fix is None, (
         tm
     )
@@ -10370,6 +10388,100 @@ def test_status_sync_and_add_source_never_write_over_a_config_link_they_cannot_r
         if (tmp_path / "locked").exists():
             (tmp_path / "locked").chmod(0o700)
     assert not (tmp_path / "gone.toml").exists()
+
+
+@pytest.mark.parametrize("verb", ["init", "add-source"])
+def test_a_new_config_under_a_link_to_nothing_is_the_persons_to_move_c3678(
+    tmp_path: Path, local_source_dir: Path, verb: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """B13 round 49 C3678's own finding (ruling 237): in the default layout, ``~/agent-context`` a link to
+    nothing, init and add-source wrote the template through ``_write_config``, whose ``mkdir`` raised
+    FileExistsError, read as a bug in agentsync. The link is refused as ensure_repo refuses it, exit 1, the
+    person's to move aside, and nothing is made at its target."""
+    ctx = tmp_path / "agent-context"
+    ctx.symlink_to(tmp_path / "contoso-gone")
+    cfg = ctx / "sources.toml"
+    argv = ["init", "--config", str(cfg)]
+    if verb == "add-source":
+        argv = ["add-source", str(local_source_dir), "--config", str(cfg)]
+    capsys.readouterr()
+    rc = cli.main(argv)
+    out, err = capsys.readouterr()
+    assert rc == cli.EXIT_FAILED, (rc, out, err)
+    assert (
+        f"{ctx}: a symlink to something that does not exist, where sources.toml or a folder above it "
+        "belongs; the person moves it aside, keeping a copy"
+    ) in err, err
+    assert "This is a bug in agentsync" not in out + err
+    assert ctx.is_symlink() and not (tmp_path / "contoso-gone").exists()
+
+
+@pytest.mark.parametrize(
+    "entry", ["link to nothing at the docs path", "link to nothing above it", "file above it"]
+)
+@pytest.mark.parametrize("verb", ["sync", "--json sync", "init", "add-source"])
+def test_every_caller_of_ensure_repo_gives_its_refusal_as_exit_1_c3678(
+    tmp_path: Path, verb: str, entry: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """B13 round 49 C3678 with C3702 (ruling 237, makes worse True for an add-source precheck): ensure_repo's
+    refusals of a link to nothing at or above the docs path (C3466) and of a file above it (C3702) had a test
+    in test_gitops.py only. Every caller (sync, --json sync, init, add-source) exits 1 with ensure_repo's own
+    line (--json: the failed document carries it), no bug line, the entry left as it was and nothing made at
+    its target; add-source keeps its added-then-refused order: the `added source` block is printed and the
+    table is in sources.toml, the contract install.sh's MARK and setup_report._added read."""
+    ctx = tmp_path / "agent-context"
+    repo = ctx / "docs"
+    if entry == "link to nothing at the docs path":
+        ctx.mkdir()
+        repo.symlink_to(tmp_path / "contoso-gone")
+        line = (
+            f"{repo}: a symlink to something that does not exist, where the docs repo or a folder above it "
+            "belongs; the person moves it aside, keeping a copy"
+        )
+    elif entry == "link to nothing above it":
+        ctx.symlink_to(tmp_path / "contoso-gone")
+        line = (
+            f"{ctx}: a symlink to something that does not exist, where the docs repo or a folder above it "
+            "belongs; the person moves it aside, keeping a copy"
+        )
+    else:
+        ctx.write_text("Contoso notes\n", encoding="utf-8")
+        line = (
+            f"{repo} does not exist and {ctx}, a path above it, is not a folder; the person moves it aside, "
+            "keeping a copy, or sets [agentsync] docs_repo to another path"
+        )
+    folder = tmp_path / "Contoso Plans"
+    folder.mkdir()
+    (folder / "plan.txt").write_text("plan\n", encoding="utf-8")
+    cfg = tmp_path / "sources.toml"
+    head = f"[agentsync]\ndocs_repo = {toml_string(str(repo))}\n"
+    if verb in ("sync", "--json sync"):
+        head += f'\n[[source]]\nid = "plans"\nkind = "local"\npath = {toml_string(str(folder))}\n'
+    cfg.write_text(head, encoding="utf-8")
+    argv = {
+        "sync": ["sync", "--config", str(cfg)],
+        "--json sync": ["sync", "--json", "--config", str(cfg)],
+        "init": ["init", "--config", str(cfg)],
+        "add-source": ["add-source", str(folder), "--config", str(cfg)],
+    }[verb]
+    capsys.readouterr()
+    rc = cli.main(argv)
+    out, err = capsys.readouterr()
+    assert rc == cli.EXIT_FAILED, (rc, out, err)
+    assert "This is a bug in agentsync" not in out + err
+    if verb == "--json sync":
+        docs = [json.loads(text) for text in err.splitlines()]  # the error document is stderr's
+        assert [(d["status"], d["reason"], d["message"]) for d in docs] == [("error", "failed", line)], err
+    else:
+        assert line in err, err
+    if entry == "file above it":
+        assert ctx.read_text(encoding="utf-8") == "Contoso notes\n"
+    else:
+        assert (repo if entry.endswith("docs path") else ctx).is_symlink()
+    assert not (tmp_path / "contoso-gone").exists()
+    if verb == "add-source":
+        assert "added source 'contoso-plans'" in out, out
+        assert 'id = "contoso-plans"' in cfg.read_text(encoding="utf-8")
 
 
 def test_a_sync_over_a_corrupt_heartbeat_warns_of_it_once_c3004(

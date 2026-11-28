@@ -336,7 +336,9 @@ def ensure_repo(repo: Path) -> bool:
     unset; rewrite ``info/exclude`` to agentsync's content.  Returns True if created.
     Refuses (PublishError) a repo under ~/Library/CloudStorage, a path that is not a folder, and a link to
     nothing at the repo's path or a folder above it, named as the link, where ``mkdir`` raised
-    FileExistsError, read as a bug in agentsync (B13 round 48 C3466, ruling 226)."""
+    FileExistsError, read as a bug in agentsync (B13 round 48 C3466, ruling 226), and anything not a folder
+    at any depth above the path, where ``mkdir`` raised NotADirectoryError, in doctor's docs_repo.git words
+    (B13 round 49 C3702, ruling 237)."""
     repo = expand(repo)
     resolved = repo.resolve() if repo.exists() else repo
     if is_cloud_path(repo) or is_cloud_path(resolved):
@@ -352,6 +354,14 @@ def ensure_repo(repo: Path) -> bool:
             raise PublishError(
                 f"{link}: a symlink to something that does not exist, where the docs repo or a folder above "
                 "it belongs; the person moves it aside, keeping a copy"
+            )
+        # a file (anything not a folder) at any depth above the docs path: mkdir raised NotADirectoryError,
+        # read as a bug in agentsync; refused before any mkdir, in docs_repo.git's words (B13 round 49 C3702)
+        blocker = next((d for d in reversed(repo.parents) if d.exists() and not d.is_dir()), None)
+        if blocker is not None:
+            raise PublishError(
+                f"{repo} does not exist and {blocker}, a path above it, is not a folder; the person moves it "
+                "aside, keeping a copy, or sets [agentsync] docs_repo to another path"
             )
     if not repo.exists():
         # The docs repo is a plaintext copy of tenant data: owner-only (0700) whatever the umask.

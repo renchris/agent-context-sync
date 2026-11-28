@@ -124,6 +124,7 @@ from agentsync.errors import (
     ManifestOpenError,
     ManifestPathError,
     ManifestSchemaError,
+    PublishError,
 )
 from agentsync.graph import auth as graph_auth  # the module, so a patch of MsalAuth holds (B67, as A91)
 from agentsync.graph.auth import TokenProvider
@@ -153,9 +154,9 @@ from agentsync.paths import (
     CONFIG_ENV,
     DocsLayout,
     StatePaths,
+    dangling_link_above,
     default_config_path,
     default_state_dir,
-    docs_repo_state,
     expand,
     is_under,
     same_folder,
@@ -1570,7 +1571,16 @@ def _refuse_remotes(config: Config, gov: governance.GovernanceConfig) -> list[st
 
 
 def _write_config(cfg_path: Path, text: str) -> None:
-    """Write a new sources.toml (0600), its folder included, whole or not at all."""
+    """Write a new sources.toml (0600), its folder included, whole or not at all. A link to nothing at a
+    folder above it (``~/agent-context`` pointing nowhere, the default layout) is the person's to move
+    aside, refused as ensure_repo refuses it, where ``mkdir`` raised FileExistsError, read as a bug in
+    agentsync (B13 round 49 C3678's own finding, ruling 237)."""
+    link = dangling_link_above(cfg_path)
+    if link is not None:
+        raise PublishError(
+            f"{link}: a symlink to something that does not exist, where sources.toml or a folder above it "
+            "belongs; the person moves it aside, keeping a copy"
+        )
     cfg_path.parent.mkdir(parents=True, exist_ok=True)
     fsutil.atomic_write(cfg_path, text, mode=0o600)
     _out(f"wrote {cfg_path}")
@@ -3691,9 +3701,11 @@ def _time_machine_checks(config: Config) -> list[doctor.CheckResult]:
 
     While the docs path is not a folder or cannot be created, one [info] line points at docs_repo.git and
     nothing is judged: the sync a warn names stops on that path before it adds an exclusion, as the state
-    file's guard below has it (B13 round 48 C3545 with C3529, ruling 226)."""
-    if docs_repo_state(expand(config.docs_repo))[0] in ("not_a_folder", "uncreatable"):
-        return [_check("governance.time_machine", False, doctor.DOCS_PATH_UNCHECKED, doctor.Severity.INFO)]
+    file's guard below has it (B13 round 48 C3545 with C3529, ruling 226), in ``doctor.docs_path_unchecked``'s
+    words for that state, the text docs_repo.permissions gives (B13 round 49 C3616)."""
+    not_judged = doctor.docs_path_unchecked(expand(config.docs_repo))
+    if not_judged is not None:
+        return [_check("governance.time_machine", False, not_judged, doctor.Severity.INFO)]
     transient = ("-wal", "-shm")
     status = [(p, ok) for p, ok in governance.time_machine_status(config) if not p.name.endswith(transient)]
     root = expand(config.state_paths.root)

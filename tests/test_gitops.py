@@ -325,6 +325,28 @@ def test_ensure_repo_names_a_link_to_nothing_c3466(tmp_path: Path, where: str) -
     assert paths.docs_repo_state(repo) == want
 
 
+@pytest.mark.parametrize("below", ["docs", "a/docs"])
+def test_ensure_repo_refuses_a_file_above_the_docs_path_before_any_mkdir_c3702(
+    tmp_path: Path, below: str
+) -> None:
+    """B13 round 49 C3702 (ruling 237): a file at the docs path's parent, or higher, made ensure_repo's
+    ``parent.mkdir`` raise NotADirectoryError, read as a bug in agentsync. It raises a PublishError in
+    docs_repo.git's words before any mkdir, the file unchanged and nothing created, and docs_repo_state
+    calls the path uncreatable by that file."""
+    pfile = tmp_path / "pfile"
+    pfile.write_text("Contoso notes\n", encoding="utf-8")
+    repo = pfile / below
+    with pytest.raises(PublishError) as raised:
+        gitops.ensure_repo(repo)
+    assert str(raised.value) == (
+        f"{repo} does not exist and {pfile}, a path above it, is not a folder; the person moves it aside, "
+        "keeping a copy, or sets [agentsync] docs_repo to another path"
+    ), raised.value
+    assert pfile.read_text(encoding="utf-8") == "Contoso notes\n"
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["pfile"]
+    assert paths.docs_repo_state(repo) == ("uncreatable", pfile)
+
+
 # ---- HEAD --------------------------------------------------------------------------------------------------
 
 
