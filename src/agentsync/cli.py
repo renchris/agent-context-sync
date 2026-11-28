@@ -1842,10 +1842,14 @@ def _cmd_add_source(args: argparse.Namespace) -> int:
         # The folder as typed when it is not the stored path (a provider link, another case or Unicode form,
         # /tmp as /private/tmp), so the line says why two paths are one folder; after the config path, which
         # "has path <stored> in " ends with, and naming no cause, since several reach here (B13 round 8 J35).
-        same = "" if typed == known.path else f": {typed} is the same folder by another name or path"
+        # each path in the list's spelling (doctor.list_spelling), never raw, so a zero-width or control
+        # character in a name is shown as step 1's list shows it; the comparison stays on the raw paths
+        # (B13 round 49 C3685)
+        spelled = doctor.list_spelling
+        same = "" if typed == known.path else f": {spelled(typed)} is the same folder by another name or path"
         _out(
             f"already configured: source {known.id!r} ({known.kind.value}, {known.state.value}) has path "
-            f"{known.path} in {config.config_path}{same}"
+            f"{spelled(str(known.path))} in {spelled(config.config_path)}{same}"
         )
         source, outcome = {"id": known.id, "path": str(known.path)}, "unchanged"
     else:
@@ -1862,7 +1866,11 @@ def _cmd_add_source(args: argparse.Namespace) -> int:
             return _refused(f"add-source {raw}: refused, sources.toml would not load: {exc}", EXIT_USAGE)
         # The folder as typed when the stored form differs (a link resolved, /tmp as /private/tmp), as the
         # inbox line says it (Q36; B13 round 5 F49): the table below names only the stored one.
-        note = "" if typed == path else f" ({typed}, stored as {path})"
+        note = (
+            ""
+            if typed == path
+            else f" ({doctor.list_spelling(typed)}, stored as {doctor.list_spelling(path)})"
+        )
         _out(f"added source {sid!r} to {config.config_path}{note}:")
         _out(table.strip("\n"))
         source, outcome = {"id": sid, "path": str(path)}, "created"

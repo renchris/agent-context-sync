@@ -10615,6 +10615,31 @@ def test_init_and_add_source_refuse_a_config_in_a_folder_they_cannot_search_c370
     assert cfg.read_text(encoding="utf-8") == ""  # nothing written
 
 
+@pytest.mark.parametrize(("char", "spelled"), [("\u200b", "\\342\\200\\213"), ("\x1b", "\\033")])
+def test_add_sources_lines_spell_a_path_as_the_list_does_c3685(
+    tmp_path: Path, char: str, spelled: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """B13 round 49 C3685: add-source's `already configured` line printed the configured path raw, so a
+    zero-width character or an ESC in a folder's name reached the terminal and the report as it was, while
+    step 1's list escapes it. Each path in that line, and in the `added source` note, is spelled as
+    doctor.list_spelling spells it (the list's spelling, no mark); the TOML echo and the JSON path stay
+    raw."""
+    home = tmp_path / "home"
+    home.mkdir()
+    cfg = home / "sources.toml"
+    cfg.write_text(f"[agentsync]\ndocs_repo = {toml_string(str(home / 'docs'))}\n", encoding="utf-8")
+    folder = tmp_path / f"Contoso{char}Plans"
+    folder.mkdir()
+    assert cli.main(["add-source", str(folder), "--config", str(cfg)]) == cli.EXIT_OK
+    capsys.readouterr()
+    assert cli.main(["add-source", str(folder), "--config", str(cfg)]) == cli.EXIT_OK
+    out = capsys.readouterr().out
+    [line] = [ln for ln in out.splitlines() if ln.startswith("already configured: ")]
+    assert f"Contoso{spelled}Plans" in line, line
+    assert char not in line and not any(ord(c) < 0x20 or ord(c) == 0x7F for c in line), line
+    assert line.endswith(f" in {cfg}"), line
+
+
 def test_a_sync_over_a_corrupt_heartbeat_warns_of_it_once_c3004(
     initialised: Config, caplog: pytest.LogCaptureFixture
 ) -> None:
