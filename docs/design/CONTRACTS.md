@@ -50871,6 +50871,18 @@ transient lock is retried by the next sync). The prompt's half (show such a line
 chmod or move nothing) is lane D's v46. Test:
 `tests/test_setup_report.py::test_a_file_the_sync_could_not_open_is_counted_on_the_sync_line_in_status_and_the_summary_c3721`.
 
+**A no-break space inside a name is spelled in octal in a fix's command** (C3645). doctor's `_quoted` decided the
+`$'...'` word by the list's edge rule (`arm_local._LIST_ESCAPED_RE`), which ruling 220 moved off a mid-name blank, so a
+no-break space or U+3000 inside a folder's name was emitted raw. It keys per character on
+`arm_local.LIST_ESCAPED_CHAR_RE`, the class the report's `%q` bodies use, and on the edge rule too, so an edge ASCII
+space keeps its word; `list_spelling` and `_prose_path` stay on `_LIST_ESCAPED_RE`, as display. Test:
+`test_a_mid_name_no_break_space_is_spelled_in_octal_as_the_report_spells_it_c3645`.
+
+**add-source's lines spell a path as step 1's list does** (C3685). The `already configured` line and the `added source`
+note printed each path raw, so a zero-width character or an ESC in a folder's name reached the terminal and the report as
+it was. Each path there is `doctor.list_spelling`'s spelling, the comparison kept on the raw paths; the TOML echo and the
+JSON path stay raw. Test: `test_add_sources_lines_spell_a_path_as_the_list_does_c3685`.
+
 ### 16.304 Round 49: the converters: every part of a message reaches its page as text or as an Attachments row, no control character in any field, a page published before C3532 and C3533 read again once (eml's emitter 1.1.6), and the speech seed on its own clock (2026-11-28, wave B13 round 49 lane E)
 
 Round 49's lane E items (`docs/plans/bring-back-ocr.md`, "B13 round 49"; specs `round49/items/C<n>.md`, the
