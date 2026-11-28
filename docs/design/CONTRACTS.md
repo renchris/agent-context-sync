@@ -18421,6 +18421,9 @@ the two runs it counts for, recorded no conversions. Test:
 `test_the_earlier_build_brackets_are_said_only_where_an_earlier_builds_run_is`.
 Amended 2026-10-14, §16.90 L42: only a finished run counts as an earlier build's; a run still running or one crash
 recovery closed (both `{}`) is named as such.
+Amended 2026-11-28, §16.301 C3638: the converter cache line has no earlier-build bracket; an index entry whose last
+run kept no serve count reads `(an earlier build's)` only when that run finished, and its own words when it is still
+running or crash recovery closed it.
 
 **The list row's unread words have one colon** (K23, K36, one defect; dated lines at §16.74 J10 and §16.75 J27).
 `done (listed-6: could not read which folders are synced: the installed agentsync could not load it: a
@@ -51032,7 +51035,7 @@ again, past ` the run is: `).
 
 **The converter-cache line counts serves as serves, from every run record** (C3638 with C3650; ruling 243, lead call
 12 standing; makes worse True for both for a `served_run` column or table, a manifest migration every older build
-refuses; `agentsync.setup_report`; dated lines at §16.28 and §16.297 C3450). No schema change: MANIFEST_SCHEMA_VERSION
+refuses; `agentsync.setup_report`; dated lines at §16.28, §16.80 K6 and §16.297 C3450). No schema change: MANIFEST_SCHEMA_VERSION
 stays 1, which `check_not_newer` makes every older build hold to; the line at §16.28 is under its Repeat conversions
 paragraph. Since C3450 `_repeat_part` summed each run's `cache_served`, a count of serve events,
 under words of distinct entries a run used last: one clean package served to a copy a run later and another two runs
@@ -51048,8 +51051,15 @@ bytes again, by the same file or by a copy of it); <X> in the newest run (<id>),
 kept no serve count, `; and <K> cache entries last used by a run that kept no serve count (an earlier build's); an
 estimate, since such a run's uncached Office rejection also moved its entry` (`setup_report.CACHE_ENTRIES_ESTIMATE`;
 `1 cache entry` for one), each entry once, by the run that used it last, the empty file's hash left out (C1821) as
-before. The earlier-build note and the still-running note are unchanged. The cycle's tally, `record_cache` and the
-schema are unchanged (lane B's C3649 is its own). Tests: `test_setup_report.py`'s
+before. A row whose last run is still running (counts `{}` until it finishes) reads `; and <K> cache entries last
+used by a run still running, which keeps its serve count when it finishes; an estimate until then, since an uncached
+Office rejection also moves an entry` (`setup_report.CACHE_ENTRIES_RUNNING`), and one whose last run crash recovery
+closed with `{}` (`aborted`) `; and <K> cache entries last used by a run that stopped before it kept its serve
+count; an estimate, since an uncached Office rejection also moves an entry` (`setup_report.CACHE_ENTRIES_STOPPED`),
+never `(an earlier build's)`, each clause only when its count is above 0. The note `(a count that also holds for
+runs of an earlier build)` is gone: the serves come from run records, to which an earlier build's run adds none, and
+the entries clause names that build where it is. The still-running note is unchanged. The cycle's tally,
+`record_cache` and the schema are unchanged (lane B's C3649 is its own). Tests: `test_setup_report.py`'s
 `test_the_converter_cache_line_counts_serves_in_each_run_c3638_c3650` (real syncs: a copy in each of two later runs
 reads `1 in the newest run (<id>), 1 in the run before it`, two copies in one run `2 in the newest run (<id>), 0 in
 the run before it`, one index row either way),
@@ -51057,7 +51067,13 @@ the run before it`, one index row either way),
 `cache_served` 0 run with 200 runs after it stays out), and the index-only and C3450 pins in the serve words
 (`test_one_repeat_conversion_is_it_never_them` now one serve in run 5 or run 4,
 `test_repeat_conversions_part_reads_the_run_records_and_the_cache` `0 serves ...; and 4 cache entries`,
-`test_a_zero_byte_conversion_is_no_converter_cache_serve_c1821` `and 1 cache entry`).
+`test_a_zero_byte_conversion_is_no_converter_cache_serve_c1821` `and 1 cache entry`),
+`test_a_cache_entry_last_used_by_a_running_or_stopped_run_is_no_earlier_builds_c3638_c3650` (run 1 `cache_served` 0,
+run 2 running or aborted with `{}`, one row moved by run 2) and
+`test_the_serves_carry_no_earlier_build_note_c3638_c3650` (runs 1 to 4 `{}`, run 5 `cache_served` 0, one row moved
+by run 4: no note after the serves), with the K6 and L42 tests
+(`test_the_earlier_build_brackets_are_said_only_where_an_earlier_builds_run_is`,
+`test_a_running_or_crash_closed_run_is_no_earlier_builds`) in the serve words.
 
 **A second inbox that loops is the person's on the Doctor line, listable alone** (C3651 with C3658; ruling 237;
 `agentsync.setup_report`; dated line at §16.295 C3513). Since C3511 doctor gives an `inbox` source other than the kept inbox whose root is a link to

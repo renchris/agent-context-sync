@@ -17981,16 +17981,23 @@ def test_the_earlier_build_brackets_are_said_only_where_an_earlier_builds_run_is
         parts["OCR"]
     )
     assert "earlier build" not in parts["Repeat conversions"], parts["Repeat conversions"]
-    assert "by the run before it\n" in parts["Repeat conversions"] + "\n"
-    # the run before the newest is an earlier build's: the cache line's bracket comes back
+    assert "0 in the run before it\n" in parts["Repeat conversions"] + "\n"
+    # the run before the newest is an earlier build's: B13 round 49 C3638 with C3650 (ruling 243's review 7),
+    # the serves never hold for it, so no note follows them; an entry it used last is "(an earlier build's)"
     seed = Seed(fake_mac["config"])
     seed.m._db.execute("UPDATE runs SET counts_json = '{}' WHERE run_id = 3")
+    seed.m._db.execute(
+        "INSERT INTO cache (action_key, converter_id, converter_version, options_hash, canonical_sha256, "
+        "status, unit_count, bytes, created_run, last_used_run) "
+        "VALUES ('k6-1', 'c', '1', 'o', 'c', 'ok', 1, 1, 1, 3)"
+    )
     seed.close()
     parts = status_parts(fake_mac)[1]
+    assert "also holds for runs of an earlier build" not in parts["Repeat conversions"]
     assert (
-        "by the run before it (a count that also holds for runs of an earlier build)"
-        in parts["Repeat conversions"]
-    )
+        f"0 in the run before it; and 1 cache entry {setup_report.CACHE_ENTRIES_ESTIMATE}\n"
+        in parts["Repeat conversions"] + "\n"
+    ), parts["Repeat conversions"]
     assert "3 recorded these counts (a run of an earlier build did not) and 3 had an engine" in parts["OCR"]
 
 
@@ -18014,7 +18021,7 @@ def test_a_running_or_crash_closed_run_is_no_earlier_builds(fake_mac: dict[str, 
         "recovery closed has none) and 1 had an engine" in parts["OCR"]
     ), parts["OCR"]
     assert (
-        "by the run before it; the newest run is still running, so its count can still grow"
+        "0 in the run before it; the newest run is still running, so its count can still grow"
         in parts["Repeat conversions"]
     ), parts["Repeat conversions"]
     seed = Seed(fake_mac["config"])
@@ -18022,10 +18029,8 @@ def test_a_running_or_crash_closed_run_is_no_earlier_builds(fake_mac: dict[str, 
     seed.close()
     parts = status_parts(fake_mac)[1]
     assert "1 recorded these counts (a run of an earlier build did not) and 1 had an engine" in parts["OCR"]
-    assert (
-        "by the run before it (a count that also holds for runs of an earlier build)\n"
-        in parts["Repeat conversions"] + "\n"
-    )
+    # B13 round 49 C3638 with C3650 (ruling 243's review 7): the serves carry no earlier-build note
+    assert "0 in the run before it\n" in parts["Repeat conversions"] + "\n", parts["Repeat conversions"]
 
 
 @pytest.mark.usefixtures("clean_doctor")
@@ -30199,6 +30204,58 @@ def test_a_serve_count_older_than_the_newest_200_runs_still_keeps_its_runs_rows_
     assert line == (
         f"- converter cache: 0 serves {setup_report.CACHE_SERVES_FROM}; 0 in the newest run ({newest}), 0 in "
         "the run before it"
+    ), line
+
+
+def _seed_cache_row(seed: Seed, key: str, created: int, last_used: int) -> None:
+    seed.m._db.execute(
+        "INSERT INTO cache (action_key, converter_id, converter_version, options_hash, canonical_sha256, "
+        "status, unit_count, bytes, created_run, last_used_run) "
+        "VALUES (?, 'c', '1', 'o', 'c', 'ok', 1, 1, ?, ?)",
+        (key, created, last_used),
+    )
+
+
+@pytest.mark.parametrize("status", ["running", "aborted"])
+@pytest.mark.usefixtures("roomy_calls")
+def test_a_cache_entry_last_used_by_a_running_or_stopped_run_is_no_earlier_builds_c3638_c3650(
+    fake_mac: dict[str, Path], status: str
+) -> None:
+    """B13 round 49 C3638 with C3650 (ruling 243's review 7): a run of this build still running (counts
+    ``{}`` until it finishes) or one crash recovery closed with ``{}`` keeps no serve count, so an entry it
+    moved read as "last used by a run that kept no serve count (an earlier build's)". Each has its own
+    words."""
+    seed = Seed(fake_mac["config"])
+    seed.run(1, {"converted": 1, "cache_served": 0})
+    seed.run(2, {})
+    seed.m._db.execute("UPDATE runs SET status = ?, finished_at = NULL WHERE run_id = 2", (status,))
+    _seed_cache_row(seed, "moved-1", 1, 2)
+    seed.close()
+    line = _cache_line(fake_mac)
+    words = setup_report.CACHE_ENTRIES_RUNNING if status == "running" else setup_report.CACHE_ENTRIES_STOPPED
+    still = "; the newest run is still running, so its count can still grow" if status == "running" else ""
+    assert line == (
+        f"- converter cache: 0 serves {setup_report.CACHE_SERVES_FROM}; 0 in the newest run (2), 0 in the "
+        f"run before it; and 1 cache entry {words}{still}"
+    ), line
+    assert "earlier build" not in line, line
+
+
+@pytest.mark.usefixtures("roomy_calls")
+def test_the_serves_carry_no_earlier_build_note_c3638_c3650(fake_mac: dict[str, Path]) -> None:
+    """B13 round 49 C3638 with C3650 (ruling 243's review 7): the serves are read from run records, so an
+    earlier build's run adds none, yet "(a count that also holds for runs of an earlier build)" still followed
+    them when the run before the newest was an earlier build's. The entries clause names that build."""
+    seed = Seed(fake_mac["config"])
+    for run_id in (1, 2, 3, 4):
+        seed.run(run_id, {})
+    seed.run(5, {"converted": 1, "cache_served": 0})
+    _seed_cache_row(seed, "earlier-1", 1, 4)
+    seed.close()
+    line = _cache_line(fake_mac)
+    assert line == (
+        f"- converter cache: 0 serves {setup_report.CACHE_SERVES_FROM}; 0 in the newest run (5), 0 in the "
+        f"run before it; and 1 cache entry {setup_report.CACHE_ENTRIES_ESTIMATE}"
     ), line
 
 

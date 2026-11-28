@@ -13059,11 +13059,6 @@ def _repeat_part(r: _Run, m: _Mirror, labels: _Labels) -> list[str]:
         ]
     newest = runs[0].run_id
     again = dict.fromkeys((newest, newest - 1), 0)
-    # said only when one of the two runs it counts for is an earlier build's, one that finished and recorded
-    # no conversions (B13 round 9 K6, round 10 L42): on a Mac that only ran this build it explained nothing
-    earlier = any(
-        x.run_id in again and "converted" not in x.counts and x.status not in _UNFINISHED for x in runs
-    )
     running = runs[0].status == "running"
     # B13 round 48 C3450 (lead call 12): a run that recorded a cache row says in its record how many it served
     # from the cache (``cache_served``), since an Office container rejection reads no cache and still moves
@@ -13072,13 +13067,16 @@ def _repeat_part(r: _Run, m: _Mirror, labels: _Labels) -> list[str]:
     # from EVERY run record, never only the newest :data:`_RUNS_READ`, so a run of this build never falls back
     # to the index's estimate as it ages; and worded as serves, a count of events (one entry served in two
     # runs, or twice in one, counts each time), never as entries a run used last
-    keyed = {
-        int(run_id): int(served)
-        for run_id, served in m.rows(
-            "SELECT run_id, json_extract(counts_json, '$.cache_served') FROM runs "
-            "WHERE json_valid(counts_json) AND json_type(counts_json, '$.cache_served') = 'integer'"
-        )
-    }
+    keyed: dict[int, int] = {}
+    status: dict[int, str] = {}
+    for run_id, state, served in m.rows(
+        "SELECT run_id, status, CASE WHEN json_valid(counts_json) "
+        "AND json_type(counts_json, '$.cache_served') = 'integer' "
+        "THEN json_extract(counts_json, '$.cache_served') END FROM runs"
+    ):
+        status[int(run_id)] = str(state)
+        if served is not None:
+            keyed[int(run_id)] = int(served)
     total = 0
     for run_id, served in keyed.items():
         total += served
@@ -13087,15 +13085,24 @@ def _repeat_part(r: _Run, m: _Mirror, labels: _Labels) -> list[str]:
     # B13 round 40 C1821 (ruling 141; makes worse True for the cycle dropping the row): a zero-byte file
     # never reads the cache (§16.248 C1466), so a row of the empty file's hash is no serve; record_cache
     # still writes it, which converted_seen and converted_again read. B13 round 49 C3638 with C3650: the rows
-    # a run with no serve count used last are entries, in their own clause, an estimate
-    entries = 0
+    # a run with no serve count used last are entries, in their own clause, an estimate; a run still running
+    # or one crash recovery closed (both ``{}``, :data:`_UNFINISHED`) has its own words, never an earlier
+    # build's (ruling 243's review 7)
+    entries = dict.fromkeys((CACHE_ENTRIES_ESTIMATE, CACHE_ENTRIES_RUNNING, CACHE_ENTRIES_STOPPED), 0)
     for last_used, files in m.rows(
         "SELECT last_used_run, COUNT(*) FROM cache WHERE last_used_run > created_run "
         "AND canonical_sha256 != ? GROUP BY 1",
         (hashlib.sha256(b"").hexdigest(),),
     ):
         if int(last_used) not in keyed:
-            entries += int(files)
+            state = status.get(int(last_used))
+            entries[
+                CACHE_ENTRIES_RUNNING
+                if state == "running"
+                else CACHE_ENTRIES_STOPPED
+                if state == "aborted"
+                else CACHE_ENTRIES_ESTIMATE
+            ] += int(files)
     one = total == 1  # "it", never "1 of them" (B13 round 16 T49, T63)
     split = (
         (
@@ -13108,12 +13115,16 @@ def _repeat_part(r: _Run, m: _Mirror, labels: _Labels) -> list[str]:
         if one
         else f"{again[newest]} in the newest run ({newest}), {again[newest - 1]} in the run before it"
     )
-    index = f"; and {_plural(entries, 'cache entry', 'cache entries')} {CACHE_ENTRIES_ESTIMATE}"
+    # B13 round 49 C3638 with C3650 (ruling 243's review 7): no "(a count that also holds for runs of an
+    # earlier build)" after the serves, which an earlier build's run never adds to; the entries clause names
+    # that build where it is
+    index = "".join(
+        f"; and {_plural(n, 'cache entry', 'cache entries')} {words}" for words, n in entries.items() if n
+    )
     out += [
         "",
         f"- converter cache: {_plural(total, 'serve')} {CACHE_SERVES_FROM}; {split}"
-        + (index if entries else "")
-        + (" (a count that also holds for runs of an earlier build)" if earlier else "")
+        + index
         + ("; the newest run is still running, so its count can still grow" if running else ""),
     ]
     return out
@@ -13135,6 +13146,22 @@ CACHE_ENTRIES_ESTIMATE = (
 cache index's rows used again whose last run kept no ``cache_served`` (B13 round 49 C3638 with C3650, ruling
 243), in their own units, each counted once, by the run that used it last, and an estimate (B13 round 48
 C3450)."""
+
+CACHE_ENTRIES_RUNNING = (
+    "last used by a run still running, which keeps its serve count when it finishes; an estimate until then, "
+    "since an uncached Office rejection also moves an entry"
+)
+"""The converter-cache line's entries clause, after ``; and <K> cache entries``, for the index's rows used
+again whose last run is still running, its counts ``{}`` until it finishes (B13 round 49 C3638 with C3650,
+ruling 243's review 7): this build's run, never ``(an earlier build's)``."""
+
+CACHE_ENTRIES_STOPPED = (
+    "last used by a run that stopped before it kept its serve count; an estimate, since an uncached Office "
+    "rejection also moves an entry"
+)
+"""The converter-cache line's entries clause, after ``; and <K> cache entries``, for the index's rows used
+again whose last run crash recovery closed with ``{}`` (``aborted``; B13 round 49 C3638 with C3650, ruling
+243's review 7): a run that stopped, never ``(an earlier build's)``."""
 
 
 def _evidence(r: _Run) -> list[str]:
