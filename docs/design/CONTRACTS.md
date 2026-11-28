@@ -50976,8 +50976,9 @@ names both reasons with their constants. Tests: `test_setup_report.py`'s
 `test_a_source_local_run_over_held_folders_claims_nothing_of_its_next_c3666_c3628` (two-word, `=` and beside-`--cwd`
 forms; a bare run, a `--cwd` folder named like the option, the option's word as `--launcher`'s value and an escaped
 blank; an inbox-only `not_live` reads the bare reason),
-`test_a_source_local_run_reads_the_held_reason_only_over_a_held_config_c3666_c3628` (a paused folder, a config with
-a live folder today and an unreadable one, through the attempt line and the Summary), the C3508 tests'
+`test_a_source_local_run_reads_the_held_reason_only_over_a_held_config_c3666_c3628` (a paused folder; a config with
+a live folder today, under a run that named it and under one that named it and a paused one; an unreadable config;
+through the Summary and the Items list), the C3508 tests'
 `--source-local` route and a v45 `--source-local` row in the C3512 Summary, attempt line,
 issue link and Items test; `test_deploy_pack.py` holds the guide's words.
 

@@ -31864,9 +31864,10 @@ def test_the_summary_attempt_line_and_issue_link_score_a_no_live_folder_run_alik
     ), items
 
 
-_C3666_CONFIGS = ("held", "live-today", "unreadable")
+_C3666_CONFIGS = ("held", "live-today", "held-and-live-named", "unreadable")
 """Today's sources.toml under a v45 ``--source-local`` last run that logged kept=0 added=0: both folders
-paused, project-alpha live and project-beta paused, or a file load_config cannot read."""
+paused; project-alpha live and project-beta paused (the run naming project-alpha, or both folders: one held,
+one live); or a file load_config cannot read."""
 
 
 @pytest.mark.usefixtures("clean_doctor")
@@ -31877,12 +31878,14 @@ def test_a_source_local_run_reads_the_held_reason_only_over_a_held_config_c3666_
     """B13 round 49 C3666 with C3628 (ruling 241), review of C3636: the run's own kept=0 added=0 takes the
     no-live branch whatever today's config says, and NO_LIVE_HELD_WHY claimed "each folder it was given is
     paused or retired in sources.toml" beside a sources.toml with a live folder, or one that could not be
-    read. The held words need today's config read and listing held folders; else the Summary and the Items
-    list read NO_LIVE_FOLDER_WHY, as a bare run does."""
+    read. The held words need today's config read and listing held folders, every folder the run named
+    held there (``not_live`` is a list only when no folder but the inbox is live, so a run that named one
+    held folder and one live one reads the bare reason too); else the Summary and the Items list read
+    NO_LIVE_FOLDER_WHY, as a bare run does."""
     cfg, home = fake_mac["config"], Path.home()
     if config == "held":
         _held_config(cfg, "paused")
-    elif config == "live-today":
+    elif config in ("live-today", "held-and-live-named"):
         cfg.write_text(
             default_config_text()
             + inbox_source_table("inbox", home / "agent-context" / "inbox")
@@ -31894,7 +31897,10 @@ def test_a_source_local_run_reads_the_held_reason_only_over_a_held_config_c3666_
         )
     else:
         cfg.write_text("[[sources]\nthis is no toml\n", encoding="utf-8")
-    logged = _N14.replace("args=", f"args=--source-local '{home}/Project-Alpha'")
+    named = f"--source-local '{home}/Project-Alpha'"
+    if config == "held-and-live-named":
+        named = f"--source-local '{home}/Project-Beta' {named}"
+    logged = _N14.replace("args=", f"args={named}")
     (fake_mac["setup"] / "install.log").write_text(logged, encoding="utf-8")
     write_friction(fake_mac, _C3512_ATTEMPTS.replace("Prompt: v44", "Prompt: v45"))
     _rc, text, _ = report(tmp_path, cfg)
