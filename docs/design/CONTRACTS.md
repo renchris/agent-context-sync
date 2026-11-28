@@ -50809,10 +50809,16 @@ drop a page, exclude its source file)`. When the cache cannot rebuild it (no cop
 the page is still HEAD's copy, never left deleted (which refuses the whole commit), its item is set MAYBE_CHANGED so
 the next sync fetches and commits it, and the WARNING reads `<sid>: <rel> was deleted by hand; restored from the last
 commit, which is not yet its source's latest version; the next sync fetches it again (to drop a page, exclude its
-source file)`. Tests: `tests/test_cycle.py::test_a_page_a_blocked_run_changed_and_the_person_deleted_is_put_back_c3534`
+source file)`. HEAD's hashes unreadable (`head_blob_sha256s` raises GitError, cut-off `cat-file` output included,
+never a ValueError the cycle does not catch): every such page is HEAD's copy, its item MAYBE_CHANGED, under that same
+WARNING, since HEAD's copy may be older than the row. Tests:
+`tests/test_cycle.py::test_a_page_a_blocked_run_changed_and_the_person_deleted_is_put_back_c3534`
 (now asserting the new text, the subject, the carried note and `M`),
 `::test_a_page_a_blocked_run_changed_with_no_cache_copy_is_put_back_from_head_and_fetched_again_c3655`,
-`tests/test_gitops.py::test_head_blob_sha256s_hashes_heads_own_bytes_of_each_file_it_holds_c3655`.
+`::test_a_cache_rebuild_that_raises_puts_back_heads_copy_and_fetches_again_c3655`,
+`::test_heads_hashes_unreadable_put_back_heads_copy_and_fetch_again_c3655`,
+`tests/test_gitops.py::test_head_blob_sha256s_hashes_heads_own_bytes_of_each_file_it_holds_c3655`,
+`::test_head_blob_sha256s_raises_a_git_error_on_cut_off_output_c3655`.
 
 **A page put back in a run that made no commit is named in the commit that lands that run** (C3714; ruling 236;
 amends §16.297 C3534's "noted in the commit body per source"). A run the land gate blocked, or one that failed after

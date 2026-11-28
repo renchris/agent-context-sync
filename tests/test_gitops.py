@@ -617,6 +617,37 @@ def test_head_blob_sha256s_hashes_heads_own_bytes_of_each_file_it_holds_c3655(re
     }
 
 
+@pytest.mark.parametrize("cut", ["mid-blob", "mid-header", "bad-size"])
+def test_head_blob_sha256s_raises_a_git_error_on_cut_off_output_c3655(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, cut: str
+) -> None:
+    """B13 round 49 C3655 review: ``cat-file --batch`` output cut off (or a header whose size is no number)
+    raised ValueError from ``bytes.index`` or ``int``, which no caller catches, so the cycle crashed; it is
+    now a GitError, whose caller puts the page back as HEAD's copy. A cut-off blob is never hashed in part."""
+    write(repo, "mirror/src/a.md", "a page of some length\n")
+    write(repo, "mirror/src/b.md", "b\n")
+    gitops.commit_cycle(repo, "sync: seed")
+    real = gitops._spawn
+
+    def cut_off(r: Path, args: list[str], **kw: object) -> subprocess.CompletedProcess[bytes]:
+        done = real(r, args, **kw)  # type: ignore[arg-type]
+        if args[:1] != ["cat-file"]:
+            return done
+        data: bytes = done.stdout
+        first = data.index(b"\n")
+        if cut == "mid-blob":
+            data = data[: first + 5]
+        elif cut == "mid-header":
+            data = data[: first - 3]
+        else:
+            data = data[:first].rsplit(b" ", 1)[0] + b" x" + data[first:]
+        return subprocess.CompletedProcess(done.args, 0, data, done.stderr)
+
+    monkeypatch.setattr(gitops, "_spawn", cut_off)
+    with pytest.raises(GitError, match="cut-off"):
+        gitops.head_blob_sha256s(repo, ["mirror/src/a.md", "mirror/src/b.md"])
+
+
 # ---- recovery ----------------------------------------------------------------------------------------------
 
 

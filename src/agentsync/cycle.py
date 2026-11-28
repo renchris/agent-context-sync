@@ -4936,7 +4936,8 @@ class _Cycle:
             with contextlib.suppress(OSError):
                 folder.chmod(0o700)
         restored: list[tuple[str, str]] = []
-        for rel in [*back, *(r for r in owned if r not in rest)]:
+        asked = set(rest)  # a set: a list's membership test is quadratic over thousands of pages (C3613)
+        for rel in [*back, *(r for r in owned if r not in asked)]:
             path = self.repo / rel
             with contextlib.suppress(OSError):
                 if path.is_file() and not path.is_symlink():
@@ -4964,8 +4965,9 @@ class _Cycle:
         """``(rebuilt, behind)`` among the pages ``owned`` (files deleted by hand) belong to: a page whose
         row's ``page_sha256`` is not what HEAD holds (a blocked or failed run rebuilt it, C3655) has its item
         rebuilt from the converter cache (``rebuilt``); one the cache cannot serve is left for HEAD's copy,
-        its item set MAYBE_CHANGED (``behind``). A row with no hash, or HEAD unreadable, leaves the page to
-        HEAD's copy."""
+        its item set MAYBE_CHANGED (``behind``). A row with no hash leaves the page to HEAD's copy. HEAD's
+        hashes unreadable: every page is HEAD's copy, which may be older than its row, so each is ``behind``,
+        its item MAYBE_CHANGED (B13 round 49 C3655 review)."""
         rows: dict[str, OutputRow] = {}
         for rel in owned:
             page = _page_of(rel, lambda p: self.manifest.output_by_path(p) is not None)
@@ -4981,7 +4983,9 @@ class _Cycle:
                 "could not read the last commit's copy of the pages deleted by hand: %s",
                 _first_line(str(exc)),
             )
-            return set(), set()
+            for out in rows.values():  # HEAD's copy may be older than the row: fetch it again
+                self.manifest.set_verdict(out.source_id, out.stable_id, Verdict.MAYBE_CHANGED)
+            return set(), set(rows)
         moved: dict[tuple[str, str], list[str]] = {}
         for page, out in sorted(rows.items()):
             if head.get(page) != out.page_sha256:

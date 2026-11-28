@@ -662,7 +662,8 @@ def restore_from_head(repo: Path, paths: Sequence[str]) -> list[str]:
 def head_blob_sha256s(repo: Path, paths: Sequence[str]) -> dict[str, str]:
     """The sha256 of the bytes HEAD holds at each of ``paths`` (repo-relative files) it holds as a blob; any
     number of paths, listed in argv runs of at most :data:`_ARGV_SPEC_BYTES` and read in one ``cat-file
-    --batch``. The put-back compares them with each page's row (B13 round 49 C3655, ruling 236)."""
+    --batch``. The put-back compares them with each page's row (B13 round 49 C3655, ruling 236). Output cut
+    off or unreadable raises GitError, never a ValueError the cycle would not catch (C3655 review)."""
     if not paths or head_sha(repo) is None:
         return {}
     want = set(paths)
@@ -684,12 +685,16 @@ def head_blob_sha256s(repo: Path, paths: Sequence[str]) -> dict[str, str]:
     out: dict[str, str] = {}
     pos = 0
     for path in order:
-        nl = data.index(b"\n", pos)
-        header = data[pos:nl].split()
+        nl = data.find(b"\n", pos)
+        header = data[pos:nl].split() if nl >= 0 else []
+        if nl < 0 or (len(header) == 3 and not header[2].isdigit()):
+            raise GitError(["cat-file", "--batch"], 0, f"cut-off or unreadable output at byte {pos}")
         pos = nl + 1
         if len(header) != 3:  # ``<oid> missing``
             continue
         size = int(header[2])
+        if pos + size > len(data):  # a cut-off blob: its hash would be of part of it
+            raise GitError(["cat-file", "--batch"], 0, f"cut-off output at byte {pos}")
         out[path] = hashlib.sha256(data[pos : pos + size]).hexdigest()
         pos += size + 1
     return out

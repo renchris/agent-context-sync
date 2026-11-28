@@ -1164,8 +1164,12 @@ def test_a_mirror_page_deleted_by_hand_is_put_back_from_head_with_a_warning_and_
     body = git(repo, "log", "-1", "--format=%B")
     note = f"{SID}: 1 mirror page deleted by hand was restored; to drop a page, exclude its source file"
     assert note in body.splitlines(), body
-    said = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
-    assert any(gone in m and "deleted by hand" in m for m in said), said
+    said = [r.getMessage() for r in caplog.records if "deleted by hand" in r.getMessage()]
+    # HEAD's bytes hash to the row's page_sha256: the plain words (B13 round 49 C3655 review)
+    assert said == [
+        f"{SID}: {gone} was deleted by hand; restored from the last commit (to drop a page, exclude its "
+        "source file)"
+    ], said
     assert porcelain(repo) == ""
 
 
@@ -1760,7 +1764,8 @@ def test_a_page_a_blocked_run_changed_and_the_person_deleted_is_put_back_c3534(
     """B13 round 48 C3534, ruling 224: a page a blocked run rewrote was "accounted for" by that run's
     ``MODIFIED`` row, so once deleted by hand it was committed as a deletion under ``sync: 0a 1m 0r 0d``
     while its row stayed live. Only a delete's path or a rename's old path accounts for a removal: the page is
-    put back from HEAD and no deletion of it is committed."""
+    put back as its row's current output, rebuilt from the converter cache (C3655), and the commit holds it
+    as the blocked run's ``M``, never a deletion."""
     repo = sample_config.docs_repo
     for _ in range(3):
         run(sample_config)
@@ -1823,6 +1828,79 @@ def test_a_page_a_blocked_run_changed_with_no_cache_copy_is_put_back_from_head_a
     assert b"changed in a blocked run" in _head_bytes(repo, page)
     assert (repo / page).read_bytes() == _head_bytes(repo, page)
     assert _mirror_name_status(repo) == [f"M\t{page}"]
+
+
+def _blocked_rewrite_then_deleted(sample_config: Config, local_source_dir: Path) -> tuple[str, bytes]:
+    """Three runs, a blocked run rewriting ``sample.txt.md``, the hand edit undone, then the page deleted by
+    hand: its path and HEAD's (older) bytes."""
+    repo = sample_config.docs_repo
+    for _ in range(3):
+        run(sample_config)
+    hand = _hand_edit(repo)
+    page = f"mirror/{SID}/projects/sample.txt.md"
+    committed = _head_bytes(repo, page)
+    (local_source_dir / "projects" / "sample.txt").write_text("changed in a blocked run\n", encoding="utf-8")
+    assert run(sample_config).commit_sha is None
+    _undo(repo, hand)
+    (repo / page).unlink()
+    return page, committed
+
+
+_BEHIND = (
+    "was deleted by hand; restored from the last commit, which is not yet its source's latest version; the "
+    "next sync fetches it again (to drop a page, exclude its source file)"
+)
+
+
+def _put_back_behind(
+    sample_config: Config, page: str, committed: bytes, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The page is HEAD's copy, said as behind its source, and its item is MAYBE_CHANGED."""
+    repo = sample_config.docs_repo
+    with caplog.at_level(logging.WARNING, logger="agentsync"):
+        report = run(sample_config)
+    assert report.exit_code == 0
+    assert (repo / page).read_bytes() == committed
+    said = [r.getMessage() for r in caplog.records if r.getMessage().startswith(f"{SID}: {page} ")]
+    assert said == [f"{SID}: {page} {_BEHIND}"], said
+    with Manifest(sample_config.state_paths.db) as m:
+        row = m.item_by_path(SID, "projects/sample.txt")
+        assert row is not None and row.last_verdict is Verdict.MAYBE_CHANGED
+
+
+def test_a_cache_rebuild_that_raises_puts_back_heads_copy_and_fetches_again_c3655(
+    sample_config: Config,
+    local_source_dir: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """B13 round 49 C3655 review: a rebuild from the converter cache that raises leaves the page to HEAD's
+    copy, its item MAYBE_CHANGED and the WARNING saying it is not yet the source's latest version."""
+    page, committed = _blocked_rewrite_then_deleted(sample_config, local_source_dir)
+
+    def broken(*_a: object, **_k: object) -> None:
+        raise OSError("the cache could not be read")
+
+    monkeypatch.setattr(cycle_mod, "_republish_from_cache", broken)
+    _put_back_behind(sample_config, page, committed, caplog)
+
+
+def test_heads_hashes_unreadable_put_back_heads_copy_and_fetch_again_c3655(
+    sample_config: Config,
+    local_source_dir: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """B13 round 49 C3655 review: when HEAD's hashes cannot be read (cut-off ``cat-file`` output is a
+    GitError now), the code cannot know HEAD's copy is current: the page is HEAD's copy, said as behind its
+    source, its item MAYBE_CHANGED, never the plain "restored from the last commit"."""
+    page, committed = _blocked_rewrite_then_deleted(sample_config, local_source_dir)
+
+    def unreadable(*_a: object, **_k: object) -> dict[str, str]:
+        raise cycle_mod.GitError(["cat-file", "--batch"], 0, "cut-off output at byte 0")
+
+    monkeypatch.setattr(cycle_mod.gitops, "head_blob_sha256s", unreadable)
+    _put_back_behind(sample_config, page, committed, caplog)
 
 
 _RESTORED_TAIL = "; to drop a page, exclude its source file"
