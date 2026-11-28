@@ -51399,6 +51399,11 @@ absolute; it says so, and that the two agree byte for byte outside the home and,
 cut has run. Test:
 `tests/test_install_oneshot.py::test_held_sources_clauses_comment_says_the_report_writes_the_path_home_relative_c3607`.
 
+**C3707's LF-escape parity row** (C3707 with lane RA's C3703; ruling 233). With C3703 under it, a `\n`-escaped
+source path reads as a blank in both reports, so its slug id shares its folder's number and a later id takes the
+same `<source-N>` in both; neither report's numbering of a refused `~name` path or id changes. Test:
+`tests/test_report_redaction.py::test_both_reports_number_an_lf_escaped_path_and_a_later_id_alike_c3707`.
+
 
 ### 16.303 Round 49: a mirror page put back from the copy the run owns, a blocked or failed run stored whole with every finding and its command, git's own error, the person's entries answered in one set of words, and a cache serve counted only across runs (2026-11-28, wave B13 round 49 lane B)
 

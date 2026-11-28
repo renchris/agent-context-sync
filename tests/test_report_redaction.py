@@ -5693,6 +5693,41 @@ def test_both_reports_cut_a_triple_quoted_source_path_c3707(
 
 
 @pytest.mark.parametrize("locale", ["C", "en_US.UTF-8"])
+def test_both_reports_number_an_lf_escaped_path_and_a_later_id_alike_c3707(
+    env: dict[str, str],  # noqa: F811
+    locale: str,
+) -> None:
+    """B13 round 49 ruling 233 (C3707 with lane RA's C3703): a `\\n`-escaped source path read as a blank
+    by the shell's tbasic and kept as an LF by the agentsync report, so its slug id took a source number of
+    its own there and every later id shifted. Both read it as a blank now: the slug id shares its folder's
+    number, a later id takes the same `<source-N>` in both reports, and no name prints."""
+    _tool_python(env["HOME"])
+    home = Path(env["HOME"])
+    for name in ("Juniper Ledger", "Sable Crest"):
+        (home / "Work" / name).mkdir(parents=True)
+    body = (
+        default_config_text()
+        + f'\n[[source]]\nid = "juniper-ledger"\nkind = "local"\npath = "{home}/Work/Juniper\\nLedger"\n'
+        + f'\n[[source]]\nid = "sablecrest-notes"\nkind = "local"\npath = "{home}/Work/Sable Crest"\n'
+    )
+    said = ["juniper-ledger synced", "sablecrest-notes synced", "I named Juniper Ledger and Sable Crest"]
+    texts: list[str] = []
+    shell, python_rows, shell_private, python_private = _both_reports(
+        env,
+        [],
+        said,
+        locale,
+        config=home / "agent-context" / "sources.toml",
+        config_body=body,
+        texts_out=texts,
+    )
+    for label, text in zip(("shell", "agentsync"), texts, strict=True):
+        leaks = [ln for ln in text.splitlines() if re.search("(?i)juniper|sable", ln)]
+        assert not leaks, (label, leaks)
+    assert shell == python_rows and shell_private == python_private, (shell, python_rows)
+
+
+@pytest.mark.parametrize("locale", ["C", "en_US.UTF-8"])
 @pytest.mark.parametrize("python", ["tomllib", "none"])
 @pytest.mark.parametrize("parsed", ["loaded", "unparsed"])
 @pytest.mark.parametrize("written", ["  ~/Kestrel Plans", "  <home>/Kestrel Plans"])
