@@ -49355,6 +49355,10 @@ name in install.sh: the port at C2667's three porting points is not built, the r
 one-line reason (`C2060 unbuilt: install.sh's decode of a listed part awaits operator decision c0777e12a523`), and
 C3401's private-only line stands in the meantime. Test:
 `tests/test_report_redaction.py::test_both_reports_cut_a_folder_step_1_listed_but_not_configured_ruling_142` (XFAIL).
+Amended 2026-11-28, §16.302 C3676: decision c0777e12a523 was answered Allow at 00:46:12Z on 2026-11-28, and the port
+now waits only on claude-infrastructure settings migration 0100 (the classifier allowance, backlog 86e78c37979b),
+which only the operator runs; the strict xfail's reason says so (`C2060 unbuilt: install.sh's listed-part decode awaits 0100 live (c0777e12a523 Allow 2026-11-28)`), the
+`C2060 unbuilt` prefix and the decision id kept, and nothing decodes a listed name in install.sh until 0100 is live.
 
 **Every print of the launcher's path and the source line goes through q_word** (C3509; ruling 218). The usage error
 for a `--launcher` that is no folder, the codesign refusal, the up-to-date line and `source:` printed a path holding
@@ -51241,6 +51245,16 @@ every ASCII name ate that `?` in the shell report alone). None of these decodes 
 `::test_both_reports_cut_an_ascii_edge_space_list_spelling_and_keep_a_question_mark_c3609`,
 `::test_a_folder_on_disk_listed_in_an_older_lossless_spelling_is_not_gone_c3608`, and ruling 133's hostile set with
 a mid-name U+00A0 and U+3000 (`::test_both_reports_print_one_line_over_a_hostile_name_set_ruling_133`).
+
+**C2060 waits only on the operator's settings step** (C3676, with C3474 carried from round 48; ruling 234). Decision
+c0777e12a523 was answered Allow at 00:46:12Z on 2026-11-28, and the classifier allowance the port needs is
+claude-infrastructure settings migration 0100 (backlog 86e78c37979b), which only the operator runs. Lane RB read
+`cc-backlog list --blocked` for 86e78c37979b at its start and right before each scripts/ship-land.sh call; while the
+row is listed nothing decodes a listed name in install.sh: C3474's port at C2667's three porting points is not built,
+the ruling-142 strict xfail stays with its one-line reason reworded to name 0100 (the `C2060 unbuilt` prefix and the
+decision id kept, within 110 columns), `tests/test_deploy_pack.py`'s pin moves with it in the same commit, and
+§16.296's words keep a dated line after them. Test:
+`tests/test_deploy_pack.py::test_rulings_150_and_183_keep_their_words_and_dated_lines_name_round_45s_changes_c2882_c2851`.
 
 **A `~` or `~/` configured folder keeps its configured mode** (C3668 with C3670; ruling 233; privacy). project_values
 expanded such a path with `set --`, which dropped its `configured` argument, so the shell report registered the

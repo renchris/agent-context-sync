@@ -3761,7 +3761,7 @@ def test_an_escaped_name_is_read_every_way_it_allows_within_the_cap_c3114_c3036(
 @pytest.mark.xfail(
     _R142_SHELL,
     strict=True,
-    reason="C2060 unbuilt: install.sh's decode of a listed part awaits operator decision c0777e12a523",
+    reason="C2060 unbuilt: install.sh's listed-part decode awaits 0100 live (c0777e12a523 Allow 2026-11-28)",
 )
 def test_both_reports_cut_a_folder_step_1_listed_but_not_configured_ruling_142(
     env: dict[str, str],  # noqa: F811

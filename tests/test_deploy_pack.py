@@ -919,7 +919,9 @@ def test_rulings_150_and_183_keep_their_words_and_dated_lines_name_round_45s_cha
     150 names decision 1476293d00a3, which the lead's recheck superseded with c0777e12a523, and ruling 183
     says "with no STUB_RENDER bump", false for a home that ran 7 before its loop existed. Each keeps its words
     and a dated line right after it says what changed, held to the strict xfail's reason and to
-    publish.STUB_RENDER."""
+    publish.STUB_RENDER. Since B13 round 49 C3676 (ruling 234) decision c0777e12a523 is answered Allow and
+    the reason names claude-infrastructure settings migration 0100, the operator's step the port still waits
+    on."""
     lanes = _page("docs/lanes/COMMON.md")
     words150 = (
         "after it, lane RB's commit drops the caveat and its pin, the one docs/deploy edit outside lane D."
@@ -931,7 +933,8 @@ def test_rulings_150_and_183_keep_their_words_and_dated_lines_name_round_45s_cha
     )
     assert lanes.index(words150) + len(words150) + 1 == lanes.index(line150) < lanes.index("(151) The inbox")
     redaction = (ROOT / "tests" / "test_report_redaction.py").read_text(encoding="utf-8")
-    assert "awaits operator decision c0777e12a523" in redaction
+    # B13 round 49 C3676 (ruling 234): the decision is answered Allow; migration 0100 is the one wait left
+    assert "awaits 0100 live (c0777e12a523 Allow 2026-11-28)" in redaction
     words183 = "replan_waiting_recording's docstring names each case it writes (C2651)."
     line183 = '(2026-11-23) Ruling 195 amends this one: "with no STUB_RENDER bump" was false for a home that'
     at = lanes.index(line183)
