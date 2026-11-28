@@ -26441,6 +26441,9 @@ redact; 1 of the configured source folders`, as if no such folder were there. N 
 that no source is configured to sync, which this report does not redact`. Tests:
 `test_the_coding_agent_folder_count_says_it_leaves_out_a_configured_folder`,
 `test_configuration_counts_the_folders_named_like_a_coding_agent`.
+Amended 2026-11-28, §16.301 C3693: N is `N under ~/Library/CloudStorage that no configured source's path names,
+which this report does not redact` (`setup_report.AGENT_FOLDERS_UNNAMED`), the count unchanged: a folder inside a
+configured source is counted, and not redacted.
 
 **A state file this account cannot open has its own doctor bucket, and the outcome reads the doctor line's sort**
 (X28, X35; amends §16.140 W64 and §16.14 K4). A manifest at mode 0000 (or another account's) made doctor FAIL
@@ -51178,6 +51181,19 @@ it. Threads left in a held stat are daemon threads, as C3513's. Test:
 SharePoint-library root, under a 20 s alarm: `gone=2` files the renamed folder and leaves the held one unexpected,
 `gone=1` files neither, and a not-signed-in stop buckets the signed-out folder; the sort and the clause return within
 the wait plus 2 s, and a second sort reads no path again).
+
+**The coding-agent folder count is worded by its name test** (C3693; the round 49 rulings' report cluster;
+`agentsync.setup_report`; dated line at §16.146 X18; makes worse True for counting the folder as configured). With a
+documents source on `OneDrive-Contoso/Documents` and a `Documents/Copilot` folder inside it (step 1's `[inside a
+synced folder]`), the Configuration line read `1 under ~/Library/CloudStorage that no source is configured to sync`,
+which the documents source, walking Documents whole, contradicts. The count leaves out a folder whose name is any
+part of a configured cloud source's path (`name.casefold() not in mine`), so the words say that:
+`N under ~/Library/CloudStorage that no configured source's path names, which this report does not redact`
+(`setup_report.AGENT_FOLDERS_UNNAMED`). The count is unchanged: counting such a folder with the configured ones
+would claim it is redacted to `<folder-N>` (`_add_listed` leaves a product-word name as written), turn on the
+agent-name clause for a configured folder, and drop the Agent: line clause while that line still prints the word.
+Tests: `test_a_coding_agent_folder_inside_a_configured_source_is_no_folder_no_source_syncs_c3693` (the ALLMARKED
+shape), and the X18 tests in the new words.
 
 ### 16.302 Round 49: the installer: every spelling a folder has had registered, a bare path inside a held folder refused, a status held only by the land gate lets the re-run sync, the logs read as the agentsync report reads them with no FIFO waited on, and C2060 waits on the operator's settings step (2026-11-28, wave B13 round 49 lane RB)
 

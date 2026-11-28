@@ -9227,6 +9227,14 @@ def _docs_not_folder_words(docs: Path) -> bool | str:
     return False
 
 
+AGENT_FOLDERS_UNNAMED = "that no configured source's path names"
+"""The Configuration line's words after its count of folders under ~/Library/CloudStorage whose name is made
+only of coding-agent product words and is no part of a configured cloud source's path (``name.casefold() not
+in mine``, B13 round 20 X18): a folder inside a configured source (step 1's ``[inside a synced folder]``) is
+counted, and not redacted, so the words say what the name test leaves out, never ``that no source is
+configured to sync`` (B13 round 49 C3693; makes worse True for counting it with the configured ones)."""
+
+
 def _configuration(r: _Run) -> list[str]:
     # B13 round 22 Z10, Z27: each check of a path costs only its own line when a folder above refuses a search
     out = [f"- config: {r.config_path} ({_reach_words(_path_reached(r.config_path), 'exists')})"]
@@ -9297,8 +9305,10 @@ def _configuration(r: _Run) -> list[str]:
             + (
                 "could not list ~/Library/CloudStorage"
                 if listed is None
-                # B13 round 20 X18: the count leaves out a configured folder, which is under CloudStorage too
-                else f"{listed} under ~/Library/CloudStorage that no source is configured to sync, which this"
+                # B13 round 20 X18: the count leaves out a configured folder, which is under CloudStorage too;
+                # round 49 C3693: worded by the name test (any part of a configured path), never "configured
+                # to sync", since a folder inside a configured source is counted, as it is not redacted
+                else f"{listed} under ~/Library/CloudStorage {AGENT_FOLDERS_UNNAMED}, which this"
                 f" report does not redact{so}"
             )
             + f"; {configured} of the configured source folders, which are redacted to <folder-N> like any "

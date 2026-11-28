@@ -24213,7 +24213,8 @@ def test_configuration_counts_the_folders_named_like_a_coding_agent(fake_mac: di
     line = "- folders whose name is made only of coding-agent product words: "
     # B13 round 20 X18: the count says it leaves out a configured folder
     under = (
-        "under ~/Library/CloudStorage that no source is configured to sync, which this report does not redact"
+        f"under ~/Library/CloudStorage {setup_report.AGENT_FOLDERS_UNNAMED}, which this report does not "
+        "redact"
     )
     text, _red = setup_report.build_report(fake_mac["config"], hooks=setup_report.ReportHooks())
     conf = section(text, "Configuration")
@@ -24270,10 +24271,31 @@ def test_the_coding_agent_folder_count_says_it_leaves_out_a_configured_folder(
     text, _red = setup_report.build_report(fake_mac["config"], hooks=setup_report.ReportHooks())
     conf = section(text, "Configuration")
     assert (
-        "- folders whose name is made only of coding-agent product words: 0 under ~/Library/CloudStorage that"
-        " no source is configured to sync, which this report does not redact; 1 of the configured source"
+        "- folders whose name is made only of coding-agent product words: 0 under ~/Library/CloudStorage "
+        f"{setup_report.AGENT_FOLDERS_UNNAMED}, which this report does not redact; 1 of the configured source"
     ) in conf, conf
     assert "0 under ~/Library/CloudStorage, which" not in text
+
+
+def test_a_coding_agent_folder_inside_a_configured_source_is_no_folder_no_source_syncs_c3693(
+    fake_mac: dict[str, Path],
+) -> None:
+    """B13 round 49 C3693 (makes worse True for counting it as configured): with a documents source on
+    OneDrive-<org>/Documents and a Documents/Copilot folder inside it (step 1's ``[inside a synced folder]``),
+    the line read "1 under ~/Library/CloudStorage that no source is configured to sync", which the documents
+    source, walking Documents whole, contradicts. The count is unchanged, since that folder is not redacted;
+    the words say what the name test leaves out."""
+    documents = fake_mac["home"] / "Library" / "CloudStorage" / f"OneDrive-{ORG}" / "Documents"
+    (documents / "Copilot").mkdir(parents=True)
+    assert cli.main(["add-source", str(documents), "--config", str(fake_mac["config"])]) == 0
+    text, _red = setup_report.build_report(fake_mac["config"], hooks=setup_report.ReportHooks())
+    conf = section(text, "Configuration")
+    assert (
+        "- folders whose name is made only of coding-agent product words: 1 under ~/Library/CloudStorage "
+        "that no configured source's path names, which this report does not redact; 0 of the configured "
+        "source folders"
+    ) in conf, conf
+    assert "no source is configured to sync" not in text, text
 
 
 def test_a_source_is_never_named_by_an_id_the_redactor_does_not_know(fake_mac: dict[str, Path]) -> None:
