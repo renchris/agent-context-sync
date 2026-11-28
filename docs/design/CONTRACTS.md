@@ -51249,6 +51249,15 @@ ending in a blank, `Kestrel Plans` itself in clear. Both `set --` arms keep the 
 trimmed (ruling 209). Test:
 `tests/test_report_redaction.py::test_both_reports_cut_a_tilde_configured_folders_fuzzy_spellings_c3668_c3670`.
 
+**config_path_values reads every TOML string form** (C3707; ruling 233; privacy; makes worse True for renumbering
+a refused `~name` path or id). A `"""` path read as `""/path""` and a `'''` one was skipped, so the folder printed
+in clear in the shell report alone and every later folder took another number. It reads one-line and multi-line
+`"""` (through tbasic, the newline after the opening quotes dropped, a line-ending backslash joining the next
+line) and `'''` (raw), each inner newline and TAB a space, as agentsync_dir_values does; neither report's numbering
+of a refused `~name` path or id changes. With no interpreter the structural check still reads no triple-quoted
+path (config_source_records' awk reads none), so that shell report stays private only. Test:
+`tests/test_report_redaction.py::test_both_reports_cut_a_triple_quoted_source_path_c3707`.
+
 
 ### 16.303 Round 49: a mirror page put back from the copy the run owns, a blocked or failed run stored whole with every finding and its command, git's own error, the person's entries answered in one set of words, and a cache serve counted only across runs (2026-11-28, wave B13 round 49 lane B)
 

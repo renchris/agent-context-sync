@@ -5610,6 +5610,66 @@ def test_both_reports_cut_a_tilde_configured_folders_fuzzy_spellings_c3668_c3670
 
 @pytest.mark.parametrize("locale", ["C", "en_US.UTF-8"])
 @pytest.mark.parametrize("python", ["tomllib", "none"])
+@pytest.mark.parametrize(
+    "value",
+    [
+        '"""{p}"""',
+        "'''{p}'''",
+        '"""\n{p}"""',
+        "'''\n{p}'''",
+        '"""\n{head} \\\n    {tail}"""',
+        '"""{head}\\u0020{tail}"""',
+    ],
+)
+def test_both_reports_cut_a_triple_quoted_source_path_c3707(
+    env: dict[str, str],  # noqa: F811
+    value: str,
+    python: str,
+    locale: str,
+) -> None:
+    """B13 round 49 ruling 233 (C3707; privacy): config_path_values read a path in one-line `"..."` and
+    `'...'` alone, so a triple-quoted basic value read as `""/path""` and a literal one was skipped: a folder
+    outside CloudStorage written so printed in clear in the shell report alone, and every later folder took
+    another number. It reads every TOML string form tomllib accepts now, one-line and multi-line (the newline
+    after the opening quotes dropped, a line-ending backslash joining the next line), as agentsync_dir_values
+    does: no fragment of either name, the same rows, one verdict."""
+    if python == "tomllib":
+        _tool_python(env["HOME"])
+    home = Path(env["HOME"])
+    for name in ("Puffin Notes", "Petrel Notes"):
+        (home / "Work" / name).mkdir(parents=True)
+    puffin = value.format(p=f"{home}/Work/Puffin Notes", head=f"{home}/Work/Puffin", tail="Notes")
+    body = (
+        default_config_text()
+        + f'\n[[source]]\nid = "s1"\nkind = "local"\npath = {puffin}\n'
+        + f'\n[[source]]\nid = "s2"\nkind = "local"\npath = "{home}/Work/Petrel Notes"\n'
+    )
+    assert [s["path"] for s in tomllib.loads(body)["source"]] == [
+        f"{home}/Work/Puffin Notes",
+        f"{home}/Work/Petrel Notes",
+    ], body
+    said = ["I worked in Puffin Notes today", "and in Petrel Notes", "see ~/Work/Puffin Notes/x.md"]
+    texts: list[str] = []
+    shell, python_rows, shell_private, python_private = _both_reports(
+        env,
+        [],
+        said,
+        locale,
+        config=home / "agent-context" / "sources.toml",
+        config_body=body,
+        texts_out=texts,
+    )
+    for label, text in zip(("shell", "agentsync"), texts, strict=True):
+        leaks = [ln for ln in text.splitlines() if re.search("(?i)puffin|petrel", ln)]
+        assert not leaks, (label, leaks)
+    assert shell == python_rows, (shell, python_rows)
+    # with no interpreter the shell's structural check reads no triple-quoted path (config_source_records'
+    # awk reads none), so it fails closed, private only, where tomllib loads the config
+    assert shell_private == (python_private or python == "none"), texts[0]
+
+
+@pytest.mark.parametrize("locale", ["C", "en_US.UTF-8"])
+@pytest.mark.parametrize("python", ["tomllib", "none"])
 @pytest.mark.parametrize("parsed", ["loaded", "unparsed"])
 @pytest.mark.parametrize("written", ["  ~/Kestrel Plans", "  <home>/Kestrel Plans"])
 def test_both_reports_read_a_configured_path_past_its_leading_blanks_c3439(

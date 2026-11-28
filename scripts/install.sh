@@ -3172,6 +3172,49 @@ config_path_values() {
 			while (match(v, "^" w)) v = substr(v, RLENGTH + 1)
 			if (v != "") print v
 		}
+		# B13 round 49 ruling 233 (C3707; privacy): a """ or \047\047\047 value too, one-line or multi-line, as
+		# agentsync_dir_values reads one (C2913) and tomllib loads it: the newline right after the opening quotes
+		# dropped, a basic one through tbasic with a line-ending backslash joining the next line (the blanks and
+		# newlines after it gone), a literal one raw, each inner newline and TAB a space, up to two quotes before
+		# the closing three kept; a path cut whole read only as its line before, so the shell report printed it
+		function closes(    i, c) {
+			if (ml == "\047\047\047") { i = index(body, ml); if (!i) return 0 }
+			else {
+				for (i = 1; i <= length(body); i++) {
+					c = substr(body, i, 1)
+					if (c == "\\") { i++; continue }
+					if (substr(body, i, 3) == ml) break
+				}
+				if (i > length(body)) return 0
+			}
+			while (substr(body, i + 3, 1) == substr(ml, 1, 1) && c3 < 2) { i++; c3++ }
+			body = substr(body, 1, i - 1)
+			return 1
+		}
+		function joined(v,    o, i, c, r) {
+			o = ""
+			for (i = 1; i <= length(v); i++) {
+				c = substr(v, i, 1)
+				if (c != "\\") { o = o c; continue }
+				r = substr(v, i + 1)
+				if (match(r, /^[ \t]*\n[ \t\n]*/)) { i += RLENGTH; continue }
+				o = o c substr(v, i + 1, 1); i++
+			}
+			return o
+		}
+		function emit(    v) {
+			v = (ml == "\"\"\"") ? tbasic(joined(body)) : body
+			gsub(/[\t\n]/, " ", v)
+			ml = ""; c3 = 0
+			lead(v)
+		}
+		ml != "" { body = body (fresh ? "" : "\n") $0; fresh = 0; if (closes()) emit(); next }
+		/^[[:space:]]*(path|"path"|\047path\047)[[:space:]]*=[[:space:]]*("""|\047\047\047)/ {
+			v = $0; sub(/^[^=]*=[[:space:]]*/, "", v); ml = substr(v, 1, 3); body = substr(v, 4); c3 = 0
+			fresh = (body == "")
+			if (closes()) emit()
+			next
+		}
 		# a literal one raw, as tomllib reads it: no escape, its TAB a space as above (B13 round 46 ruling 199, C3056)
 		/^[[:space:]]*(path|"path"|\047path\047)[[:space:]]*=[[:space:]]*\047[^\047]*\047[[:space:]]*(#.*)?$/ {
 			v = $0; sub(/^[^=]*=[[:space:]]*\047/, "", v); sub(/\047.*$/, "", v); gsub(/\t/, " ", v)
