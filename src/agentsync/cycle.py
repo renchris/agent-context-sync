@@ -4900,18 +4900,23 @@ class _Cycle:
         return owned, unowned
 
     def _put_back_deleted_pages(self) -> None:
-        """Put back from HEAD, just before the land gate, every mirror page (or sidecar) deleted in the
-        worktree that no removal of this run accounts for: a page moved away by hand while its source is
-        unchanged was committed as a deletion under ``sync: 0a 0m 0r 0d`` and never written back, as an
-        unchanged row is settled without a fetch (B13 round 48 C3534, ruling 224). HEAD's bytes are the
-        committed page, which hashes to its row, so nothing is fetched and nothing new is committed; each is
-        made owner-only, said by a WARNING, and counted per source for the commit body's note."""
+        """Put back, just before the land gate, every mirror page (or sidecar) deleted in the worktree that no
+        removal of this run accounts for: a page moved away by hand while its source is unchanged was
+        committed as a deletion under ``sync: 0a 0m 0r 0d`` and never written back, as an unchanged row is
+        settled without a fetch (B13 round 48 C3534, ruling 224). A page is put back as its row's current
+        output: HEAD's copy when HEAD's bytes hash to the row's ``page_sha256``; else (a blocked or failed run
+        rebuilt it) its item is rebuilt from the converter cache, and the commit carries that run's change;
+        with no cache copy, HEAD's copy, the item set MAYBE_CHANGED so the next sync fetches it again, and a
+        WARNING saying the page is the last commit's version (B13 round 49 C3655, ruling 236). Each is made
+        owner-only, said by a WARNING, and counted per source for the commit body's note."""
         owned, _unowned = self._unsaid_deletions()
         if not owned:
             return
         made = sorted({d for rel in owned for d in _missing_folders(self.repo, rel)})
+        rebuilt, behind = self._rebuild_moved_pages(owned)
+        rest = [rel for rel in owned if _page_of(rel, lambda p: p in rebuilt) is None]
         try:
-            back = gitops.restore_from_head(self.repo, owned)
+            back = gitops.restore_from_head(self.repo, rest)
         except AgentSyncError as exc:  # left deleted: commit_cycle refuses to commit them
             # a count and the first line, never the argv: a GitError's message joins every pathspec (C3613)
             why = (
@@ -4922,15 +4927,15 @@ class _Cycle:
             log.warning(
                 "%s deleted by hand could not be put back from the last commit (first: %s): %s; the next "
                 "sync tries again",
-                plural(len(owned), "mirror file"),
-                owned[0],
+                plural(len(rest), "mirror file"),
+                rest[0],
                 why,
             )
-            return
+            back = []
         for folder in made:
             with contextlib.suppress(OSError):
                 folder.chmod(0o700)
-        for rel in back:
+        for rel in [*back, *(r for r in owned if r not in rest)]:
             path = self.repo / rel
             with contextlib.suppress(OSError):
                 if path.is_file() and not path.is_symlink():
@@ -4938,12 +4943,66 @@ class _Cycle:
             page = _sidecar_page(rel, lambda p: (self.repo / p).is_file()) or rel
             sid = self._page_source(page)
             self._hand_deleted.setdefault(sid, set()).add(page)
+            if page in rebuilt:
+                how = "rebuilt as its source's current version from the converter cache"
+            elif page in behind:
+                how = (
+                    "restored from the last commit, which is not yet its source's latest version; the next "
+                    "sync fetches it again"
+                )
+            else:
+                how = "restored from the last commit"
             log.warning(
-                "%s: %s was deleted by hand; restored from the last commit (to drop a page, exclude its "
-                "source file)",
-                sid,
-                rel,
+                "%s: %s was deleted by hand; %s (to drop a page, exclude its source file)", sid, rel, how
             )
+
+    def _rebuild_moved_pages(self, owned: Sequence[str]) -> tuple[set[str], set[str]]:
+        """``(rebuilt, behind)`` among the pages ``owned`` (files deleted by hand) belong to: a page whose
+        row's ``page_sha256`` is not what HEAD holds (a blocked or failed run rebuilt it, C3655) has its item
+        rebuilt from the converter cache (``rebuilt``); one the cache cannot serve is left for HEAD's copy,
+        its item set MAYBE_CHANGED (``behind``). A row with no hash, or HEAD unreadable, leaves the page to
+        HEAD's copy."""
+        rows: dict[str, OutputRow] = {}
+        for rel in owned:
+            page = _page_of(rel, lambda p: self.manifest.output_by_path(p) is not None)
+            out = self.manifest.output_by_path(page) if page is not None else None
+            if page is not None and out is not None and out.page_sha256:
+                rows[page] = out
+        if not rows:
+            return set(), set()
+        try:
+            head = gitops.head_blob_sha256s(self.repo, sorted(rows))
+        except AgentSyncError as exc:
+            log.warning(
+                "could not read the last commit's copy of the pages deleted by hand: %s",
+                _first_line(str(exc)),
+            )
+            return set(), set()
+        moved: dict[tuple[str, str], list[str]] = {}
+        for page, out in sorted(rows.items()):
+            if head.get(page) != out.page_sha256:
+                moved.setdefault((out.source_id, out.stable_id), []).append(page)
+        rebuilt: set[str] = set()
+        behind: set[str] = set()
+        for (sid, stable_id), pages in sorted(moved.items()):
+            item = self.manifest.get_item(sid, stable_id)
+            try:
+                redone = (
+                    _republish_from_cache(
+                        self.config, self.manifest, self.publisher, self.cache, item=item, run_id=self.run_id
+                    )
+                    if item is not None
+                    else None
+                )
+            except (AgentSyncError, OSError) as exc:
+                log.warning("%s/%s: rebuild from cache failed: %s", sid, stable_id, _first_line(str(exc)))
+                redone = None
+            if redone is None or not all((self.repo / p).is_file() for p in pages):
+                self.manifest.set_verdict(sid, stable_id, Verdict.MAYBE_CHANGED)
+                behind.update(pages)
+            else:  # its change is the blocked run's, which the commit carries
+                rebuilt.update(pages)
+        return rebuilt, behind
 
     def _accounted_deletions(self) -> tuple[set[str], list[MirrorChange]]:
         """For the commit: the mirror paths its deletions may hold (:meth:`_said_removals`, each page's

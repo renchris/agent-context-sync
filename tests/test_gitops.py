@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextvars
+import hashlib
 import os
 import subprocess
 import threading
@@ -598,6 +599,22 @@ def test_deleted_since_head_leaves_out_a_staged_deletion_whose_file_is_back_c363
     write(repo, "mirror/src/a.md", "written again\n")
     (repo / "mirror/src/c.md").symlink_to("nowhere")
     assert gitops.deleted_since_head(repo) == ["mirror/src/b.md"]
+
+
+def test_head_blob_sha256s_hashes_heads_own_bytes_of_each_file_it_holds_c3655(repo: Path) -> None:
+    """B13 round 49 C3655, ruling 236: the put-back compares HEAD's bytes with each page's row; the hash is of
+    the bytes HEAD holds (a lone CR kept, the worktree's edit not read), and a path HEAD lacks has none."""
+    raw = b"line one\r\nlone\rcr\n"
+    (repo / "mirror/src").mkdir(parents=True)
+    (repo / "mirror/src/a.md").write_bytes(raw)
+    write(repo, "mirror/src/b.md", "b\n")
+    gitops.commit_cycle(repo, "sync: seed")
+    write(repo, "mirror/src/b.md", "edited, not committed\n")
+    got = gitops.head_blob_sha256s(repo, ["mirror/src/a.md", "mirror/src/b.md", "mirror/src/none.md"])
+    assert got == {
+        "mirror/src/a.md": hashlib.sha256(raw).hexdigest(),
+        "mirror/src/b.md": hashlib.sha256(b"b\n").hexdigest(),
+    }
 
 
 # ---- recovery ----------------------------------------------------------------------------------------------

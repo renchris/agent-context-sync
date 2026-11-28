@@ -49408,6 +49408,9 @@ every path `_commit_view`'s netted changes name, so a blocked rename a→b this 
 `1r 1d`, test `::test_a_blocked_rename_this_run_continues_counts_its_old_path_once_c3534`.
 Amended 2026-11-28, §16.303 C3639: `gitops.deleted_since_head` lists a path only when it has no entry left on disk,
 so a staged deletion of a page this sync wrote again is neither put back nor counted, and commits as `M`.
+Amended 2026-11-28, §16.303 C3655: a page a blocked run rewrote and the person deleted is put back as its row's
+current output, rebuilt from the converter cache, not HEAD's older copy; HEAD's copy only when HEAD's bytes hash to
+the row's `page_sha256`, or when the cache cannot rebuild it, the item then set MAYBE_CHANGED.
 
 **Status FAILs while the land gate's block of the last sync stands** (C3531 with C3457; ruling 223; amends
 §16.292 C3227). After a sync the land gate blocked, `agentsync status` printed the loop's own step (a baseline
@@ -50788,6 +50791,25 @@ disk (`os.path.lexists`), so neither the put-back nor `_accounted_deletions` rea
 `git add -A` stages its new bytes over the staged deletion. Tests:
 `tests/test_gitops.py::test_deleted_since_head_leaves_out_a_staged_deletion_whose_file_is_back_c3639`,
 `tests/test_cycle.py::test_a_staged_deletion_of_a_page_this_sync_wrote_again_commits_as_a_change_c3639`.
+
+**A page deleted by hand is put back as its row's current output, not as an older commit** (C3655; ruling 236;
+amends §16.297 C3534). A page a blocked run rewrote and the person then deleted was put back from HEAD, the version
+before the blocked run, while its row kept the blocked run's `page_sha256`; nothing repaired it, since an unchanged
+item is settled without a fetch, so the source's update was silently lost. `Cycle._put_back_deleted_pages` now hashes
+HEAD's bytes of each page an owned deleted file belongs to (`gitops.head_blob_sha256s`, argv runs of
+`_ARGV_SPEC_BYTES` and one `cat-file --batch`) and compares them with the row (`Cycle._rebuild_moved_pages`). Equal,
+or a row with no hash: HEAD's copy, as before. Different: the item is rebuilt from the converter cache
+(`_republish_from_cache`, the helper recovery's repair uses), its page and sidecars left out of the HEAD restore, so
+the commit carries the blocked run's `MODIFIED` row (`sync: 0a 1m 0r 0d <sid>`, `carried from blocked run N`) and the
+WARNING reads `<sid>: <rel> was deleted by hand; rebuilt as its source's current version from the converter cache (to
+drop a page, exclude its source file)`. When the cache cannot rebuild it (no copy, an error, or the page not written),
+the page is still HEAD's copy, never left deleted (which refuses the whole commit), its item is set MAYBE_CHANGED so
+the next sync fetches and commits it, and the WARNING reads `<sid>: <rel> was deleted by hand; restored from the last
+commit, which is not yet its source's latest version; the next sync fetches it again (to drop a page, exclude its
+source file)`. Tests: `tests/test_cycle.py::test_a_page_a_blocked_run_changed_and_the_person_deleted_is_put_back_c3534`
+(now asserting the new text, the subject, the carried note and `M`),
+`::test_a_page_a_blocked_run_changed_with_no_cache_copy_is_put_back_from_head_and_fetched_again_c3655`,
+`tests/test_gitops.py::test_head_blob_sha256s_hashes_heads_own_bytes_of_each_file_it_holds_c3655`.
 
 **init reads a config it cannot reach as add-source does** (C3701; ruling 237; turn, data integrity). `_cmd_init`
 decided a fresh config by `exists()`, which raises in a folder this account cannot search, so an AGENTSYNC_CONFIG there

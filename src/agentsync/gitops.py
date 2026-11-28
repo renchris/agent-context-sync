@@ -17,6 +17,7 @@ page is ignored.
 from __future__ import annotations
 
 import fnmatch
+import hashlib
 import logging
 import os
 import shutil
@@ -656,6 +657,42 @@ def restore_from_head(repo: Path, paths: Sequence[str]) -> list[str]:
             input_text="\0".join(_literal(matched)),
         )
     return matched
+
+
+def head_blob_sha256s(repo: Path, paths: Sequence[str]) -> dict[str, str]:
+    """The sha256 of the bytes HEAD holds at each of ``paths`` (repo-relative files) it holds as a blob; any
+    number of paths, listed in argv runs of at most :data:`_ARGV_SPEC_BYTES` and read in one ``cat-file
+    --batch``. The put-back compares them with each page's row (B13 round 49 C3655, ruling 236)."""
+    if not paths or head_sha(repo) is None:
+        return {}
+    want = set(paths)
+    oids: dict[str, str] = {}
+    for batch in _spec_batches(_literal(paths)):
+        listed = run_git(repo, "ls-tree", "-r", "-z", "HEAD", "--", *batch).stdout
+        for entry in listed.split("\0"):
+            meta, tab, path = entry.partition("\t")
+            fields = meta.split()
+            if tab and len(fields) == 3 and fields[1] == "blob" and path in want:
+                oids[path] = fields[2]
+    if not oids:
+        return {}
+    order = sorted(oids)
+    asked = "".join(f"{oids[p]}\n" for p in order).encode("ascii")
+    data: bytes = _spawn(
+        repo, ["cat-file", "--batch"], check=True, timeout=_GIT_TIMEOUT_S, input=asked
+    ).stdout
+    out: dict[str, str] = {}
+    pos = 0
+    for path in order:
+        nl = data.index(b"\n", pos)
+        header = data[pos:nl].split()
+        pos = nl + 1
+        if len(header) != 3:  # ``<oid> missing``
+            continue
+        size = int(header[2])
+        out[path] = hashlib.sha256(data[pos : pos + size]).hexdigest()
+        pos += size + 1
+    return out
 
 
 def tag_published(repo: Path, sha: str) -> None:

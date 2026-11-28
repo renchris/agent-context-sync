@@ -1773,9 +1773,55 @@ def test_a_page_a_blocked_run_changed_and_the_person_deleted_is_put_back_c3534(
     _undo(repo, hand)
     (repo / page).unlink()
     report = run(sample_config)
+    assert report.exit_code == 0 and report.commit_sha is not None
+    # B13 round 49 C3655, ruling 236: put back as the row's current output, never HEAD's older copy
+    assert b"changed in a blocked run" in (repo / page).read_bytes()
+    assert (repo / page).read_bytes() == _head_bytes(repo, page) != committed
+    assert git(repo, "log", "-1", "--format=%s").strip() == f"sync: 0a 1m 0r 0d {SID}"
+    assert "carried from blocked run" in git(repo, "log", "-1", "--format=%B")
+    assert git(repo, "log", "--name-status", "--format=", f"{head}..HEAD", "--", "mirror").split() == [
+        "M",
+        page,
+    ]
+    assert porcelain(repo) == ""
+
+
+def test_a_page_a_blocked_run_changed_with_no_cache_copy_is_put_back_from_head_and_fetched_again_c3655(
+    sample_config: Config, local_source_dir: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """B13 round 49 C3655, ruling 236: when the converter cache cannot rebuild a page a blocked run rewrote
+    and the person deleted, the page is HEAD's copy (never left deleted, which refuses the whole commit), its
+    item is MAYBE_CHANGED, the WARNING says it is not yet the source's latest version, and the next sync
+    commits the new text."""
+    repo = sample_config.docs_repo
+    for _ in range(3):
+        run(sample_config)
+    hand = _hand_edit(repo)
+    page = f"mirror/{SID}/projects/sample.txt.md"
+    committed = _head_bytes(repo, page)
+    (local_source_dir / "projects" / "sample.txt").write_text("changed in a blocked run\n", encoding="utf-8")
+    blocked = run(sample_config)
+    assert blocked.commit_sha is None and [c.path for c in blocked.changes] == [page]
+    _undo(repo, hand)
+    (repo / page).unlink()
+    shutil.rmtree(sample_config.cache_dir)
+    with caplog.at_level(logging.WARNING, logger="agentsync"):
+        report = run(sample_config)
     assert report.exit_code == 0
     assert (repo / page).read_bytes() == committed == _head_bytes(repo, page)
-    assert git(repo, "log", "--name-status", "--format=", f"{head}..HEAD", "--", "mirror") == ""
+    said = [r.getMessage() for r in caplog.records if "deleted by hand" in r.getMessage()]
+    assert said == [
+        f"{SID}: {page} was deleted by hand; restored from the last commit, which is not yet its source's "
+        "latest version; the next sync fetches it again (to drop a page, exclude its source file)"
+    ]
+    with Manifest(sample_config.state_paths.db) as m:
+        row = m.item_by_path(SID, "projects/sample.txt")
+        assert row is not None and row.last_verdict is Verdict.MAYBE_CHANGED
+    again = run(sample_config)
+    assert again.exit_code == 0 and again.commit_sha is not None
+    assert b"changed in a blocked run" in _head_bytes(repo, page)
+    assert (repo / page).read_bytes() == _head_bytes(repo, page)
+    assert _mirror_name_status(repo) == [f"M\t{page}"]
 
 
 def test_a_blocked_rename_this_run_continues_counts_its_old_path_once_c3534(
