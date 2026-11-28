@@ -602,14 +602,19 @@ def test_a_sync_that_fails_after_the_land_gate_passed_never_says_the_gate_blocke
     state = (initialised.docs_repo / "_sync" / "STATE.md").read_text(encoding="utf-8")
     assert "land gate" not in state
     assert loop.NEXT_PREFIX + step.replace("line above", "line under ## Lint findings") in state.splitlines()
-    # B13 round 48 C3531, ruling 223: a cycle failure is never the land gate's block, so status keeps none
-    _, lines = _status(cfg, capsys)
+    # B13 round 48 C3531, ruling 223: a cycle failure is never the land gate's block, so status keeps none;
+    # B13 round 49 C3671, ruling 239: it FAILs the failure itself, last_run.cycle, its NEXT that check's
+    rc, lines = _status(cfg, capsys)
     assert [ln for ln in lines if " last_run.land_gate " in ln] == [
         "[ok  ] last_run.land_gate"
         + " " * (_name_width(lines) - 18)
         + " — no sync's commit is held by the land gate"
     ], lines
-    assert not [ln for ln in lines if ln.startswith("[FAIL] last_run.")], lines
+    assert rc == cli.EXIT_FAILED, lines
+    assert [ln.split()[1] for ln in lines if ln.startswith("[FAIL] ")] == ["last_run.cycle"], lines
+    assert [ln for ln in lines if ln.startswith(loop.NEXT_PREFIX)] == [
+        "NEXT: the last_run.cycle check failed: do what the fix on its [FAIL] line below says"
+    ], lines
     with manifest_mod.Manifest(initialised.state_paths.db) as manifest:
         assert manifest.get_meta(cycle_mod.LAND_GATE_BLOCK_META) is None
 
@@ -743,6 +748,208 @@ def test_a_git_failure_reads_its_command_code_and_last_fatal_line_the_traceback_
     assert GitError(["tag"], 124, "").brief() == "git tag failed (124)"
     assert cycle_mod._failure_words(ValueError("plain")) == "plain"
     assert cycle_mod._failure_words(ValueError()) == "ValueError()"
+
+
+_LOCKED = "cycle failed: git commit failed (128): fatal: database is locked"
+_SYNC = "run `~/.local/bin/agentsync sync`"
+
+
+@pytest.mark.parametrize("end", ["blocked", "failed", "committed", "unchanged", "landed"])
+def test_every_output_names_one_cause_for_each_way_a_sync_ends_c3671(
+    initialised: Config,
+    local_source_dir: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    end: str,
+) -> None:
+    """B13 round 49 C3671, ruling 239: after a sync whose cycle raised before its commit landed, status
+    exited 0 with the loop's step, so the failure was named by the sync, its JSON and STATE.md only. One
+    cause in every output, for each way a sync ends: the run line, the text NEXT, sync --json's outcome and
+    next, STATE.md's Next, status's NEXT and exit code, and its ``last_run.cycle`` row, which FAILs only
+    while a failure that committed nothing stands (``landed``: the commit landed, then the cycle raised,
+    C3614, so nothing is kept)."""
+    cfg = str(initialised.config_path)
+    repo = initialised.docs_repo
+    sample = local_source_dir / "projects" / "sample.txt"
+    assert cli.main(["sync", "--once", "--config", cfg]) == cli.EXIT_OK
+    capsys.readouterr()
+    before, _ = _status(cfg, capsys)
+    tagged = "fatal: cannot lock ref 'refs/tags/published'"
+
+    def locked(*_a: object, **_k: object) -> None:
+        raise GitError(["commit"], 128, "fatal: database is locked")
+
+    def tag_locked(*_a: object, **_k: object) -> None:
+        raise GitError(["tag"], 128, tagged)
+
+    page = _a_mirror_page(initialised)
+    edits = iter(range(2))
+
+    def setup() -> None:
+        if end == "blocked":
+            page.write_text(page.read_text(encoding="utf-8") + "hand edit\n", encoding="utf-8")
+        elif end in ("failed", "committed", "landed"):
+            sample.write_text(f"changed {next(edits)}\n")
+
+    if end == "failed":
+        monkeypatch.setattr(gitops, "commit_cycle", locked)
+    elif end == "landed":
+        monkeypatch.setattr(gitops, "tag_published", tag_locked)
+    setup()
+    rc = cli.main(["sync", "--config", cfg])
+    out = capsys.readouterr().out.splitlines()
+    head = git(repo, "rev-parse", "HEAD").strip()[:12]
+    commit = {
+        "blocked": "none (blocked by the land gate)",
+        "failed": "none (the cycle failed)",
+        "committed": head,
+        "unchanged": "none (no content change)",
+        "landed": f"{head} (landed, then the cycle failed)",
+    }[end]
+    held = {
+        "blocked": "the land gate blocked this sync's commit (1 blocking finding, the BLOCKING lines "
+        "above): ",
+        "failed": f"this sync failed before its commit landed (the BLOCKING CYCLE line above): {_LOCKED}; "
+        f"once that is fixed, {_SYNC}",
+        "landed": f"this sync's commit {head} landed, then the sync failed (the BLOCKING CYCLE line above): "
+        f"cycle failed: git tag failed (128): {tagged}; once that is fixed, {_SYNC}",
+    }.get(end)
+    assert rc == (cli.EXIT_OK if held is None else cli.EXIT_FAILED), out
+    run_line = next(x for x in out if x.startswith("run "))
+    assert f" · commit {commit} · " in run_line, run_line
+    [sync_next] = [x for x in out if x.startswith(loop.NEXT_PREFIX)]
+    state = (repo / "_sync" / "STATE.md").read_text(encoding="utf-8").splitlines()
+    state_next = state[state.index("## Next") + 2]
+    if held is None:
+        for said in (sync_next, state_next):
+            assert "failed" not in said and "land gate" not in said, said
+    else:
+        assert sync_next.startswith(loop.NEXT_PREFIX + held), sync_next
+        assert state_next.startswith(loop.NEXT_PREFIX + held.replace(" above", " under ## Lint findings")), (
+            state_next
+        )
+    rc, lines = _status(cfg, capsys)
+    fails = [ln for ln in lines if ln.startswith("[FAIL] ")]
+    [status_next] = [ln for ln in lines if ln.startswith(loop.NEXT_PREFIX)]
+    [row] = [ln for ln in lines if ln.startswith("[") and " last_run.cycle " in ln]
+    shown = "~/" + (repo / "_sync" / "STATE.md").relative_to(Path.home()).as_posix()
+    if end in ("blocked", "failed"):
+        check = "last_run.land_gate" if end == "blocked" else "last_run.cycle"
+        assert rc == cli.EXIT_FAILED and [f.split()[1] for f in fails] == [check], lines
+        assert status_next == f"NEXT: the {check} check failed: do what the fix on its [FAIL] line below says"
+    else:
+        assert rc == before and not fails, lines
+        assert status_next == sync_next or held is not None, (status_next, sync_next)
+    if end == "failed":
+        run = re.match(r"run (\d+) · ", run_line)
+        assert run is not None
+        assert row == (
+            "[FAIL] last_run.cycle"
+            + " " * (_name_width(lines) - 14)
+            + f" — run {run[1]} failed before its commit landed; no sync has ended without failing since"
+            + f" (fix: the last sync failed before its commit landed (the BLOCKING CYCLE line under ## Lint "
+            f"findings in {shown}): {_LOCKED}; once that is fixed, {_SYNC})"
+        ), row
+    else:
+        assert row == (
+            "[ok  ] last_run.cycle" + " " * (_name_width(lines) - 14) + " — no sync's cycle failure stands"
+        ), row
+    setup()
+    cli.main(["sync", "--config", cfg, "--json"])
+    doc = json.loads(capsys.readouterr().out)
+    outcome = {"landed": "failed"}.get(end, end)
+    assert doc["outcome"] == outcome, doc
+    assert (doc["run"]["commit"] is None) == (end in ("blocked", "failed", "unchanged")), doc
+    first = doc["next"][0]["when"]
+    if held is None:
+        assert "failed" not in first and "land gate" not in first, doc["next"]
+    else:
+        head = git(repo, "rev-parse", "HEAD").strip()[:12]
+        if end == "landed":
+            held = held.replace(held.split(" landed")[0], f"this sync's commit {head}")
+        assert first.startswith(held.replace(" above", " in this document's findings")), first
+
+
+def test_a_failure_that_changed_nothing_is_cleared_by_a_healthy_sync_with_no_commit_c3671(
+    initialised: Config, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """B13 round 49 C3671 (makes worse True for clearing only on a commit): a cycle that raised on a run with
+    no change leaves a clean tree, _sync/STATE.md being gitignored, so the next healthy sync commits nothing.
+    It clears the kept failure all the same: status's last_run.cycle reads [ok] and status exits as before.
+    The FAIL is not install-blocking: its fix ends in a sync, install.sh's first sync."""
+    cfg = str(initialised.config_path)
+    assert cli.main(["sync", "--once", "--config", cfg]) == cli.EXIT_OK
+    capsys.readouterr()
+    before, _ = _status(cfg, capsys)
+
+    def refused(*_a: object, **_k: object) -> None:
+        raise OSError("the quarantine could not be written")
+
+    monkeypatch.setattr(cycle_mod.Publisher, "write_quarantine", refused)
+    assert cli.main(["sync", "--config", cfg]) == cli.EXIT_FAILED
+    assert " · commit none (the cycle failed) · 0 changes" in capsys.readouterr().out
+    rc, lines = _status(cfg, capsys)
+    assert rc == cli.EXIT_FAILED and [ln.split()[1] for ln in lines if ln.startswith("[FAIL] ")] == [
+        "last_run.cycle"
+    ], lines
+    [result] = doctor._check_last_run_cycle(initialised)
+    assert result.severity is doctor.Severity.ERROR and not result.ok
+    assert cli._blocks_install(result) is False
+    monkeypatch.undo()
+    assert cli.main(["sync", "--config", cfg]) == cli.EXIT_OK
+    assert " · commit none (no content change) · " in capsys.readouterr().out
+    rc, lines = _status(cfg, capsys)
+    assert rc == before and not [ln for ln in lines if ln.startswith("[FAIL] ")], lines
+    assert doctor._check_last_run_cycle(initialised) == [doctor._ok("last_run.cycle", doctor.CYCLE_CLEAR)]
+    with manifest_mod.Manifest(initialised.state_paths.db) as manifest:
+        assert manifest.get_meta(cycle_mod.CYCLE_FAILURE_META) is None
+
+
+def test_after_a_block_and_then_a_failure_before_the_gate_status_names_the_failure_first_c3671(
+    initialised: Config, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """B13 round 49 C3671, ruling 239: last_run.cycle is checked before last_run.land_gate, so after a blocked
+    sync and then one that raised before its gate status's NEXT names the newer run's cause, as that sync
+    did; both FAIL, since the block still stands (C3640)."""
+    cfg = str(initialised.config_path)
+    assert cli.main(["sync", "--once", "--config", cfg]) == cli.EXIT_OK
+    page = _a_mirror_page(initialised)
+    page.write_text(page.read_text(encoding="utf-8") + "hand edit\n", encoding="utf-8")
+    assert cli.main(["sync", "--config", cfg]) == cli.EXIT_FAILED
+
+    def refused(*_a: object, **_k: object) -> None:
+        raise OSError("the quarantine could not be written")
+
+    monkeypatch.setattr(cycle_mod.Publisher, "write_quarantine", refused)
+    capsys.readouterr()
+    assert cli.main(["sync", "--config", cfg]) == cli.EXIT_FAILED
+    [sync_next] = [x for x in capsys.readouterr().out.splitlines() if x.startswith(loop.NEXT_PREFIX)]
+    assert sync_next.startswith("NEXT: this sync failed before its commit landed"), sync_next
+    rc, lines = _status(cfg, capsys)
+    assert rc == cli.EXIT_FAILED
+    assert [ln.split()[1] for ln in lines if ln.startswith("[FAIL] ")] == [
+        "last_run.cycle",
+        "last_run.land_gate",
+    ], lines
+    assert [ln for ln in lines if ln.startswith(loop.NEXT_PREFIX)] == [
+        "NEXT: the last_run.cycle check failed: do what the fix on its [FAIL] line below says"
+    ], lines
+
+
+def test_a_kept_cycle_failure_reads_back_only_a_run_and_a_message_c3671() -> None:
+    """``cycle.CycleFailure`` round-trips its meta value and refuses any other shape."""
+    kept = cycle_mod.CycleFailure(3, "cycle failed: x")
+    assert cycle_mod.CycleFailure.from_meta(kept.to_meta()) == kept
+    for raw in (
+        None,
+        "",
+        "{",
+        "[]",
+        '{"run": true, "message": "m"}',
+        '{"run": 3}',
+        '{"run": 3, "message": ""}',
+    ):
+        assert cycle_mod.CycleFailure.from_meta(raw) is None, raw
 
 
 def _name_width(lines: Sequence[str]) -> int:
@@ -7361,6 +7568,7 @@ def test_a_file_where_the_state_folder_or_a_folder_above_it_belongs_is_one_fail_
         "governance.hold",
         "governance.purge_queue",
         "config.vanished_sources",
+        "last_run.cycle",
         "last_run.land_gate",
     ):
         (line,) = [ln for ln in out if ln.startswith(f"[info] {name} ")]

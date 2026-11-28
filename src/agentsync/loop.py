@@ -100,6 +100,7 @@ from agentsync.cycle import (
     RECORDING_OCR_DOWN_META,
     RECORDING_PROGRESS_META,
     RECORDING_WAITS,
+    CycleFailure,
     LandGateBlock,
     _reread_records,
 )
@@ -298,22 +299,42 @@ def last_land_gate_step(config: Config, block: LandGateBlock, *, last_run: int |
 
 
 def failed_cycle_step(
-    findings: Sequence[LintFinding], *, where: str = "above", landed: str | None = None
+    findings: Sequence[LintFinding],
+    *,
+    where: str = "above",
+    landed: str | None = None,
+    whose: str = "this sync",
 ) -> str | None:
     """The step of a sync whose cycle failed, None with no blocking ``CYCLE`` finding: where that line is and
     its message, then the sync, worded apart from the land gate's (B13 round 48 C3409, ruling 222: STATE.md
     and the screen gave the loop's step, as if the sync had landed). ``landed``: the sha of this sync's
     commit when it landed before the cycle raised, which the step names, never ``failed before its commit
-    landed`` (B13 round 49 C3614 with C3642, ruling 239)."""
+    landed`` (B13 round 49 C3614 with C3642, ruling 239). ``whose``: whose failure it was, ``the last sync``
+    in status's record line (:func:`last_failed_cycle_step`, B13 round 49 C3671)."""
     cycle = next((f for f in findings if f.blocking and f.code == "CYCLE"), None)
     if cycle is None:
         return None
+    return _failed_cycle_words(cycle.message, where=where, landed=landed, whose=whose)
+
+
+def _failed_cycle_words(message: str, *, where: str, landed: str | None, whose: str) -> str:
+    """:func:`failed_cycle_step`'s text for a CYCLE finding's ``message``."""
     what = (
-        "this sync failed before its commit landed"
+        f"{whose} failed before its commit landed"
         if landed is None
-        else f"this sync's commit {landed[:12]} landed, then the sync failed"
+        else f"{whose}'s commit {landed[:12]} landed, then the sync failed"
     )
-    return f"{what} (the BLOCKING CYCLE line {where}): {cycle.message}; once that is fixed, run `{BIN} sync`"
+    return f"{what} (the BLOCKING CYCLE line {where}): {message}; once that is fixed, run `{BIN} sync`"
+
+
+def last_failed_cycle_step(config: Config, failure: CycleFailure) -> str:
+    """The fix of status's ``last_run.cycle`` FAIL: :func:`failed_cycle_step`'s words for the last sync, from
+    the failure the cycle kept (``cycle.CYCLE_FAILURE_META``), its BLOCKING CYCLE line under ``## Lint
+    findings`` in the docs repo's STATE.md, since status prints neither a sync nor that line (B13 round 49
+    C3671, ruling 239: status after a failed sync gave the loop's step and exited 0)."""
+    state = _shown(expand(config.docs_repo) / _STATE_MD)
+    where = f"{LINT_FINDINGS_BELOW} in {state}"
+    return _failed_cycle_words(failure.message, where=where, landed=None, whose="the last sync")
 
 
 def commit_words(report: CycleReport) -> str:

@@ -395,6 +395,45 @@ before its gate leaves it as it is, and STATE.md then shows its findings under `
 C3457, ruling 223)."""
 
 
+CYCLE_FAILURE_META = "cycle_failure"
+"""A JSON object ``{"run", "message"}``: the last run whose cycle raised with no commit landed, and its CYCLE
+finding's message (:class:`CycleFailure`; B13 round 49 C3671, ruling 239). Written where that run's CYCLE
+finding is; deleted by every later run that reaches its land gate's decision, blocked, passed, or skipped on a
+clean tree, so a healthy sync that commits nothing clears it too, never only a commit (a failure with 0
+changes leaves a clean tree, _sync/STATE.md being gitignored); a raise after that decision writes it again
+only when no commit landed. Status's ``last_run.cycle`` check FAILs while it stands: status after a failed
+sync exited 0 with the loop's step."""
+
+
+@dataclass(frozen=True, slots=True)
+class CycleFailure:
+    """A run's cycle failure as :data:`CYCLE_FAILURE_META` keeps it: the run and its CYCLE finding's message
+    (B13 round 49 C3671, ruling 239)."""
+
+    run: int
+    message: str
+
+    def to_meta(self) -> str:
+        """The meta value: one JSON object."""
+        return json.dumps({"run": self.run, "message": self.message}, sort_keys=True)
+
+    @classmethod
+    def from_meta(cls, raw: str | None) -> CycleFailure | None:
+        """The failure a meta value keeps, None for no value or one that is not such an object."""
+        if not raw:
+            return None
+        try:
+            data = json.loads(raw)
+        except ValueError:
+            return None
+        if not isinstance(data, dict):
+            return None
+        run, message = data.get("run"), data.get("message")
+        if not (isinstance(run, int) and not isinstance(run, bool) and isinstance(message, str) and message):
+            return None
+        return cls(run, message)
+
+
 @dataclass(frozen=True, slots=True)
 class LandGateBlock:
     """The land gate's block of a run's commit, as :data:`LAND_GATE_BLOCK_META` keeps it: the run, how many
@@ -2921,6 +2960,9 @@ class _Cycle:
                 log.info("clean worktree: nothing to land; land gate skipped (RECONCILE always runs it)")
             blocked = any(f.blocking for f in self.findings)
             self._gate_blocked = blocked  # the gate's own block, never a cycle failure's finding (C3227)
+            # this run ends without a cycle failure, blocked or not, unless a step below raises with no commit
+            # landed (B13 round 49 C3671, ruling 239: never cleared only by a commit)
+            self.manifest.delete_meta(CYCLE_FAILURE_META)
             if blocked:
                 log.error("land gate blocked the commit: %d blocking finding(s)", self._blocking_count())
                 self.manifest.discard_pending(self.run_id)
@@ -2955,7 +2997,10 @@ class _Cycle:
                 raise
             log.exception("cycle %d failed", self.run_id)
             self.manifest.discard_pending(self.run_id)
-            self.findings.append(LintFinding("CYCLE", "-", f"cycle failed: {_one_line(_failure_words(exc))}"))
+            message = f"cycle failed: {_one_line(_failure_words(exc))}"
+            self.findings.append(LintFinding("CYCLE", "-", message))
+            if commit_sha is None:  # status FAILs it until a run ends without one (C3671, ruling 239)
+                self._keep_cycle_failure(message)
             # its one record, never read from the finding (C3416), and apart from the landed sha: a raise
             # after the commit landed is both (B13 round 49 C3614 with C3642, ruling 239)
             self._cycle_failed = True
@@ -4381,6 +4426,15 @@ class _Cycle:
         C3643, ruling 239)."""
         block = LandGateBlock.of(self.run_id, self._ordered_findings())
         self.manifest.set_meta(LAND_GATE_BLOCK_META, block.to_meta())
+
+    def _keep_cycle_failure(self, message: str) -> None:
+        """Write :data:`CYCLE_FAILURE_META` for this run, whose cycle raised with no commit landed (B13 round
+        49 C3671, ruling 239). Best effort, as the failure is already the run's: a manifest that refuses the
+        write leaves the last record as it was."""
+        try:
+            self.manifest.set_meta(CYCLE_FAILURE_META, CycleFailure(self.run_id, message).to_meta())
+        except Exception:
+            log.debug("cycle %d: its failure not kept for status", self.run_id, exc_info=True)
 
     def _report(self, commit_sha: str | None, *, promoted: bool = False) -> CycleReport:
         """Freeze the run.  A source this run did not select has an acc only for an alarm about a page of it

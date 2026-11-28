@@ -167,6 +167,7 @@ EXPECTED_ORDER = [
     "launchd.reconcile",
     "lock",
     "heartbeat.local-fixture",
+    "last_run.cycle",
     "last_run.land_gate",
     "logs",
 ]

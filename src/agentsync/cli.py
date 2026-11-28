@@ -2701,11 +2701,16 @@ def _document_form(line: str, sids: Sequence[str]) -> str:
     return line
 
 
+_SYNC_FIXED_CHECKS = frozenset({"last_run.cycle", "last_run.land_gate"})
+"""The status checks whose ERROR FAIL never stops install.sh's first sync: each one's fix ends in a sync."""
+
+
 def _blocks_install(result: doctor.CheckResult) -> bool:
     """Whether a check's result stops install.sh's first sync: an ERROR FAIL other than the launcher's own
-    TCC_PENDING (install.sh's blocking_fails) and the land gate's block of the last sync, whose fix ends in a
-    sync (B13 round 48 C3531, ruling 223)."""
-    if result.ok or result.severity is not doctor.Severity.ERROR or result.name == "last_run.land_gate":
+    TCC_PENDING (install.sh's blocking_fails), the land gate's block of the last sync (B13 round 48 C3531,
+    ruling 223) and the last sync's cycle failure (B13 round 49 C3671, ruling 239), each of whose fixes ends
+    in a sync, which install.sh's first sync is."""
+    if result.ok or result.severity is not doctor.Severity.ERROR or result.name in _SYNC_FIXED_CHECKS:
         return False
     return not (result.name.startswith("tcc.") and result.detail.startswith("TCC_PENDING: "))
 

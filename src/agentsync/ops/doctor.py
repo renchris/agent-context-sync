@@ -49,8 +49,10 @@ from agentsync.config import (
 )
 from agentsync.convert import media, ocr, speech
 from agentsync.cycle import (
+    CYCLE_FAILURE_META,
     LAND_GATE_BLOCK_META,
     VANISHED_FIX,
+    CycleFailure,
     LandGateBlock,
     _holds_home,
     _sync_leaves,
@@ -71,6 +73,7 @@ from agentsync.loop import (
     empty_cloud_folders_held,
     empty_folder_fix,
     empty_root_fix,
+    last_failed_cycle_step,
     last_land_gate_step,
     says_first,
 )
@@ -4225,6 +4228,43 @@ def _check_vanished_sources(config: Config) -> list[CheckResult]:
     ]
 
 
+CYCLE_CLEAR = "no sync's cycle failure stands"
+"""The ``last_run.cycle`` check's [ok] detail: no failure kept, or no sync yet (B13 round 49 C3671)."""
+
+
+def cycle_failed_detail(failure: CycleFailure) -> str:
+    """The ``last_run.cycle`` FAIL's detail: the run whose cycle raised with no commit landed."""
+    return f"run {failure.run} failed before its commit landed; no sync has ended without failing since"
+
+
+def _check_last_run_cycle(config: Config) -> list[CheckResult]:
+    """A [FAIL] while the failure the cycle kept stands (``cycle.CYCLE_FAILURE_META``: written by a sync whose
+    cycle raised with no commit landed, deleted by any later sync that reaches its land gate's decision, a
+    commit or none), its fix ``loop.last_failed_cycle_step``, the failed sync's own step for the last sync
+    with its BLOCKING CYCLE line under ``## Lint findings`` in STATE.md: status after such a sync gave the
+    loop's step and exited 0 (B13 round 49 C3671, ruling 239). Before ``last_run.land_gate`` in the check
+    table, so after a block and then a failure before the gate status's NEXT names the newer run's cause, as
+    that sync did. Not install-blocking (``cli._blocks_install``): its fix ends in a sync. [ok] with no
+    failure or no manifest; nothing when the manifest cannot be read (the manifest checks report that), and
+    under ``manifest.read_only_reads`` an older-schema or busy manifest gives an [info] line with the read
+    note, never [ok] (B13 round 32 C642)."""
+    name = "last_run.cycle"
+    db = config.state_paths.db
+    try:
+        if not db.exists():
+            return [_ok(name, CYCLE_CLEAR)]
+        with Manifest(db) as manifest:
+            failure = CycleFailure.from_meta(manifest.get_meta(CYCLE_FAILURE_META))
+    except (ManifestNotCurrentError, ManifestBusyError) as exc:  # under manifest.read_only_reads (C560)
+        return [_bad(name, read_note(exc), Severity.INFO)]
+    except (OSError, sqlite3.Error, AgentSyncError):
+        return []
+    if failure is None:
+        return [_ok(name, CYCLE_CLEAR)]
+    fix = last_failed_cycle_step(config, failure)
+    return [_bad(name, cycle_failed_detail(failure), Severity.ERROR, fix=fix)]
+
+
 LAND_GATE_CLEAR = "no sync's commit is held by the land gate"
 """The ``last_run.land_gate`` check's [ok] detail: no block kept, or no sync yet (B13 round 48 C3531)."""
 
@@ -4640,6 +4680,7 @@ _CHECKS: tuple[tuple[str, Callable[[Config], list[CheckResult]]], ...] = (
     ("gitleaks", _check_gitleaks),
     ("lock", _check_lock),
     ("heartbeat", _check_heartbeat),
+    ("last_run.cycle", _check_last_run_cycle),
     ("last_run.land_gate", _check_last_run_land_gate),
     ("logs", _check_logs),
 )
@@ -4740,7 +4781,9 @@ def groups_seen(seen: Callable[[str], None]) -> Iterator[None]:
         _group_holder.seen = before
 
 
-_STATE_FOLDER_GROUPS = frozenset({"config.vanished_sources", "lock", "heartbeat", "last_run.land_gate"})
+_STATE_FOLDER_GROUPS = frozenset(
+    {"config.vanished_sources", "lock", "heartbeat", "last_run.cycle", "last_run.land_gate"}
+)
 """The checks that read files in the state folder (the manifest, the lock, the heartbeat): over a folder this
 account cannot search each says :data:`STATE_FOLDER_UNCHECKED` (B13 round 20 X73), and over one that is not a
 folder :data:`STATE_FOLDER_NOT_A_FOLDER` (round 23 ruling 4). Three more read it and say
