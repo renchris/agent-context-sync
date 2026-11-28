@@ -9764,6 +9764,21 @@ def test_the_shell_report_scores_an_attempt_whose_last_install_run_failed_c3709(
         assert "&outcome=Failed%20at%20step%202" in text.splitlines()[-1], text.splitlines()[-1]
 
 
+def test_the_shell_report_computes_no_outcome_once_the_attempt_ran_install(env: dict[str, str]) -> None:
+    """An attempt that ran install: the agentsync report judges its runs, so the shell report computes
+    nothing. Since B13 round 49 ruling 241 (C3709) that holds while the attempt's last install run ended 0
+    (here a failed run and its rc 0 retry), whose kind depends on doctor results, sync stops and retries the
+    shell does not read; a last run that failed is scored
+    (test_the_shell_report_scores_an_attempt_whose_last_install_run_failed_c3709)."""
+    _c3709_log(env, "retried")
+    assert install_sh(env, "--report-only").returncode == 0
+    text = report_path(env).read_text()
+    outcome = next(ln for ln in text.splitlines() if ln.startswith("- outcome: "))
+    assert outcome.startswith("- outcome: not computed (") and text.splitlines()[-1] == _uncomputed_link(
+        env, text
+    )
+
+
 def _c3709_log(env: dict[str, str], case: str) -> None:
     """The friction log and install.log of one C3709 case (made-up runs at made-up times)."""
     prompt = "v5" if case == "v5" else "v45"

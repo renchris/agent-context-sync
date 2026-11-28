@@ -17480,8 +17480,8 @@ Round 7 findings (`round7/items/H<n>.md` of the bring-back cache) built in `scri
   with rc <r>] | install.sh has no end line ...) · prompt: vN · run: ... · agent: ...`, N 2 (3 for prompt v5 and
   older) as compute_outcome scores the same logs, never from the friction log's error lines, and the link fills
   Outcome; a run that ended 0 stays not computed. The run's own report reads its in-process exit.
-  `test_the_shell_report_computes_no_outcome_once_the_attempt_ran_install` is now
-  `test_the_shell_report_scores_an_attempt_whose_last_install_run_failed_c3709`.
+  `test_the_shell_report_computes_no_outcome_once_the_attempt_ran_install` now holds a last run that ended 0,
+  and `test_the_shell_report_scores_an_attempt_whose_last_install_run_failed_c3709` a failed one.
 - **A list that could not read the config: built once, by lane RA; this lane adds why** (H8, with H16's log
   note). H8 is the defect of H17 and H28: the log line of a list whose reader failed was a new Mac's, so the
   report called the answered folder question an expected turn and the attempt `fully one command`. Lane RA

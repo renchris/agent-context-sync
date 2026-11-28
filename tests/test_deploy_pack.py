@@ -10933,6 +10933,29 @@ names no item (a failed fetch's name is cut whole, with or without a claimed suf
 run record; ruling 243), C3666's at §16.14's compute_outcome signature (``held_paths``, review 7 of ruling
 241), and C3617's two in §16.14, at read_friction's signature (a link to nothing raises) and the CLI line's
 paragraph (the report's own friction verdict; ruling 240)."""
+_ROUND_49_RB_PARAGRAPH_AMENDS = (
+    (
+        "16.29",
+        "Tests: `tests/test_install_oneshot.py` (the output with no config, with an installed agent",
+        "§16.302 C3694",
+    ),
+    (
+        "16.70",
+        "**The shell report states the one outcome it can, and fills its link for it** (H24)",
+        "§16.302 C3709",
+    ),
+    ("16.295", "**install.sh's own `--source-local` phrases survive the recut** (C3499", "§16.302 C3626"),
+    (
+        "16.296",
+        "**A row inside a held folder is marked, and an escaped held row takes the kept escaped",
+        "§16.302 C3626",
+    ),
+    ("16.296", "**C2060's shell half still waits on the operator** (C3474; ruling 219)", "§16.302 C3676"),
+)
+"""Round 49 lane RB's dated lines no one claim holds alone: C3694's under the `install.sh --list-folders`
+marks section, C3709's at §16.70's H24 outcome bullet (reversed for a failed last install run, ruling 241),
+C3626's at §16.295's C3499 cut-rows paragraph and §16.296's C3506 paragraph (ruling 235 makes `leaves it so
+too` true), and C3676's after §16.296's C3474 words (ruling 234)."""
 _ROUND_45_RB_PARAGRAPH_AMENDS = (
     (
         "16.116",
@@ -11234,6 +11257,7 @@ def test_every_dated_line_from_round_11_on_is_held_by_a_test() -> None:
         *_ROUND_49_D_PARAGRAPH_AMENDS,
         *_ROUND_49_E_PARAGRAPH_AMENDS,
         *_ROUND_49_RA_PARAGRAPH_AMENDS,
+        *_ROUND_49_RB_PARAGRAPH_AMENDS,
     )
     pinned = _pinned_dated_lines(pins)
     text = CONTRACTS.read_text(encoding="utf-8")
