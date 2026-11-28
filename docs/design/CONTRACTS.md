@@ -3172,6 +3172,8 @@ Amended 2026-11-27, §16.297 C3534: `commit_cycle` takes a keyword `accounted` (
 raises PublishError, committing nothing, on a staged `mirror/` deletion that no path in it covers;
 `covered(path, accounted)` is that test (the path or a folder above it, a page's `.files` sidecar folder);
 `deleted_since_head(repo, pathspecs=("mirror",))` lists the files HEAD holds that the worktree or index no longer does.
+Amended 2026-11-28, §16.303 C3639: `deleted_since_head` lists only a file with no entry left on disk; a staged
+deletion whose file was written again is none.
 
 W2 note: the cycle reads HEAD's ``Agentsync-Run: <run_id>`` trailer (written by ``commit_body``) in ``recover`` to
 tell "the commit of the run that staged these pending cursors landed" from "HEAD moved by hand".
@@ -49404,6 +49406,8 @@ blocked run rewrote and the person deleted is put back, test
 `::test_a_page_a_blocked_run_changed_and_the_person_deleted_is_put_back_c3534`. The extra `DELETED` count leaves out
 every path `_commit_view`'s netted changes name, so a blocked rename a→b this run's edit of b continues reads `1r`, not
 `1r 1d`, test `::test_a_blocked_rename_this_run_continues_counts_its_old_path_once_c3534`.
+Amended 2026-11-28, §16.303 C3639: `gitops.deleted_since_head` lists a path only when it has no entry left on disk,
+so a staged deletion of a page this sync wrote again is neither put back nor counted, and commits as `M`.
 
 **Status FAILs while the land gate's block of the last sync stands** (C3531 with C3457; ruling 223; amends
 §16.292 C3227). After a sync the land gate blocked, `agentsync status` printed the loop's own step (a baseline
@@ -50774,6 +50778,16 @@ commit, and the put-back WARNING above says why this one could not`, and names n
 Tests: `tests/test_gitops.py::test_restore_from_head_puts_back_more_pages_than_one_argv_holds_and_only_those_c3613`,
 `::test_commit_cycle_refusal_points_at_the_put_back_never_a_blanket_checkout_c3613`,
 `tests/test_cycle.py::test_a_put_back_that_fails_is_logged_as_a_count_never_its_argv_c3613`.
+
+**A staged deletion of a page this sync wrote again commits as `M`** (C3639; ruling 236; amends §16.297 C3534's
+"`D` in either status column"). A page removed by `git rm` and written again by this run from its edited source still
+read `D ` in `git status`, so `Cycle._put_back_deleted_pages` took it for a page deleted by hand and checked out HEAD's
+bytes over the new ones, under a `sync: 0a 1m 0r 0d` subject whose commit held no change; the source's edit stayed out
+of the mirror until the source changed again. `gitops.deleted_since_head` now lists a path only when it has no entry on
+disk (`os.path.lexists`), so neither the put-back nor `_accounted_deletions` reads such a page, and `commit_cycle`'s
+`git add -A` stages its new bytes over the staged deletion. Tests:
+`tests/test_gitops.py::test_deleted_since_head_leaves_out_a_staged_deletion_whose_file_is_back_c3639`,
+`tests/test_cycle.py::test_a_staged_deletion_of_a_page_this_sync_wrote_again_commits_as_a_change_c3639`.
 
 **init reads a config it cannot reach as add-source does** (C3701; ruling 237; turn, data integrity). `_cmd_init`
 decided a fresh config by `exists()`, which raises in a folder this account cannot search, so an AGENTSYNC_CONFIG there

@@ -1213,6 +1213,29 @@ def test_a_put_back_that_fails_is_logged_as_a_count_never_its_argv_c3613(
     ]
 
 
+def test_a_staged_deletion_of_a_page_this_sync_wrote_again_commits_as_a_change_c3639(
+    sample_config: Config, local_source_dir: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """B13 round 49 C3639, ruling 236: a page deleted by ``git rm`` and written again by this sync from its
+    edited source was taken for a page deleted by hand and put back from HEAD over the new bytes, under a
+    ``1m`` subject whose commit held no change. Only a path with no entry on disk is a deletion: the page
+    commits as ``M`` with the new text, and no "deleted by hand" WARNING is logged."""
+    repo = sample_config.docs_repo
+    run(sample_config)
+    page = f"mirror/{SID}/projects/sample.txt.md"
+    git(repo, "rm", "-q", page)
+    (local_source_dir / "projects" / "sample.txt").write_text("edited after the git rm\n", encoding="utf-8")
+    with caplog.at_level(logging.WARNING, logger="agentsync"):
+        report = run(sample_config)
+    assert report.exit_code == 0 and report.commit_sha is not None
+    assert _mirror_name_status(repo) == [f"M\t{page}"]
+    assert b"edited after the git rm" in _head_bytes(repo, page)
+    assert (repo / page).read_bytes() == _head_bytes(repo, page)
+    assert git(repo, "log", "-1", "--format=%s").strip() == f"sync: 0a 1m 0r 0d {SID}"
+    assert not any("deleted by hand" in r.getMessage() for r in caplog.records)
+    assert porcelain(repo) == ""
+
+
 def test_a_page_the_run_renames_is_still_deleted_when_it_was_also_deleted_by_hand(
     sample_config: Config, local_source_dir: Path, caplog: pytest.LogCaptureFixture
 ) -> None:

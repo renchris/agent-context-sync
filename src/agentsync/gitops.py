@@ -505,9 +505,11 @@ def _ignored_generated(repo: Path) -> list[str]:
 
 
 def deleted_since_head(repo: Path, pathspecs: Sequence[str] = ("mirror",)) -> list[str]:
-    """Files under ``pathspecs`` that HEAD holds and the worktree or the index no longer does (``D`` in either
-    ``git status`` column), sorted; empty on an unborn branch. The cycle's put-back of a page deleted by hand
-    and its subject's ``d`` count read this (B13 round 48 C3534, ruling 224)."""
+    """Files under ``pathspecs`` that HEAD holds and that have no entry left on disk (``D`` in either ``git
+    status`` column, and nothing at the path), sorted; empty on an unborn branch. The cycle's put-back of a
+    page deleted by hand and its subject's ``d`` count read this (B13 round 48 C3534, ruling 224). A staged
+    deletion whose file this sync wrote again is none: it was put back from HEAD over the new bytes, and the
+    commit's ``git add -A`` stages it as a change (B13 round 49 C3639, ruling 236)."""
     if head_sha(repo) is None:
         return []
     out = run_git(
@@ -520,7 +522,9 @@ def deleted_since_head(repo: Path, pathspecs: Sequence[str] = ("mirror",)) -> li
         "--",
         *_literal(pathspecs),
     ).stdout
-    return sorted(e[3:] for e in out.split("\0") if len(e) > 3 and "D" in e[:2])
+    return sorted(
+        e[3:] for e in out.split("\0") if len(e) > 3 and "D" in e[:2] and not os.path.lexists(repo / e[3:])
+    )
 
 
 def _staged_deletions(repo: Path, pathspecs: Sequence[str]) -> list[str]:

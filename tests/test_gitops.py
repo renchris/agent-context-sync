@@ -587,6 +587,19 @@ def test_deleted_since_head_lists_worktree_and_staged_deletions(repo: Path) -> N
     assert gitops.deleted_since_head(repo) == ["mirror/src/a.md", "mirror/src/b.md"]
 
 
+def test_deleted_since_head_leaves_out_a_staged_deletion_whose_file_is_back_c3639(repo: Path) -> None:
+    """B13 round 49 C3639, ruling 236: a ``git rm`` then a write of the same path (this sync's page) is no
+    deletion, so the cycle never puts HEAD's bytes over it; a dangling symlink at a path is an entry too."""
+    write(repo, "mirror/src/a.md", "a\n")
+    write(repo, "mirror/src/b.md", "b\n")
+    write(repo, "mirror/src/c.md", "c\n")
+    gitops.commit_cycle(repo, "sync: seed")
+    git(repo, "rm", "-q", "mirror/src/a.md", "mirror/src/b.md", "mirror/src/c.md")
+    write(repo, "mirror/src/a.md", "written again\n")
+    (repo / "mirror/src/c.md").symlink_to("nowhere")
+    assert gitops.deleted_since_head(repo) == ["mirror/src/b.md"]
+
+
 # ---- recovery ----------------------------------------------------------------------------------------------
 
 

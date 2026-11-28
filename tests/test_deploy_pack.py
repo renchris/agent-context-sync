@@ -10868,13 +10868,15 @@ _ROUND_49_B_PARAGRAPH_AMENDS = (
     ("16.297", "**The docs path's FAILs are the person's, by their first words", "§16.303 C3702"),
     ("16.297", "**status's skill rule yields to a completed none** (C3546; ruling 227)", "§16.303 C3724"),
     ("16.297", "**Carried runs are said by cause** (C3444; ruling 222", "§16.303 C3615"),
+    ("15", "Amended 2026-11-28, §16.303 C3639: `deleted_since_head` lists only a file", "§16.303 C3639"),
 )
 """Round 49 lane B's dated lines no claim holds: C3722's beside the C3206 and C3241 paragraphs (the
 add-source placeholder single-quoted with its fill-in rule), C3616's beside the two docs-path paragraphs (the
 not-checked text by state, [info]), C3634's beside lane RA's C3535 paragraph (the fetch warning's name
 quoted, ruling 232), C3690's beside the kept inbox's bounded read (one listing), C3702's beside ensure_repo's
 refusals (a file above the docs path) and C3724's beside the C3546 skill rule (a setup run that ended on no
-folder)."""
+folder), and C3639's in §15's `agentsync.gitops` reference (a staged deletion whose file was written
+again is no deletion, ruling 236)."""
 _ROUND_48_RA_PARAGRAPH_AMENDS = (
     ("16.14", "def read_friction(path: Path) -> Friction | None: ...", "§16.295 C3404"),
     ("16.14", "def compute_outcome(attempt: Attempt | None, runs: Sequence[InstallRun], *,", "§16.295 C3403"),
