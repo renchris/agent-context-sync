@@ -400,7 +400,10 @@ install.log (a `--list-folders` run is not an install run):
   (for the folder list, `the folder question: step 1's list could not read the 2 folders this Mac already
   syncs`). For the latest attempt's last run without `--no-folder` that ended 0 and completed over a sources.toml
   holding no live folder but the inbox, the reason is `install.sh ended 0 with no folder synced (its NEXT: sends
-  the agent back to the folder question)` (`setup_report.NO_LIVE_FOLDER_WHY`), followed by `; not live: <id>
+  the agent back to the folder question)` (`setup_report.NO_LIVE_FOLDER_WHY`) for a bare run, and `install.sh
+  ended 0 with no folder synced (each folder it was given is paused or retired in sources.toml)`
+  (`setup_report.NO_LIVE_HELD_WHY`) for a run that named `--source-local` folders, which claims nothing of where
+  its NEXT sends the agent (B13 round 49 C3666 with C3628), followed by `; not live: <id>
   (paused): setting a folder to live is the person's own edit of sources.toml, never the agent's` naming each
   paused or retired folder (left out when the config holds none), in the Summary, the attempt line and the issue
   link alike, and the Items list names the same reason with the held folders; earlier attempts are scored as

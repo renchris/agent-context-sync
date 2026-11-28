@@ -220,6 +220,24 @@ class InstallRun:
         return False
 
     @property
+    def named_source_local(self) -> bool:
+        """Whether this run's start line names a ``--source-local`` folder (``--source-local X`` or
+        ``--source-local=X``), read as :attr:`chose_no_folder` reads ``--no-folder``: the shell's words of
+        ``args=``, the value after each of :data:`_VALUE_OPTIONS` skipped, never a substring, which would read
+        a folder logged as ``/w/--source-local`` as the option (B13 round 49 C3666 with C3628, ruling 241)."""
+        try:
+            words = shlex.split(self.args)
+        except ValueError:
+            words = _q_words(self.args)
+        it = iter(words)
+        for word in it:
+            if word == "--source-local" or word.startswith("--source-local="):
+                return True
+            if word in _VALUE_OPTIONS:
+                next(it, None)
+        return False
+
+    @property
     def no_folder_first_run(self) -> bool:
         """Whether this is the run v40 prescribes before the folder answer (B13 round 44 C2605's predicate): a
         bare step 2 that made the config (``config result=done note=created...``), skipped its first sync for

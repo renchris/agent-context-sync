@@ -4164,7 +4164,10 @@ def compute_outcome(
                 "stopped", FOLDER_QUESTION_STEP, (NO_FOLDER_UNANSWERED,), version, NO_FOLDER_UNANSWERED
             )
         held = (NOT_LIVE_CLAUSE.removeprefix("; ").format(folders=", ".join(not_live)),) if not_live else ()
-        return Outcome("worked with help", None, ("install.sh exit 0", NO_LIVE_FOLDER_WHY, *held), version)
+        # B13 round 49 C3666 with C3628 (ruling 241): a run that named --source-local folders, all of them
+        # paused or retired, says only that, never where its NEXT sends the agent (v45 sends it to the report)
+        no_live = NO_LIVE_HELD_WHY if last.named_source_local else NO_LIVE_FOLDER_WHY
+        return Outcome("worked with help", None, ("install.sh exit 0", no_live, *held), version)
     if (
         last is not None
         and last.no_folder_first_run
@@ -4431,7 +4434,19 @@ NO_LIVE_FOLDER_WHY = (
 )
 """The worked-with-help reason of a latest bare run that ended 0 over a sources.toml with no live folder but
 the inbox (B13 round 47 C3209, ruling 213); since B13 round 48 C3508 (ruling 227) of any such last run
-without ``--no-folder``, a ``--source-local`` one too."""
+without ``--no-folder``; since B13 round 49 C3666 with C3628 (ruling 241) of a bare one only, a run that named
+``--source-local`` taking :data:`NO_LIVE_HELD_WHY`."""
+
+NO_LIVE_HELD_WHY = (
+    "install.sh ended 0 with no folder synced (each folder it was given is paused or retired in sources.toml)"
+)
+"""The worked-with-help reason of such a last run that named ``--source-local`` folders
+(:attr:`InstallRun.named_source_local`), each one paused or retired (B13 round 49 C3666 with C3628, ruling
+241): the fact alone, no claim of where its NEXT sends the agent, which v45 sends to the report, never back to
+the folder question, so it is true under every prompt version."""
+
+NO_LIVE_WHYS = (NO_LIVE_FOLDER_WHY, NO_LIVE_HELD_WHY)
+"""Either no-live-folder reason, the one the Items list matches (B13 round 48 C3512; round 49 C3666)."""
 
 
 def _no_folder_cause(run: InstallRun) -> str:
@@ -20193,11 +20208,13 @@ def _summary(r: _Run, *, header: list[str]) -> list[str]:
     # B13 round 48 C3512 (ruling 227): a latest run that ended 0 with no live folder but the inbox is one of
     # the outcome's reasons, an installer-side item as a retried run is, so Items never reads "none" beside
     # "worked with help"; it names the held folders as the reason does
+    # B13 round 49 C3666 with C3628: either reason, the one the outcome gives
     no_live_item = None
-    if NO_LIVE_FOLDER_WHY in outcome.why:
+    no_live_why = next((w for w in outcome.why if w in NO_LIVE_WHYS), None)
+    if no_live_why is not None:
         step = (att.layout if att is not None else prompt_layout(None)).install_step
         held = "".join(f"; {w}" for w in outcome.why if w.startswith("not live: "))
-        no_live_item = f"- install.sh · step {step} · {NO_LIVE_FOLDER_WHY}{held}"
+        no_live_item = f"- install.sh · step {step} · {no_live_why}{held}"
     # B13 round 35 C949: no dead `not retried` guard (a failed outcome has no retried runs)
     failed_before = _failed_before_lines(r, att, runs, outcome) if att is not None else []
     if att is not None and (

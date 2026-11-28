@@ -6522,6 +6522,7 @@ def test_the_guide_reads_ruling_227s_routes_as_the_report_does_c3423_c3424_c3498
     )
     assert "status's own `loop.NO_FOLDER_CHOSEN_LOOP_NEXT`" in page
     assert f"the reason is `{setup_report.NO_LIVE_FOLDER_WHY}` (`setup_report.NO_LIVE_FOLDER_WHY`)" in page
+    assert f"`{setup_report.NO_LIVE_HELD_WHY}` (`setup_report.NO_LIVE_HELD_WHY`)" in page  # round 49 C3666
     clause = setup_report.NOT_LIVE_CLAUSE.format(folders="<id> (paused)")
     assert f"followed by `{clause}`" in page
     assert (

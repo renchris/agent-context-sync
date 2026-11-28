@@ -49003,6 +49003,9 @@ the branch read `_bare_run(last)`. It reads `not last.chose_no_folder`, and `_ba
 Tests: `test_any_last_run_without_no_folder_that_ended_0_with_no_live_folder_worked_with_help_c3508` (a completed and a
 failed none, a bare run and two `--source-local` runs, each with held, empty and unread `not_live`) and
 `test_a_source_local_last_run_over_a_paused_folder_reads_worked_with_help_twice_c3508`.
+Amended 2026-11-28, §16.301 C3666: a `--source-local` last run's reason is `NO_LIVE_HELD_WHY`, `install.sh ended 0
+with no folder synced (each folder it was given is paused or retired in sources.toml)`, which claims nothing of where
+its NEXT sends the agent; a bare run keeps `NO_LIVE_FOLDER_WHY`, and the Items list matches either (ruling 241).
 
 **Step 3's question is credited from the run's own record first** (C3438 with C3467 and C3503; ruling 227;
 `agentsync.install_log`, `agentsync.setup_report`). The expected-turns line credited step 3's folder question to a
@@ -50933,6 +50936,24 @@ live folder today. The attempt line and the issue link share `compute_outcome`, 
 over two paused folders; `kept=0 added=0` and a count-less `next=no-folder` over a live folder: the Summary, the
 attempt line, the issue link and step 3's question together), with the live-folder legs of the C3209, C3508 and
 C3437 tests moved to a count-less log and `kept=0 added=0` over a live folder added to them.
+
+**A `--source-local` run over held folders claims nothing of its NEXT** (C3666 with C3628, C3628's words; ruling
+241; `agentsync.install_log`, `agentsync.setup_report`; dated line at §16.295 C3508). Since C3508 a last run that
+named `--source-local` and came back with every folder paused or retired took `NO_LIVE_FOLDER_WHY`, `install.sh
+ended 0 with no folder synced (its NEXT: sends the agent back to the folder question)`, where v45 sends the agent to
+step 3's report and says the no-folder NEXT does not send it back, so an attempt that did what its prompt says read
+as one that skipped a re-ask. Such a run takes `NO_LIVE_HELD_WHY`, `install.sh ended 0 with no folder synced (each
+folder it was given is paused or retired in sources.toml)`, the fact alone, true under every prompt version and
+keyed on none; a bare run keeps `NO_LIVE_FOLDER_WHY`, and the outcome kind, the step 1 deviation branch and the
+`--no-folder` routes are unchanged. `InstallRun.named_source_local` reads the run kind as `chose_no_folder` reads
+`--no-folder`: the shell words of `args=` (`_q_words` when shlex refuses), `--source-local X` or `--source-local=X`,
+the value after each of `_VALUE_OPTIONS` skipped, never a substring. The Items list matches either reason
+(`NO_LIVE_WHYS`) and prints the one the outcome gives, so C3512's item never drops to `none`. setup-feedback.md
+names both reasons with their constants. Tests: `test_setup_report.py`'s
+`test_a_source_local_run_over_held_folders_claims_nothing_of_its_next_c3666_c3628` (two-word, `=` and beside-`--cwd`
+forms; a bare run, a `--cwd` folder named like the option, the option's word as `--launcher`'s value and an escaped
+blank), the C3508 tests' `--source-local` route and a v45 `--source-local` row in the C3512 Summary, attempt line,
+issue link and Items test; `test_deploy_pack.py` holds the guide's words.
 
 ### 16.302 Round 49: the installer: every spelling a folder has had registered, a bare path inside a held folder refused, a status held only by the land gate lets the re-run sync, the logs read as the agentsync report reads them with no FIFO waited on, and C2060 waits on the operator's settings step (2026-11-28, wave B13 round 49 lane RB)
 

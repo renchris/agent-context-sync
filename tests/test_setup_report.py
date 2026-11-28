@@ -31584,13 +31584,18 @@ def test_any_last_run_without_no_folder_that_ended_0_with_no_live_folder_worked_
     without --no-folder that completed takes it; the person's none, completed or failed, and a failed run keep
     their own words on every route. B13 round 49 C3636 (ruling 241): the run's own kept=0 added=0 decides
     before today's config, so a config with a live folder (``not_live`` None) scores it the same; only the
-    same run with an inconclusive (count-less) record keeps fully one command there."""
+    same run with an inconclusive (count-less) record keeps fully one command there. B13 round 49 C3666 with
+    C3628 (ruling 241): the bare run's reason is NO_LIVE_FOLDER_WHY, the --source-local run's
+    NO_LIVE_HELD_WHY."""
     logged, kind = _C3508_ROUTES[route]
     runs = setup_report.read_install_runs(_write(tmp_path / "install.log", logged))
     [att] = setup_report.parse_friction("Attempt: 2026-11-25T09:59:00Z\nPrompt: v44\n").attempts
     outcome = setup_report.compute_outcome(att, runs, not_live=not_live)
     assert outcome.kind == kind, (route, outcome)
-    assert (setup_report.NO_LIVE_FOLDER_WHY in outcome.why) is (kind == "worked with help"), outcome
+    held_why, bare_why = setup_report.NO_LIVE_HELD_WHY, setup_report.NO_LIVE_FOLDER_WHY
+    why = held_why if route.startswith("source-local") else bare_why
+    reasons = [w for w in outcome.why if w in setup_report.NO_LIVE_WHYS]
+    assert reasons == ([why] if kind == "worked with help" else []), outcome
     if kind == "worked with help" and not_live:
         assert outcome.why[-1].startswith("not live: project-alpha (paused): "), outcome
     if kind == "worked with help" and not_live is None:
@@ -31604,7 +31609,8 @@ def test_a_source_local_last_run_over_a_paused_folder_reads_worked_with_help_twi
 ) -> None:
     """B13 round 48 C3508 (ruling 227): the Summary and the attempt line of a `--source-local` last run
     over a sources.toml holding the inbox and a paused project-alpha both read the worked-with-help sentence
-    with the held folder named."""
+    with the held folder named; since B13 round 49 C3666 with C3628 (ruling 241) NO_LIVE_HELD_WHY's, which
+    claims nothing of where the NEXT sends the agent."""
     cfg = fake_mac["config"]
     home = Path.home()
     cfg.write_text(
@@ -31621,10 +31627,43 @@ def test_a_source_local_last_run_over_a_paused_folder_reads_worked_with_help_twi
     r.friction = setup_report.parse_friction("Attempt: 2026-11-25T09:59:00Z\nPrompt: v44\n")
     r.install_runs = setup_report.read_install_runs(fake_mac["setup"] / "install.log")
     held = setup_report.NOT_LIVE_CLAUSE.removeprefix("; ").format(folders="project-alpha (paused)")
-    reasons = f"install.sh exit 0; {setup_report.NO_LIVE_FOLDER_WHY}; {held}"
+    reasons = f"install.sh exit 0; {setup_report.NO_LIVE_HELD_WHY}; {held}"
     attempt = setup_report._attempt_outcome(r, 0)
     assert (attempt.text, "; ".join(attempt.why)) == ("worked with help", reasons), attempt
     assert setup_report._summary(r, header=[])[0] == f"- **outcome: worked with help** (computed: {reasons})"
+
+
+_C3666_ARGS = {  # a start line's args=, then whether it named a --source-local folder
+    "two-words": ("--source-local '/c/Project Alpha'", True),
+    "equals": ("--source-local=/c/Kestrel", True),
+    "beside-cwd": ("--cwd /w --source-local /c/Kestrel", True),
+    "bare": ("", False),
+    "cwd-value": ("--cwd /w/--source-local", False),  # a folder named like the option
+    "launcher-value": ("--launcher --source-local", False),  # the option's word as another option's value
+    "escaped": ("/w/Project\\ --source-local", False),  # one word with an escaped blank
+}
+
+
+@pytest.mark.parametrize("not_live", [["project-alpha (paused)"], []])
+@pytest.mark.parametrize("case", list(_C3666_ARGS))
+def test_a_source_local_run_over_held_folders_claims_nothing_of_its_next_c3666_c3628(
+    tmp_path: Path, case: str, not_live: list[str]
+) -> None:
+    """B13 round 49 C3666 with C3628 (ruling 241): a last run that named --source-local and came back with
+    every folder paused or retired read NO_LIVE_FOLDER_WHY, `its NEXT: sends the agent back to the folder
+    question`, which v45 says it does not (it goes to the report). It takes NO_LIVE_HELD_WHY, the fact alone;
+    a bare run keeps NO_LIVE_FOLDER_WHY. The run kind is read from args='s shell words as --no-folder is,
+    never a substring: a folder named like the option, or the option's word as another option's value, is no
+    --source-local."""
+    args, named = _C3666_ARGS[case]
+    logged = _N14.replace("args=", f"args={args}")
+    runs = setup_report.read_install_runs(_write(tmp_path / "install.log", logged))
+    assert runs[-1].named_source_local is named, (case, runs[-1].args)
+    [att] = setup_report.parse_friction("Attempt: 2026-11-25T09:59:00Z\nPrompt: v45\n").attempts
+    outcome = setup_report.compute_outcome(att, runs, not_live=not_live)
+    want = setup_report.NO_LIVE_HELD_WHY if named else setup_report.NO_LIVE_FOLDER_WHY
+    assert outcome.kind == "worked with help" and outcome.why[:2] == ("install.sh exit 0", want), outcome
+    assert ("back to the folder question" in " ".join(outcome.why)) is not named, outcome
 
 
 def _write(path: Path, text: str) -> Path:
@@ -31687,21 +31726,25 @@ _C3512_ATTEMPTS = (
 
 
 @pytest.mark.usefixtures("clean_doctor")
+@pytest.mark.parametrize("named", [False, True])
 @pytest.mark.parametrize("deviation", [False, True])
 @pytest.mark.parametrize("state", ["paused", "retired"])
 def test_the_summary_attempt_line_and_issue_link_score_a_no_live_folder_run_alike_c3437_c3496_c3512(
-    fake_mac: dict[str, Path], tmp_path: Path, state: str, deviation: bool
+    fake_mac: dict[str, Path], tmp_path: Path, state: str, deviation: bool, named: bool
 ) -> None:
     """B13 round 48 C3437 with C3496 and C3512 (ruling 227): only the attempt line passed today's held
     folders to compute_outcome, so the Summary and the issue link read "fully one command" beside "worked
     with help" for a latest bare run that ended 0 over a config with no live folder but the inbox (INBOXPO2:
     3 attempts, two folders paused or retired). One helper feeds all three; the Items list names the reason
     and the held folders, never "none"; a step 1 deviation after the run makes all three "stopped at step
-    1"."""
+    1". B13 round 49 C3666 with C3628 (ruling 241): a v45 last run that named --source-local folders, all
+    held, gives NO_LIVE_HELD_WHY in the Summary and the Items list alike."""
     _held_config(fake_mac["config"], state)
-    (fake_mac["setup"] / "install.log").write_text(_N14, encoding="utf-8")
+    logged = _N14.replace("args=", f"args=--source-local '{Path.home()}/Project-Alpha'") if named else _N14
+    (fake_mac["setup"] / "install.log").write_text(logged, encoding="utf-8")
     dev = "2026-11-25T10:02:00Z | step 1 | deviation | no folder answer came | -\n" if deviation else ""
-    write_friction(fake_mac, _C3512_ATTEMPTS + dev)
+    attempts = _C3512_ATTEMPTS.replace("Prompt: v44", "Prompt: v45") if named else _C3512_ATTEMPTS
+    write_friction(fake_mac, attempts + dev)
     _rc, text, _ = report(tmp_path, fake_mac["config"])
     summary = section(text, "Summary")
     head = summary.strip().splitlines()[0]
@@ -31714,13 +31757,15 @@ def test_the_summary_attempt_line_and_issue_link_score_a_no_live_folder_run_alik
         return
     assert head.startswith("- **outcome: worked with help** (computed: install.sh exit 0; "), head
     held = f"not live: <folder-4> ({state}), <folder-5> ({state}): "  # the folders' ids, redacted
-    assert setup_report.NO_LIVE_FOLDER_WHY in head and held in head, head
+    why = setup_report.NO_LIVE_HELD_WHY if named else setup_report.NO_LIVE_FOLDER_WHY
+    assert why in head and held in head, head
+    assert "back to the folder question" not in head or not named, head
     assert "fully one command" not in head and "fully one command" not in attempt, (head, attempt)
     assert "): worked with help;" in attempt, attempt  # the attempt line gives the kind, not the reasons
     assert link["outcome"] == ["Worked with help"], link
     items = summary.split("Items that were not one command (attempt 3):", 1)[1].split("\n\n", 2)[1]
     assert items.splitlines()[0] == (
-        f"- install.sh · step 2 · {setup_report.NO_LIVE_FOLDER_WHY}; {held}setting a folder to live is the "
+        f"- install.sh · step 2 · {why}; {held}setting a folder to live is the "
         "person's own edit of sources.toml, never the agent's"
     ), items
 
