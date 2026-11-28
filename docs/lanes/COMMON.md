@@ -2779,6 +2779,9 @@ question is credited only to a run that looped, never one whose end line carries
 logged kept=0 added=0; an unfinished --no-folder run's Loop line says its own sentence beside a Doctor [FAIL] too; and
 a completed none's step 2 WARNING says step 3 goes straight to its report (C3508 f4aa1ec49, C3438 a828f879d, C3497
 d0e568a51, C3498 569984d11, C3437 b33843330, a0b09dceb; round 48, CONTRACTS §16.295).
+Amended 2026-11-28, §16.301 C3604 with C3688: after a completed none in the attempt the report's Loop line reads
+NO_FOLDER_CHOSEN_NEXT in install.sh's --source-local form whatever status said; a failed or unfinished none, a Doctor
+FAIL and an attempt with no install run keep status's words (ruling 241).
 (214) A paused or retired folder is shown as already in sources.toml and the person's to set live, never offered or
 asked about again (lanes RB, D and RA; turn C3332, turn C3269, C3203). Lane RB: synced_folders collects non-inbox
 sources that are not live, marks a listed row whose folder matches one by the synced set's key() and
