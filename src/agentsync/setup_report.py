@@ -14043,21 +14043,23 @@ suffix a converter claims (``_no_converter`` refuses the rest unfetched), so the
 last such suffix right before `` failed`` (C3646). A rel_path holds ``: `` (a mail subject's, a Finder name's
 ``/``), so the field is found before the line is split at ``: ``, which left a fragment of the name its own
 segment."""
-_FETCH_ANY_RE = re.compile(_FETCH_HEAD + r"(?!['\"])(.+)( failed)(?=: |$)")
-"""The same field with no claimed suffix before `` failed`` and no quote opening it: greedily to the last
-`` failed`` before ``: `` or the line's end, so a name holding `` failed: `` leaves no word either (C3634).
-Cutting past the true end loses only the error's first words, never shows a name. A field a quote opens is
-lane B's ``%r``, already ``'<path>'``, and keeps the error's detail after it; an old unquoted name that opens
-with a quoted word (``'Q3' failed: Zephyr: plan.docx``) still ends in a claimed suffix, which
-:data:`_FETCH_FIELD_RE` cuts whole (C3634's review: a lookahead that took ``'<path>' failed`` for lane B's
-form left ``Zephyr`` in clear)."""
+_FETCH_ANY_RE = re.compile(_FETCH_HEAD + r"(?![\'\"]<path>[\'\"] failed(?=: |$))(.+)( failed)(?=: |$)")
+"""The same field with no claimed suffix before `` failed``: greedily to the last `` failed`` before ``: `` or
+the line's end, so a name holding `` failed: `` leaves no word either (C3634). Cutting past the true end
+loses only the error's first words. Lane B's ``%r`` field, already ``'<path>' failed``, is left whole and
+keeps the error's detail after it; an old unquoted name that opens with a quoted word is cut whole, at its
+claimed suffix by :data:`_FETCH_FIELD_RE` (``'Q3' failed: Zephyr: plan.docx``; C3634's review: a lookahead on
+that regex took ``'<path>' failed`` for lane B's form and left ``Zephyr`` in clear) or here (``'Q3' Zephyr:
+Kestrel failed``; review 3: a lookahead refusing every field a quote opens left ``Zephyr: Kestrel``). One case
+no rule can settle: ``'Q3' failed: Zephyr failed`` with no claimed suffix reads the same as lane B's
+``'<path>' failed: <detail> failed`` once its quoted word is cut, and is left as lane B's form."""
 
 
 def _cut_fetch_field(rest: str) -> str:
     """``rest`` (an own line after its quoted values were cut) with an old unquoted failed-fetch field cut
     whole to ``fetch of <path> failed``, before the ``: `` split (B13 round 49 C3634 with C3646, ruling 232).
     A quoted ``%r`` field is already ``'<path>'``: :data:`_FETCH_FIELD_RE` finds no claimed suffix in it and
-    :data:`_FETCH_ANY_RE` takes no field a quote opens, so the error's detail after it stays."""
+    :data:`_FETCH_ANY_RE` leaves lane B's ``'<path>' failed``, so the error's detail after it stays."""
     cut, n = _FETCH_FIELD_RE.subn(r"\1<path>\3", rest, count=1)
     return cut if n else _FETCH_ANY_RE.sub(r"\1<path>\3", rest, count=1)
 

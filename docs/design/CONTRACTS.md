@@ -50891,13 +50891,16 @@ old unquoted field in an own line, after the quoted pass and before the split, `
 `fetch of <path> failed`: `_FETCH_FIELD_RE` greedily to the last claimed suffix (`_CLAIMED_SUFFIX`, which
 `_PATH_IN_LOG_RE` is built from) right before ` failed` and `: ` or the line's end (C3646: every name the cycle
 fetches ends in one, `_no_converter` refusing the rest), else `_FETCH_ANY_RE` greedily to the last ` failed` before
-`: ` or the end (C3634), so a name holding ` failed: ` leaves no word either. `_FETCH_ANY_RE` takes no field a quote
-opens (lane B's `'<path>'`, whose detail stays), and neither looks ahead for lane B's form, so an old name that opens
-with a quoted word (`'Q3' failed: Zephyr: plan.docx`) is cut whole at its claimed suffix. Before both,
+`: ` or the end (C3634), so a name holding ` failed: ` leaves no word either. `_FETCH_ANY_RE` leaves lane B's
+`'<path>' failed` whole (its detail stays), and `_FETCH_FIELD_RE` does not look ahead for it, so an old name that
+opens with a quoted word is cut whole, at its claimed suffix (`'Q3' failed: Zephyr: plan.docx`) or, with none, at its
+last ` failed` (`'Q3' Zephyr: Kestrel failed`). Before both,
 `_cut_open_quote` cuts a quote opened and never closed through to the line's end (`'<path>`): cycle.py's `_one_line`
 cuts an error line at 300 characters, which can drop a long `%r` name's closing quote, and the part before its first
 `: ` was left in clear; a line whose quotes all close is untouched. A field with no claimed suffix can lose
-the error's first words to the greedy cut; it never keeps a name. The segment rule stays for other lines. The shell
+the error's first words to the greedy cut. One case no rule can settle: an old `'Q3' failed: Zephyr failed` with no
+claimed suffix reads the same as lane B's `'<path>' failed: <detail> failed` once its quoted word is cut, and is left
+as lane B's form (today's cycle fetches only names with a claimed suffix). The segment rule stays for other lines. The shell
 report has no twin: it copies no err.log or install.out error text. The cycle's other rel_path heads (acc.errors'
 and acc.alarms' indented lines, the convert loggers' name heads) are lane B's and lane E's `%r`. Tests:
 `test_setup_report.py`'s `test_an_unquoted_fetch_field_is_cut_whole_to_its_last_claimed_suffix_c3646` (two mail

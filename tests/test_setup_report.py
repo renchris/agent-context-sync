@@ -967,6 +967,21 @@ def test_an_old_fetch_name_that_opens_with_a_quoted_word_is_cut_whole_c3634() ->
     )
 
 
+def test_an_old_fetch_name_with_a_quoted_word_and_no_claimed_suffix_is_cut_whole_c3634() -> None:
+    """B13 round 49 C3634's review 3 (ruling 232; privacy): a lookahead refusing every fetch field a quote
+    opens left an old unquoted name with no claimed suffix that opens with a quoted word, ``'Q3' Zephyr:
+    Kestrel``, split at ``: `` with ``Zephyr`` and ``Kestrel`` in clear, where the earlier rule cut it whole.
+    Only lane B's own ``'<path>' failed`` is left, its detail kept."""
+    head = f"{LOG_HEAD}cycle: src-1: "
+    for field in ("'Q3' Zephyr: Kestrel", '"Q3" Zephyr Kestrel', "'Q3' Zephyr/Kestrel"):
+        scrubbed = setup_report._scrub_item_paths(f"{head}fetch of {field} failed: timed out")
+        assert scrubbed == f"{head}fetch of <path> failed: timed out", (field, scrubbed)
+    for quoted in (repr("Kestrel: plan"), '"Kestrel: plan"'):
+        scrubbed = setup_report._scrub_item_paths(f"{head}fetch of {quoted} failed: timed out")
+        mark = quoted[0]
+        assert scrubbed == f"{head}fetch of {mark}<path>{mark} failed: timed out", (quoted, scrubbed)
+
+
 def test_a_quoted_name_cut_off_at_300_characters_is_cut_to_the_line_end_c3634() -> None:
     """B13 round 49 C3634's review (ruling 232; privacy): cycle.py's ``_one_line`` cuts an error line at 300
     characters, so a long ``%r`` name lost its closing quote, the quoted-value rule passed it by, and the part
