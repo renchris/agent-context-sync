@@ -10870,6 +10870,16 @@ _ROUND_49_B_PARAGRAPH_AMENDS = (
     ("16.297", "**status's skill rule yields to a completed none** (C3546; ruling 227)", "§16.303 C3724"),
     ("16.297", "**Carried runs are said by cause** (C3444; ruling 222", "§16.303 C3615"),
     ("15", "Amended 2026-11-28, §16.303 C3639: `deleted_since_head` lists only a file", "§16.303 C3639"),
+    ("14", "1. **Config location** `~/agent-context/sources.toml` (plan) instead", "§16.303 C3713"),
+    ("16.292", "**A blocked sync says it was blocked, and an unreadable page names", "§16.303 C3640"),
+    ("16.292", "**A blocked sync says it was blocked, and an unreadable page names", "§16.303 C3643"),
+    ("16.292", "**A blocked sync says it was blocked, and an unreadable page names", "§16.303 C3713"),
+    ("16.297", "**A blocked sync's JSON step is the gate's** (C3410; ruling 223;", "§16.303 C3612"),
+    ("16.297", "**Status FAILs while the land gate's block of the last sync stands**", "§16.303 C3640"),
+    ("16.297", "**Status FAILs while the land gate's block of the last sync stands**", "§16.303 C3643"),
+    ("16.297", "**The land gate's checkout names its owner and puts back one literal", "§16.303 C3612"),
+    ("16.297", "**The land gate's checkout names its owner and puts back one literal", "§16.303 C3713"),
+    ("16.300", "- `status --json` prints `_Status.document()`:", "§16.303 C3612"),
 )
 """Round 49 lane B's dated lines no claim holds: C3722's beside the C3206 and C3241 paragraphs (the
 add-source placeholder single-quoted with its fill-in rule), C3616's beside the two docs-path paragraphs (the

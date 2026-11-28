@@ -712,6 +712,9 @@ already carries `SOURCE-MISSING` is not repeated.
     prints in place of the loop's NEXT, `the land gate blocked this sync's commit (N blocking finding(s), the
     BLOCKING lines under ## Lint findings): <the first one's page>: <its fix>; then run ...`, not `held this
     run's commit ... fix every ERROR`.
+Amended 2026-11-28, §16.303 C3713: with several blocking findings the step names every one's command, one chmod 600
+group and one checkout group with their owners' words, the first 20 then how many more, and the sync only when each
+has a command.
 
 ## 15. Module reference (generated from the stubs)
 
@@ -1011,6 +1014,7 @@ class LintFinding:
     path: str
     message: str
     blocking: bool = True
+    command: str | None = None  # 2026-11-28 (§16.303 C3612): the fix command lints built, never read from prose
 
 @dataclass(frozen=True, slots=True)
 class SourceReport:
@@ -48200,6 +48204,8 @@ failed: ...`), and keeps `commit none (no content change)` and the loop's NEXT. 
 through one sync, STATE.md's copy, then chmod 600 and a commit),
 `test_a_sync_that_fails_after_the_land_gate_passed_never_says_the_gate_blocked_it_c3227` and
 `test_state_md_next_is_the_blocking_finding_that_held_the_commit`.
+Amended 2026-11-28, §16.303 C3713: that form is one finding's; several give every one's command, grouped
+(lints.fix_groups), the first 20 then "and N more", the sync only when each has a command.
 Amended 2026-11-27, §16.297 C3416: such a cycle's run line now reads `commit none (the cycle failed)`, keyed on
 `CycleReport.cycle_failed`, set where the `CYCLE` finding is appended, and `sync --json`'s outcome is `failed`
 (C3447).
@@ -48214,6 +48220,10 @@ the next run whose gate passes or is skipped, and while it stands status FAILs `
 install-blocking; detail `doctor.land_gate_held_detail`, else `doctor.LAND_GATE_CLEAR`), its fix
 `loop.last_land_gate_step`: `land_gate_step`'s words with `the last sync's commit` and `where` naming STATE.md's
 `## Lint findings` (C3457).
+Amended 2026-11-28, §16.303 C3643: the kept finding is the first blocking one in the report's order
+(Cycle._ordered_findings), the one the sync's NEXT names, and it keeps its command (C3612).
+Amended 2026-11-28, §16.303 C3640: a later run that raised before its gate leaves the block, and STATE.md shows its
+lines under ## Land gate block (run <N>), where status's fix then points.
 
 **The commit that lands blocked runs' pages counts them and names those runs** (C3228; ruling 212). A run the land
 gate blocks keeps its `run_changes` rows (only a landed commit's `clear_run_changes` deletes them) and its
@@ -49331,6 +49341,10 @@ the report`. The prompt's half is lane D's v45. Tests: `test_hand_edited_body_is
 `test_the_checkout_puts_back_only_the_page_it_names_c3448` (both pages hand-edited, the advised command run through
 `sh -c`), `test_land_gate_step_with_no_command_sends_the_agent_to_the_report_c3421` and
 `test_state_md_next_is_the_blocking_finding_that_held_the_commit`.
+Amended 2026-11-28, §16.303 C3612: the sync follows only when the first blocking finding has a command
+(LintFinding.command, set by lints), never on a backtick span of its fix.
+Amended 2026-11-28, §16.303 C3713: with several blocking findings the step names every one's command, grouped
+(lints.fix_groups), the first 20 then `and N more`, and the sync only when each has a command.
 
 **add-source never writes over a config link it cannot read** (C3469; ruling 225; data integrity; makes worse True
 for the not-found advice). add-source decided a fresh config by `exists()`, which follows a link, so it wrote the
@@ -49379,6 +49393,8 @@ with `where` `in this document's findings` (`cli.IN_THIS_DOCUMENT`), and `cli._h
 a fix's command has argv `["/bin/sh", "-c", <command>]`, since `(umask 077 && ...)` is no program, and the sync
 follows as a second entry; a step whose only command is the sync is `_step`'s one entry. The text NEXT is unchanged
 byte for byte. Test: `test_cli_json.py::test_a_blocked_sync_json_gives_the_gate_step_with_a_shell_argv_then_the_sync_c3410`.
+Amended 2026-11-28, §16.303 C3612: the entries come from loop.HeldStep's commands, never from _step over the step's
+text.
 
 **C3534: a mirror page deleted by hand is put back from HEAD (ruling 224).** A page moved away by hand while its source
 was unchanged used to be committed as a deletion under `sync: 0a 0m 0r 0d`, and it was never written back, because an
@@ -49438,6 +49454,11 @@ fix on its [FAIL] line below says`. Tests: `test_status_after_a_sync_the_land_ga
 clauses, not install-blocking; after the chmod a sync commits and status is [ok] on it and exits as before) and
 `test_a_sync_that_fails_after_the_land_gate_passed_never_says_the_gate_blocked_it_c3227` (now also: no block kept,
 status [ok] on the check).
+Amended 2026-11-28, §16.303 C3643: the first blocking finding in the report's order, Cycle._ordered_findings, never
+the first collected; the meta object gains "command" (C3612) and an optional "findings" list with "fixable" (C3713).
+Amended 2026-11-28, §16.303 C3640: after such a cycle status's fix names run <N>'s commit and STATE.md's ## Land gate
+block (run <N>), which holds the blocked run's lines, and says first that a later sync failed before the gate; a gate
+that passes deletes the record even if the commit then raises.
 
 **A crashed run forgets only its own rows** (C3411; ruling 224). The run after a crash cleared every failed run's
 run_changes rows, so a run the land gate blocked before the crash was neither counted nor named by the commit that
@@ -50083,6 +50104,9 @@ own (§16.10). Without it, every byte of stdout and stderr and every exit code i
   Amended 2026-11-27, §16.297 C3410: a held sync's `next` is `cli._held_next`'s, built by hand: the step names
   `in this document's findings`, a fix's command has argv `["/bin/sh", "-c", <command>]` and the sync follows as
   a second entry; the text NEXT is unchanged byte for byte.
+  Amended 2026-11-28, §16.303 C3612: cli._held_next reads loop.HeldStep, never a backtick span of the step: one
+  `/bin/sh -c` entry per command, the sync only when the step has it, a null entry for a step with neither, and a
+  failed cycle's step the sync alone.
 
 U-B5's part, the documents for every other command. Each mutation's `next` is `[{"command", "argv"}]` naming the
 command that shows what it changed, with `--config` when the run had one (`cli._inspect`, R249).
@@ -50965,6 +50989,97 @@ space keeps its word; `list_spelling` and `_prose_path` stay on `_LIST_ESCAPED_R
 note printed each path raw, so a zero-width character or an ESC in a folder's name reached the terminal and the report as
 it was. Each path there is `doctor.list_spelling`'s spelling, the comparison kept on the raw paths; the TOML echo and the
 JSON path stay raw. Test: `test_add_sources_lines_spell_a_path_as_the_list_does_c3685`.
+
+**A held sync's commands are data, never a backtick span read back out of its text** (C3612 with C3644; ruling
+239; data integrity; amends §16.297 C3421 and C3410). `slug.slugify` keeps a backtick, so a source file named
+``Contoso `draft` plan.txt`` is the page ``contoso-`draft`-plan.txt.md``; after a hand edit, `cli._held_next` ran
+`_COMMAND_SPAN` over the whole step, whose page path comes first, and gave `["/bin/sh", "-c", "draft"]`; a symlink
+at ``topics/a`touch X`/link`` (no fix) gave `["/bin/sh", "-c", "touch X"]` and then a sync, a CYCLE message naming
+a file gave a shell argv from that name, and a source_id finding quoting page content did the same. The checkout
+itself was cut at the page's first backtick. `model.LintFinding` gains `command: str | None = None`, set only where
+lints builds a fix: the hand-edit finding's `lints._checkout_advice(repo, path)` and the unreadable page's
+`chmod 600 <page>` (`lints._unreadable_command`, `lints.CHMOD_600`, `lints.CHMOD_OWNER`); the message text is as it
+was. A path holding a backtick is written in those two commands only (never in doctor's every fix) by
+`lints._fix_word` / `lints._fix_path`: `doctor.ansi_c_word`'s `$'...'` form with each backtick as `\140`, so the
+message's span stays whole (macOS /bin/sh is bash, which reads `$'...'`). `loop.HeldStep` (`text`, `commands`,
+`sync`) is the held step as data: `loop.land_gate_held` and `loop.held` build it, `land_gate_step` and `held_step`
+return its text, and `loop._land_gate_words` keeps the sync only when the first blocking finding has a command,
+else it ends `loop.LAND_GATE_NO_FIX`; a page whose name holds a backtick is named in the step's prose in a code span
+whose fence is longer than any backtick run in it (`loop._prose_path`, the CommonMark rule). `cli._held_next(held)`
+gives one `["/bin/sh", "-c", <command>]` entry per command, then the sync from `loop.BIN` when `held.sync`; a step
+with no command and no sync is one entry with a null command and argv `[]`, and a failed cycle's is the sync alone
+(`when` its step). `cycle.LandGateBlock` keeps the finding's `command` (meta key `command`; a row an older build
+wrote has none and reads as no command), so status's `last_run.land_gate` fix is built from it too. Tests:
+`test_cli_json.py::test_a_hand_edited_page_whose_name_holds_backticks_gives_its_whole_checkout_as_argv_c3612_c3644`
+(the argv's command, run, puts the page back; status's JSON names no `draft` argv),
+`test_a_blocking_symlink_under_a_backticked_folder_gives_one_null_step_and_no_sync_c3644`,
+`test_a_held_steps_next_never_reads_a_command_out_of_a_name_in_its_text_c3612` (a CYCLE message, a source_id
+quote), `test_lints.py::test_the_gates_fix_commands_are_the_findings_own_and_its_messages_whole_span_c3612_c3644`
+and `test_loop.py::test_land_gate_step_with_no_command_sends_the_agent_to_the_report_c3421`.
+
+**Status names the finding the blocked sync's NEXT named** (C3643; ruling 239; amends §16.297 C3531). The report
+sorts its findings blocking first, then by code and path, and the sync's NEXT names the first of them, but
+`Cycle._keep_land_gate_block` kept the first in collection order, where the symlink lint runs first: a sync blocked
+by a symlink at `topics/escape` and a hand-edited page gave a NEXT naming the page and a status naming the symlink.
+`Cycle._ordered_findings` is the one order (`(not blocking, code, path)`), read by `_report` for `lint_findings` and
+by `_keep_land_gate_block` for the kept finding; the shown order is unchanged. `cycle.LAND_GATE_BLOCK_META`'s and
+`LandGateBlock`'s docstrings say the kept finding is the first blocking one in the report's order. Test:
+`test_cli.py::test_status_names_the_finding_the_blocked_syncs_next_named_c3643` (the record names the page; status's
+fix is the sync's NEXT with C3531's two replacements).
+
+**The land gate's step names every blocking page, one chmod and one checkout** (C3713; ruling 239; amends §16.292
+C3227 and §16.297 C3421). With two blocking pages the sync's NEXT, sync --json's `next`, STATE.md's Next and
+status's fix gave the first page's command alone, so the agent fixed one page a run. `loop.land_gate_held` takes
+every blocking finding but CYCLE ones. One finding keeps C3227's words (its page and fix, then the sync only when it
+has a command). Several give one step: `lints.fix_groups` (a `lints.FixGroup` per kind: command, owner, pages)
+joins every unreadable page's chmod into one `chmod 600 <p1> <p2> ...` and every hand-edited page's checkout into
+one `(umask 077 && git --literal-pathspecs -C <docs> checkout -- <p1> <p2> ...)`, each page once, never chmod and
+checkout joined with `&&`; the clauses read ``restore the read bit of N page(s) with `<chmod>` (the person's or the
+agent's step; the content is untouched)`` and ``put back N hand-edited page(s) with `<checkout>` (the agent's step:
+it puts back agentsync's own page and discards only the hand edit)``. Past `loop.LAND_GATE_SHOWN` (20) findings the
+step names the first 20 and adds `and <N> more: the BLOCKING lines <where> give each one's fix`. It ends ``then run
+`~/.local/bin/agentsync sync` `` only when every finding has a command; else `<pages with none>:
+<LAND_GATE_NO_FIX>`, never a sync sure to block again. sync --json gives one `/bin/sh -c` entry per group, then the
+sync. `cycle.LandGateBlock` adds an optional `findings` list (every gate finding, the first
+`cycle.LAND_GATE_KEPT` (20), each message one line under publish's 300-character bound, as STATE.md quotes it) and
+`fixable`, built by `LandGateBlock.of`; `from_meta` reads both shapes, and a row an older build wrote (no
+`findings`, no `command`) still FAILs status with its first finding (`LandGateBlock.named`). Status's fix
+(`loop.last_land_gate_step`) is built from the list, so it names the same commands. Tests:
+`test_cli.py::test_a_blocked_run_names_every_page_and_command_in_every_output_c3713` (one chmod page and one
+hand-edited page: the text NEXT, status's fix, STATE.md's Next and the JSON's entries name the same commands, and
+running the JSON's commands lets the next sync land), `test_two_unreadable_pages_take_one_chmod_and_the_next_sync_lands_c3713`,
+`test_loop.py::test_the_gate_step_groups_every_pages_command_and_says_how_many_more_c3713`,
+`test_status_reads_an_older_rows_block_and_a_new_one_with_every_finding_c3713`, and the updated pins
+`test_land_gate_step_with_no_command_sends_the_agent_to_the_report_c3421`,
+`test_publish.py::test_state_md_next_is_the_blocking_finding_that_held_the_commit` and
+`test_cli.py::test_status_names_the_finding_the_blocked_syncs_next_named_c3643`.
+
+**A run that fails before its gate keeps the blocked run's lines, and status says so** (C3640; ruling 239; makes
+worse True for clearing the record later; amends §16.297 C3531). After a blocked run, a run that raised before its
+gate left the record, and status's fix still read `the last sync's commit` with its BLOCKING lines under `## Lint
+findings`, which then held only the new run's CYCLE line. The record is still deleted the moment a gate passes or
+is skipped, even if that run's commit or a later step then raises, and a run that raises before its gate leaves
+it (the `cycle.LAND_GATE_BLOCK_META` and `doctor._check_last_run_land_gate` docstrings now say both). While it
+stands after such a run, `Publisher.write_state(kept_block=)` (a `publish.KeptBlock`: run, blocking count, kept
+findings, from `_Cycle._kept_land_gate_block`) writes the blocked run's BLOCKING lines under `## Land gate block
+(run <N>)` (`publish.land_gate_block_heading`), quoted exactly as `## Lint findings` quotes them, with `- and <N>
+more` past the kept 20. `doctor._check_last_run_land_gate` reads the newest run (`Manifest.last_runs(1)`) and
+passes it to `loop.last_land_gate_step(..., last_run=)`; when it is not the blocked run the fix reads `a later sync
+failed before the gate (its BLOCKING CYCLE line is under ## Lint findings in <STATE.md>); the land gate blocked run
+<N>'s commit (<count>, the BLOCKING lines under ## Land gate block (run <N>) in <STATE.md>): ...`, the newest run's
+cause first, never pointing at lines that are gone. Test:
+`test_cli.py::test_a_run_that_fails_before_the_gate_keeps_the_blocked_runs_lines_and_says_so_c3640` (two
+hand-edited pages block a run; a run whose put-back step raises leaves the record, STATE.md's section holds the same
+two lines, status's fix is the blocked sync's NEXT with `run <N>'s` and the section; then a run whose gate passes
+and whose commit fails clears the record and the section).
+
+**Two tests pin what lane D's words rest on** (C3656, ruling 245; C3659, ruling 239). One page both hand-edited
+and mode 000 gives the chmod 600 first (the gate cannot read it), then, on the next sync, the checkout of the same
+page, a new command, then a sync that exits 0, in the text NEXT and sync --json's `next` alike. With a land gate
+block and a stale skill copy, status's NEXT is the skill's step (the order the setup report and ruling 227 depend
+on) while Doctor's `last_run.land_gate` [FAIL] line still prints. Tests:
+`test_cli.py::test_a_page_both_unreadable_and_hand_edited_takes_its_chmod_then_its_checkout_c3656` and
+`test_status_after_a_blocked_sync_with_a_stale_skill_leads_with_the_skill_and_keeps_the_fail_c3659`.
 
 ### 16.304 Round 49: the converters: every part of a message reaches its page as text or as an Attachments row, no control character in any field, a page published before C3532 and C3533 read again once (eml's emitter 1.1.6), and the speech seed on its own clock (2026-11-28, wave B13 round 49 lane E)
 
