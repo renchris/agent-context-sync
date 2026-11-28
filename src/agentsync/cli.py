@@ -1116,14 +1116,7 @@ def _print_report(report: CycleReport, *, run_budget: int | None = None) -> None
     never in W (round 10 L50). With ``run_budget`` (``sync --materialise-budget``) the
     per-file "exceeds the per-cycle budget" alarms are
     one count per source: at 0 every changed online-only file would otherwise get one."""
-    if report.commit_sha:
-        commit = report.commit_sha[:12]
-    elif report.land_gate_blocked:  # never "no content change" (B13 round 47 C3227)
-        commit = "none (blocked by the land gate)"
-    elif report.cycle_failed:  # the BLOCKING CYCLE line says why; never the gate's (B13 round 48 C3416)
-        commit = "none (the cycle failed)"
-    else:
-        commit = "none (no content change)"
+    commit = loop.commit_words(report)  # STATE.md's run: line's words too (B13 round 49 C3614)
     counted = plural(len(report.changes), "change")  # a known count needs no "(s)" (B13 round 16 T32, T36)
     if report.commit_sha and report.carried:
         # earlier failed runs' pages land here: never "no source changed a mirror page" (B13 round 47 C3228),
@@ -2012,16 +2005,19 @@ def _run_doc(report: CycleReport) -> dict[str, object]:
         },
         "outcome": _cycle_outcome(report, bool(blocking)),
         # the land gate's blocking findings, in curate's shape (B13 round 38 C1484, ruling 128)
-        **({"findings": blocking} if blocking and not report.commit_sha else {}),
+        # and a failed cycle's, a commit that landed before it too (B13 round 49 C3614)
+        **({"findings": blocking} if blocking and (report.cycle_failed or not report.commit_sha) else {}),
     }
 
 
 def _cycle_outcome(report: CycleReport, blocking: bool) -> str:
-    """``committed | blocked | failed | unchanged``, a cycle document's outcome (B13 round 48 C3447)."""
-    if report.commit_sha:
-        return "committed"
+    """``committed | blocked | failed | unchanged``, a cycle document's outcome (B13 round 48 C3447):
+    ``failed`` whenever the cycle raised, a commit that landed before it too, ``run.commit`` then naming it
+    (B13 round 49 C3614 with C3642, ruling 239)."""
     if report.cycle_failed and not report.land_gate_blocked:
         return "failed"
+    if report.commit_sha:
+        return "committed"
     return "blocked" if blocking else "unchanged"
 
 

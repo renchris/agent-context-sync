@@ -614,6 +614,75 @@ def test_a_sync_that_fails_after_the_land_gate_passed_never_says_the_gate_blocke
         assert manifest.get_meta(cycle_mod.LAND_GATE_BLOCK_META) is None
 
 
+@pytest.mark.parametrize(
+    ("step", "cmd", "stderr"),
+    [
+        ("tag_published", "tag", "fatal: cannot lock ref 'refs/tags/published'"),
+        ("head_tree_sha", "rev-parse", "fatal: unable to read tree"),
+    ],
+)
+def test_a_commit_that_landed_before_the_cycle_failed_is_named_with_its_own_step_c3614(
+    initialised: Config,
+    local_source_dir: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    step: str,
+    cmd: str,
+    stderr: str,
+) -> None:
+    """B13 round 49 C3614 with C3642, ruling 239: a step after ``commit_cycle`` landed the commit (the
+    ``published`` tag, the tree sha) raised an ordinary GitError, and the run line read ``commit none (the
+    cycle failed)``, the NEXT ``failed before its commit landed``, STATE.md ``commit: none``, the runs row a
+    null sha. The cycle keeps two facts, that it raised and the sha that landed: the run line names the sha
+    and that the cycle failed after it, the NEXT is that step (never the loop's, as C3409 had it), STATE.md
+    says the same and the runs row holds the sha; the next sync heals the tag."""
+    cfg = str(initialised.config_path)
+    repo = initialised.docs_repo
+    assert cli.main(["sync", "--once", "--config", cfg]) == cli.EXIT_OK
+    (local_source_dir / "projects" / "sample.txt").write_text("changed before a failed tag\n")
+    landed: list[str] = []
+    commit_cycle = gitops.commit_cycle
+
+    def commit_then_mark(*a: Any, **k: Any) -> str | None:
+        sha = commit_cycle(*a, **k)
+        landed.append(sha or "")
+        return sha
+
+    real = getattr(gitops, step)
+
+    def fails_after_the_commit(*a: Any, **k: Any) -> Any:
+        if landed:
+            raise GitError([cmd], 128, stderr)
+        return real(*a, **k)
+
+    monkeypatch.setattr(gitops, "commit_cycle", commit_then_mark)
+    monkeypatch.setattr(gitops, step, fails_after_the_commit)
+    capsys.readouterr()
+    assert cli.main(["sync", "--config", cfg]) == cli.EXIT_FAILED
+    out = capsys.readouterr().out
+    assert git(repo, "rev-list", "--count", "HEAD").strip() == "2"
+    head = git(repo, "rev-parse", "HEAD").strip()
+    run_line = next(x for x in out.splitlines() if x.startswith("run "))
+    assert f" · commit {head[:12]} (landed, then the cycle failed) · " in run_line, run_line
+    assert "failed before its commit landed" not in out, out
+    why = f"cycle failed: git {cmd} failed (128): {stderr}"
+    assert f"BLOCKING CYCLE -: {why}" in out, out
+    want = (
+        f"this sync's commit {head[:12]} landed, then the sync failed (the BLOCKING CYCLE line above): "
+        f"{why}; once that is fixed, run `~/.local/bin/agentsync sync`"
+    )
+    assert [x for x in out.splitlines() if x.startswith(loop.NEXT_PREFIX)] == [loop.NEXT_PREFIX + want]
+    state = (repo / "_sync" / "STATE.md").read_text(encoding="utf-8").splitlines()
+    assert loop.NEXT_PREFIX + want.replace("line above", "line under ## Lint findings") in state, state
+    [run] = [ln for ln in state if ln.startswith("run: ")]
+    assert run.endswith(f" · commit: {head[:12]} (landed, then the cycle failed)"), run
+    with manifest_mod.Manifest(initialised.state_paths.db) as manifest:
+        assert manifest.last_runs(1)[0][2:] == ("failed", head)
+    monkeypatch.undo()
+    assert cli.main(["sync", "--config", cfg]) == cli.EXIT_OK
+    assert git(repo, "rev-parse", "published^{commit}").strip() == head
+
+
 def _name_width(lines: Sequence[str]) -> int:
     """The width status pads its check names to, read from its ``[tag] name — detail`` lines."""
     return max(len(m[1]) for ln in lines if (m := re.match(r"\[(?:ok  |FAIL|warn|info)\] (\S+ *) — ", ln)))

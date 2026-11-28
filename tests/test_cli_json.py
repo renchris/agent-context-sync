@@ -574,6 +574,41 @@ def test_a_sync_that_fails_after_the_land_gate_passed_is_failed_with_its_finding
     assert step["command"] == "~/.local/bin/agentsync sync" and step["argv"][1:] == ["sync"], step
 
 
+def test_a_sync_whose_cycle_failed_after_its_commit_landed_is_failed_with_the_commit_c3614(
+    initialised: Config, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """B13 round 49 C3614 with C3642, ruling 239: a raise after the commit landed read ``run.commit`` null and
+    a step saying the commit never landed. The outcome is ``failed`` (the cycle raised), ``run.commit`` the
+    sha that landed, the CYCLE finding kept, and ``next`` the landed-then-failed step, as the text NEXT."""
+    from agentsync import gitops  # noqa: PLC0415
+    from agentsync.errors import GitError  # noqa: PLC0415
+
+    cfg = _synced(initialised, capsys)
+    sample = initialised.sources[0].path
+    assert sample is not None
+    (sample / "projects" / "sample.txt").write_text("changed before a failed tag\n", encoding="utf-8")
+
+    def locked(*_a: object, **_k: object) -> None:
+        raise GitError(["tag"], 128, "fatal: cannot lock ref 'refs/tags/published'")
+
+    monkeypatch.setattr(gitops, "tag_published", locked)
+    rc, doc, _err = _doc(["sync", "--config", cfg], capsys)
+    repo = str(initialised.docs_repo)
+    head = subprocess.run(
+        ["git", "-C", repo, "rev-parse", "HEAD"], capture_output=True, text=True, check=True
+    ).stdout.strip()
+    assert rc == cli.EXIT_FAILED, doc
+    assert doc["outcome"] == "failed" and doc["run"]["commit"] == head, doc
+    (finding,) = doc["findings"]
+    assert finding["code"] == "CYCLE" and "cannot lock ref" in finding["message"], finding
+    (step,) = doc["next"]
+    assert step["when"].startswith(
+        f"this sync's commit {head[:12]} landed, then the sync failed (the BLOCKING CYCLE line in this "
+        "document's findings): "
+    ), step
+    assert step["command"] == "~/.local/bin/agentsync sync", step
+
+
 def test_a_blocked_sync_json_gives_the_gate_step_with_a_shell_argv_then_the_sync_c3410(
     initialised: Config, capsys: pytest.CaptureFixture[str]
 ) -> None:

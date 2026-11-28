@@ -2581,7 +2581,7 @@ class Publisher:
         ):
             next_lines = [*next_lines, _STATE_WAIT_LEGEND]
         now = self._now()
-        commit = report.commit_sha[:12] if report.commit_sha else "none (nothing content-changing)"
+        commit = loop.commit_words(report)  # the run line's words (B13 round 49 C3614)
         incomplete = sorted(
             s.source_id for s in statuses if not (s.enumeration_complete and s.baseline_complete)
         )

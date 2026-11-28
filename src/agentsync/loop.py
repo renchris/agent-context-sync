@@ -297,23 +297,45 @@ def last_land_gate_step(config: Config, block: LandGateBlock, *, last_run: int |
     ).text
 
 
-def failed_cycle_step(findings: Sequence[LintFinding], *, where: str = "above") -> str | None:
-    """The step of a sync that failed before its commit landed, None with no blocking ``CYCLE`` finding: where
-    that line is and its message, then the sync, worded apart from the land gate's (B13 round 48 C3409, ruling
-    222: STATE.md and the screen gave the loop's step, as if the sync had landed)."""
+def failed_cycle_step(
+    findings: Sequence[LintFinding], *, where: str = "above", landed: str | None = None
+) -> str | None:
+    """The step of a sync whose cycle failed, None with no blocking ``CYCLE`` finding: where that line is and
+    its message, then the sync, worded apart from the land gate's (B13 round 48 C3409, ruling 222: STATE.md
+    and the screen gave the loop's step, as if the sync had landed). ``landed``: the sha of this sync's
+    commit when it landed before the cycle raised, which the step names, never ``failed before its commit
+    landed`` (B13 round 49 C3614 with C3642, ruling 239)."""
     cycle = next((f for f in findings if f.blocking and f.code == "CYCLE"), None)
     if cycle is None:
         return None
-    return (
-        f"this sync failed before its commit landed (the BLOCKING CYCLE line {where}): {cycle.message}; once "
-        f"that is fixed, run `{BIN} sync`"
+    what = (
+        "this sync failed before its commit landed"
+        if landed is None
+        else f"this sync's commit {landed[:12]} landed, then the sync failed"
     )
+    return f"{what} (the BLOCKING CYCLE line {where}): {cycle.message}; once that is fixed, run `{BIN} sync`"
+
+
+def commit_words(report: CycleReport) -> str:
+    """What a run's commit was, as the sync's run line and STATE.md's ``run:`` line both say it: its sha,
+    ``<sha12> (landed, then the cycle failed)`` when the cycle raised after it landed (B13 round 49 C3614 with
+    C3642, ruling 239), ``none (blocked by the land gate)`` (B13 round 47 C3227), ``none (the cycle failed)``
+    (B13 round 48 C3416), else ``none (no content change)``; keyed on the report's own flags."""
+    if report.commit_sha:
+        sha = report.commit_sha[:12]
+        return f"{sha} (landed, then the cycle failed)" if report.cycle_failed else sha
+    if report.land_gate_blocked:
+        return "none (blocked by the land gate)"
+    if report.cycle_failed:
+        return "none (the cycle failed)"
+    return "none (no content change)"
 
 
 def held_step(report: CycleReport, *, where: str = "above") -> str | None:
-    """The one step of a sync that committed nothing for a cause, None otherwise: a land gate block takes
-    :func:`land_gate_step`, a cycle failure :func:`failed_cycle_step`, each keyed on the report's own flag
-    (B13 round 48 C3409, ruling 222); every other sync gives the loop's step."""
+    """The one step of a sync the land gate held or whose cycle failed, None otherwise: a land gate block
+    takes :func:`land_gate_step`, a cycle failure :func:`failed_cycle_step`, each keyed on the report's own
+    flag (B13 round 48 C3409, ruling 222), a failure after the commit landed too (B13 round 49 C3614: a
+    landed sha gave the loop's step under a BLOCKING CYCLE line); every other sync gives the loop's step."""
     step = held(report, where=where)
     return None if step is None else step.text
 
@@ -321,12 +343,10 @@ def held_step(report: CycleReport, *, where: str = "above") -> str | None:
 def held(report: CycleReport, *, where: str = "above") -> HeldStep | None:
     """:func:`held_step` as a :class:`HeldStep`: a cycle failure's names no command of its own, only the sync,
     since its message can quote any name the error held (B13 round 49 C3612, ruling 239)."""
-    if report.commit_sha:
-        return None
-    if report.land_gate_blocked:
+    if report.land_gate_blocked and not report.commit_sha:
         return land_gate_held(report.lint_findings, where=where)
     if report.cycle_failed:
-        text = failed_cycle_step(report.lint_findings, where=where)
+        text = failed_cycle_step(report.lint_findings, where=where, landed=report.commit_sha)
         return None if text is None else HeldStep(text)
     return None
 

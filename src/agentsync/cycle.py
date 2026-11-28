@@ -2696,7 +2696,8 @@ class _Cycle:
         self._carried_causes: dict[int, str] = {}
         self._commit_view: list[MirrorChange] = []  # the subject's changes, netted against HEAD (C3443)
         self._gate_blocked = False  # the land gate held this run's commit (B13 round 47 C3227)
-        self._cycle_failed = False  # the cycle raised and committed nothing (B13 round 48 C3416, ruling 222)
+        self._cycle_failed = False  # the cycle raised (B13 round 48 C3416, ruling 222; round 49 C3614)
+        self._landed_sha: str | None = None  # this run's commit, the moment it lands (B13 round 49 C3642)
         self._commit_holds_mirror = False  # this run's commit holds a mirror/ path (C3228)
         # per source: the stable ids and paths its walk withheld as still settling, and the pages a new start
         # kept for them (P117)
@@ -2934,6 +2935,8 @@ class _Cycle:
                     self.lock.beat(LockStage.RETENTION)
                     commit_sha = self._retention(commit_sha)
         except Exception as exc:  # a cycle-level failure: nothing is promoted, the report says why
+            if commit_sha is None:  # a commit that landed before the raise is still named (C3642 with C3614)
+                commit_sha = self._landed_sha
             if _manifest_unreadable(exc):  # the CLI's state line and exit 65, no stack (B13 round 19 W41)
                 log.debug("cycle %d: the manifest cannot be read", self.run_id, exc_info=True)
                 try:  # best effort: the same file may refuse these too; the runs row then stays running
@@ -2947,7 +2950,9 @@ class _Cycle:
             self.findings.append(
                 LintFinding("CYCLE", "-", f"cycle failed: {_one_line(str(exc) or repr(exc))}")
             )
-            self._cycle_failed = commit_sha is None  # its one record, never read from the finding (C3416)
+            # its one record, never read from the finding (C3416), and apart from the landed sha: a raise
+            # after the commit landed is both (B13 round 49 C3614 with C3642, ruling 239)
+            self._cycle_failed = True
             status = "failed"
             blocked = True
         if status == "ok" and any(a.failed or a.auth_required for a in self.accs.values()):
@@ -5164,6 +5169,7 @@ class _Cycle:
         subject = gitops.commit_subject([*self._commit_view, *uncounted], source_ids)
         sha = gitops.commit_cycle(self.repo, subject, body, accounted=accounted)
         if sha is not None:
+            self._landed_sha = sha  # before any step below can raise (B13 round 49 C3642)
             self._commit_holds_mirror = _commit_holds_mirror(self.repo, sha)
             tree = gitops.head_tree_sha(self.repo)
             if tree is not None:
