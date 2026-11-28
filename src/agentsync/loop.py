@@ -109,7 +109,7 @@ from agentsync.manifest import Manifest, ManifestBusyError, ManifestNotCurrentEr
 from agentsync.model import CycleReport, LintFinding, PassKind, RowState, SourceKind, Verdict
 from agentsync.ops import launchd
 from agentsync.paths import DocsLayout, docs_repo_state, env_log_path, expand, same_folder
-from agentsync.publish import _display_path
+from agentsync.publish import _display_path, land_gate_block_heading
 from agentsync.text import plural
 
 _log = logging.getLogger(__name__)
@@ -269,12 +269,24 @@ def _pages(group: lints.FixGroup) -> str:
     return plural(group.pages, "hand-edited page" if group.owner == lints.CHECKOUT_OWNER else "page")
 
 
-def last_land_gate_step(config: Config, block: LandGateBlock) -> str:
+def last_land_gate_step(config: Config, block: LandGateBlock, *, last_run: int | None = None) -> str:
     """The fix of status's ``last_run.land_gate`` FAIL: :func:`land_gate_step`'s words for the last sync's
     commit, from the block the cycle kept (``cycle.LAND_GATE_BLOCK_META``), its BLOCKING lines under ``## Lint
     findings`` in the docs repo's STATE.md, since status prints none (B13 round 48 C3531 with C3457, ruling
     223: status after a blocked sync gave the loop's step and exited 0)."""
     state = _shown(expand(config.docs_repo) / _STATE_MD)
+    if last_run is not None and last_run != block.run:  # a later run raised before its gate (C3640)
+        heading = land_gate_block_heading(block.run)
+        held = _land_gate_held(
+            block.named(),
+            block.count,
+            where=f"under ## {heading} in {state}",
+            whose=f"run {block.run}'s",
+            fixable=block.fixable,
+            total=block.count,
+        )
+        later = f"its BLOCKING CYCLE line is {LINT_FINDINGS_BELOW} in {state}"
+        return f"a later sync failed before the gate ({later}); {held.text}"
     return _land_gate_held(
         block.named(),
         block.count,

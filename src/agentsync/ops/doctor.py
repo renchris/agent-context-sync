@@ -4239,13 +4239,16 @@ def land_gate_held_detail(block: LandGateBlock) -> str:
 
 def _check_last_run_land_gate(config: Config) -> list[CheckResult]:
     """A [FAIL] while the block the cycle kept stands (``cycle.LAND_GATE_BLOCK_META``: written by a sync the
-    land gate blocked, deleted by the next whose gate passes or is skipped on a clean tree), its fix
+    land gate blocked, deleted the moment a later sync's gate passes or is skipped on a clean tree, even if
+    that sync's commit then raises; a sync that raises before its gate leaves it), its fix
     ``loop.last_land_gate_step``, the blocked sync's own step for the last sync's commit with its BLOCKING
     lines under ``## Lint findings`` in STATE.md: status after such a sync gave the loop's step and exited 0
-    (B13 round 48 C3531 with C3457, ruling 223). Not install-blocking (``cli._blocks_install``): its fix
-    ends in a sync. [ok] with no block or no manifest; nothing when the manifest cannot be read (the
-    manifest checks report that), and under ``manifest.read_only_reads`` an older-schema or busy manifest
-    gives an [info] line with the read note, never [ok] (B13 round 32 C642)."""
+    (B13 round 48 C3531 with C3457, ruling 223). When a later sync failed before its gate, the newest run is
+    not the blocked one, and the fix says so first and names ``run <N>'s`` commit and STATE.md's ``## Land
+    gate block (run <N>)``, never lines that are gone (B13 round 49 C3640, ruling 239). Not install-blocking
+    (``cli._blocks_install``): its fix ends in a sync. [ok] with no block or no manifest; nothing when the
+    manifest cannot be read (the manifest checks report that), and under ``manifest.read_only_reads`` an
+    older-schema or busy manifest gives an [info] line with the read note, never [ok] (B13 round 32 C642)."""
     name = "last_run.land_gate"
     db = config.state_paths.db
     try:
@@ -4253,13 +4256,16 @@ def _check_last_run_land_gate(config: Config) -> list[CheckResult]:
             return [_ok(name, LAND_GATE_CLEAR)]
         with Manifest(db) as manifest:
             block = LandGateBlock.from_meta(manifest.get_meta(LAND_GATE_BLOCK_META))
+            newest = manifest.last_runs(1) if block is not None else []
     except (ManifestNotCurrentError, ManifestBusyError) as exc:  # under manifest.read_only_reads (C560)
         return [_bad(name, read_note(exc), Severity.INFO)]
     except (OSError, sqlite3.Error, AgentSyncError):
         return []
     if block is None:
         return [_ok(name, LAND_GATE_CLEAR)]
-    return [_bad(name, land_gate_held_detail(block), Severity.ERROR, fix=last_land_gate_step(config, block))]
+    last_run = newest[0][0] if newest else None
+    fix = last_land_gate_step(config, block, last_run=last_run)
+    return [_bad(name, land_gate_held_detail(block), Severity.ERROR, fix=fix)]
 
 
 def _vanished_add_backs(config: Config, manifest: Manifest, vanished: Collection[str]) -> list[Path]:

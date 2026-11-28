@@ -814,6 +814,78 @@ def test_two_unreadable_pages_take_one_chmod_and_the_next_sync_lands_c3713(
     assert re.search(r" · commit [0-9a-f]{12} · ", capsys.readouterr().out)
 
 
+def test_a_run_that_fails_before_the_gate_keeps_the_blocked_runs_lines_and_says_so_c3640(
+    initialised: Config,
+    local_source_dir: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """B13 round 49 C3640, ruling 239 (makes worse True for clearing the record later): after a blocked run, a
+    run that raised before its gate left the record, and status's fix still said ``the last sync's commit``
+    with its BLOCKING lines under ``## Lint findings``, which by then held only the new run's CYCLE line. The
+    record stays; STATE.md shows the blocked run's lines under ``## Land gate block (run N)``, and status's
+    fix says first that a later sync failed before the gate, then ``run N's`` commit and that section. A run
+    whose gate passes still clears it, even when its commit then fails."""
+    cfg = str(initialised.config_path)
+    assert cli.main(["sync", "--once", "--config", cfg]) == cli.EXIT_OK
+    repo = initialised.docs_repo
+    pages = _pages(initialised)[:2]
+    for page in pages:
+        page.write_text(page.read_text(encoding="utf-8") + "hand edit\n", encoding="utf-8")
+    capsys.readouterr()
+    assert cli.main(["sync", "--config", cfg]) == cli.EXIT_FAILED
+    out = capsys.readouterr().out.splitlines()
+    blocked = re.match(r"run (\d+) · ", next(x for x in out if x.startswith("run ")))
+    assert blocked is not None, out
+    run = blocked[1]
+    [first_next] = [x for x in out if x.startswith(loop.NEXT_PREFIX)]
+    state_md = repo / "_sync" / "STATE.md"
+    blocking = [
+        ln for ln in state_md.read_text(encoding="utf-8").splitlines() if ln.startswith("- BLOCKING ")
+    ]
+    assert len(blocking) == 2, blocking
+
+    def broken(_self: object) -> None:
+        raise RuntimeError("the Contoso share went away")
+
+    with monkeypatch.context() as mp:
+        mp.setattr(cycle_mod._Cycle, "_put_back_deleted_pages", broken)
+        assert cli.main(["sync", "--config", cfg]) == cli.EXIT_FAILED
+    capsys.readouterr()
+    text = state_md.read_text(encoding="utf-8").splitlines()
+    heading = f"## Land gate block (run {run})"
+    at = text.index(heading)
+    assert text[at + 2 : at + 4] == blocking, text
+    assert "- BLOCKING CYCLE `-`: `cycle failed: the Contoso share went away`" in text, text
+    rc, lines = _status(cfg, capsys)
+    assert rc == cli.EXIT_FAILED
+    [fail] = [ln for ln in lines if ln.startswith("[FAIL] last_run.land_gate ")]
+    shown = "~/" + state_md.relative_to(Path.home()).as_posix()
+    assert fail.split(" (fix: ", 1)[1] == (
+        "a later sync failed before the gate (its BLOCKING CYCLE line is under ## Lint findings in "
+        f"{shown}); "
+        + first_next.removeprefix(loop.NEXT_PREFIX)
+        .replace("this sync's commit", f"run {run}'s commit")
+        .replace("the BLOCKING lines above", f"the BLOCKING lines under {heading} in {shown}")
+        + ")"
+    ), fail
+    # the gate passes on the next run and its commit fails: the record is gone, and so is the section
+    subprocess.run(["git", "-C", str(repo), "checkout", "--", *(str(p) for p in pages)], check=True)
+    (local_source_dir / "projects" / "sample.txt").write_text("changed before a failed commit\n")
+
+    def locked(*_a: object, **_k: object) -> None:
+        raise GitError(["commit"], 128, "fatal: database is locked")
+
+    monkeypatch.setattr(gitops, "commit_cycle", locked)
+    assert cli.main(["sync", "--config", cfg]) == cli.EXIT_FAILED
+    capsys.readouterr()
+    with manifest_mod.Manifest(initialised.state_paths.db) as manifest:
+        assert manifest.get_meta(cycle_mod.LAND_GATE_BLOCK_META) is None
+    assert "## Land gate block" not in state_md.read_text(encoding="utf-8")
+    _, lines = _status(cfg, capsys)
+    assert not [ln for ln in lines if ln.startswith("[FAIL] last_run.land_gate ")], lines
+
+
 def test_a_commit_with_no_mirror_change_says_what_its_zero_counts(capsys: pytest.CaptureFixture[str]) -> None:
     """``N change(s)`` counts the mirror pages sources changed. A commit beside 0 holds other docs-repo files
     (a baseline flip in INDEX.md, the agent's _eval drafts), and the header says so; with no commit it reads

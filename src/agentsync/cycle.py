@@ -192,6 +192,7 @@ from agentsync.publish import (
     ARCHIVE_DIR,
     DELETED_UPSTREAM,
     STUB_RENDER,
+    KeptBlock,
     PlannedPage,
     Publisher,
     SourceStatus,
@@ -205,6 +206,7 @@ from agentsync.publish import (
     source_still_exists,
     superseded_page,
 )
+from agentsync.publish import _one_line as _state_line  # STATE.md's bound for a quoted line
 from agentsync.text import plural, run_span
 
 log = logging.getLogger(__name__)
@@ -383,12 +385,14 @@ still names the staging or home folder, had it folded in place, row and page (``
 B13 round 32 C660): on a Mac whose re-read and escaped-fold keys were already written, nothing else reads
 them."""
 LAND_GATE_BLOCK_META = "land_gate_block"
-"""A JSON object ``{"run", "count", "code", "path", "message", "command"}``: the last run the land gate
-blocked, its blocking count and its first blocking finding in the report's order (:class:`LandGateBlock`; the
-order B13 round 49 C3643, the command C3612, ruling 239; a row an older build wrote has no ``command``).
-Written by the cycle the gate blocks, deleted by the next one whose gate passes or is skipped on a clean tree;
-a cycle that raises leaves it as it is and never writes it. Status's ``last_run.land_gate`` check FAILs while
-it stands (B13 round 48 C3531 with C3457, ruling 223)."""
+"""A JSON object ``{"run", "count", "code", "path", "message", "command", "findings", "fixable"}``: the last
+run the land gate blocked, its blocking count, its first blocking finding in the report's order and every one
+of them, bounded (:class:`LandGateBlock`; B13 round 49 C3643, C3612 and C3713, ruling 239; a row an older
+build wrote has only the first). Written by the cycle the gate blocks; deleted the moment a later cycle's gate
+passes or is skipped on a clean tree, even if its commit or a later step then raises. A cycle that raises
+before its gate leaves it as it is, and STATE.md then shows its findings under ``## Land gate block (run N)``
+(B13 round 49 C3640). Status's ``last_run.land_gate`` check FAILs while it stands (B13 round 48 C3531 with
+C3457, ruling 223)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -424,7 +428,7 @@ class LandGateBlock:
         gate = [f for f in blocking if f.code != "CYCLE"] or blocking
         first = blocking[0]
         kept = tuple(
-            LintFinding(f.code, f.path, _one_line(f.message), command=f.command)
+            LintFinding(f.code, f.path, _state_line(f.message), command=f.command)
             for f in gate[:LAND_GATE_KEPT]
         )
         fixable = all(f.command is not None for f in gate)
@@ -4337,6 +4341,21 @@ class _Cycle:
     def _blocking_count(self) -> int:
         return sum(1 for f in self.findings if f.blocking)
 
+    def _kept_land_gate_block(self, report: CycleReport) -> KeptBlock | None:
+        """An earlier run's block that still stands when this run was not blocked by the gate: it raised
+        before its gate, so STATE.md shows that run's BLOCKING lines apart from its own (B13 round 49 C3640,
+        ruling 239: status pointed at ``## Lint findings``, which by then held only this run's CYCLE line).
+        None when this run was blocked (its own lines are the findings) or nothing is kept; an unreadable row
+        is none."""
+        if report.land_gate_blocked:
+            return None
+        try:
+            block = LandGateBlock.from_meta(self.manifest.get_meta(LAND_GATE_BLOCK_META))
+        except Exception:  # STATE.md is best effort: never a second error over the cycle's own
+            log.debug("cycle %d: the kept land gate block cannot be read", self.run_id, exc_info=True)
+            return None
+        return None if block is None else KeptBlock(block.run, block.count, block.named())
+
     def _ordered_findings(self) -> list[LintFinding]:
         """This run's findings in the report's order, blocking ones first, then by code and path: the one
         order :meth:`_report` and :meth:`_keep_land_gate_block` read, so the finding status names is the one
@@ -4618,7 +4637,10 @@ class _Cycle:
         self.manifest.finish_run(self.run_id, status=status, commit_sha=report.commit_sha, counts=counts)
         try:
             self.publisher.write_state(
-                report, self._statuses(self.config.sources), carried=self._carried_state(report)
+                report,
+                self._statuses(self.config.sources),
+                carried=self._carried_state(report),
+                kept_block=self._kept_land_gate_block(report),
             )
             self._append_state(self._state_extras())
         except (OSError, AgentSyncError) as exc:

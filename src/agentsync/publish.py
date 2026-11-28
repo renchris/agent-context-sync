@@ -28,7 +28,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from agentsync import gitops, governance, policy, skill, slug
 from agentsync.config import Config, SourceConfig, live_inbox
@@ -463,6 +463,20 @@ def _one_line(text: str, limit: int = _REASON_MAX) -> str:
 
 def _tsv_field(text: str) -> str:
     return "".join(c for c in " ".join(text.replace("\t", " ").split()) if c.isprintable())
+
+
+class KeptBlock(NamedTuple):
+    """An earlier run's land gate block as STATE.md shows it (``cycle.LandGateBlock``): the run, its blocking
+    count and the findings it kept (B13 round 49 C3640, ruling 239)."""
+
+    run: int
+    blocking: int
+    findings: tuple[LintFinding, ...]
+
+
+def land_gate_block_heading(run: int) -> str:
+    """STATE.md's heading over an earlier run's kept land gate block (B13 round 49 C3640, ruling 239)."""
+    return f"Land gate block (run {run})"
 
 
 def _quoted(text: str, limit: int = _REASON_MAX) -> str:
@@ -2523,8 +2537,14 @@ class Publisher:
         statuses: Sequence[SourceStatus],
         *,
         carried: Mapping[str, CarriedLines] | None = None,
+        kept_block: KeptBlock | None = None,
     ) -> None:
         """Write the gitignored ``_sync/STATE.md`` (read-side contract fields of design 4.6), every cycle.
+
+        ``kept_block``: an earlier run's land gate block that still stands after this run, which was not
+        blocked by the gate (it raised before its gate): its BLOCKING lines under ``## Land gate block (run
+        N)`` (:func:`land_gate_block_heading`), quoted as ``## Lint findings`` quotes them, since status's fix
+        points there (B13 round 49 C3640, ruling 239).
 
         ``carried``: for a source this run did not select, the alarm and error lines of the last run that did,
         shown as ``alarm (run N):`` and ``error (run N):`` after any line this run has about it (B13 round 7
@@ -2645,6 +2665,14 @@ class Publisher:
             for f in sorted(report.lint_findings, key=lambda f: (not f.blocking, f.code, f.path)):
                 tag = "BLOCKING" if f.blocking else "warning"
                 lines.append(f"- {tag} {f.code} {_quoted(f.path, 200)}: {_quoted(f.message)}")
+        if kept_block is not None and kept_block.findings:
+            lines += ["", f"## {land_gate_block_heading(kept_block.run)}", ""]
+            lines += [
+                f"- BLOCKING {f.code} {_quoted(f.path, 200)}: {_quoted(f.message)}"
+                for f in kept_block.findings
+            ]
+            if kept_block.blocking > len(kept_block.findings):
+                lines.append(f"- and {kept_block.blocking - len(kept_block.findings)} more")
         self._write_text("_sync/STATE.md", "\n".join(lines) + "\n")
 
     def write_state_snapshot(self, statuses: Sequence[SourceStatus]) -> None:
