@@ -1042,6 +1042,7 @@ class SourceReport:
     new: int = 0  # 2026-10-16 (§16.102 N39): of the changed files, those new this run (``changed=N (K new)``)
     converter_waiting: int = 0  # 2026-10-19 (§16.138 V13): files whose converter could not start, never in converted
     credential_stubbed: int = 0  # 2026-10-26 (§16.200 C145): of ``unreadable``, pages the secret scan stubbed
+    unopened: int = 0  # 2026-11-28 (§16.303 C3721): files whose fetch raised, each with its error line, no page
 
 class CarriedLines(NamedTuple):  # 2026-10-13 (§16.68 H73): an unselected source's lines in STATE.md
     run_id: int  # the last run that selected the source
@@ -1808,9 +1809,14 @@ class Manifest:
     ) -> None:
         """Upsert the ``run_sources`` row for one source in one run."""
 
+    def record_source_errors(self, run_id: int, source_id: str, errors: int) -> None:
+        """Put the files of ``source_id`` this run could not open into its ``run_sources`` row's ``counts_json``
+        as ``error``, once its items are done (2026-11-28, §16.303 C3721)."""
+
     def last_source_pass(self, source_id: str) -> SourcePass | None:
         """The newest ``run_sources`` row for ``source_id`` (NamedTuple: pass_kind, enumeration_complete,
-        skipped_reason, error); None when no run has recorded it. Added 2026-10-04 for ``loop`` (KISS K01)."""
+        skipped_reason, error, and since 2026-11-28 unopened, its ``counts_json`` ``error``: §16.303 C3721);
+        None when no run has recorded it. Added 2026-10-04 for ``loop`` (KISS K01)."""
 
     def finish_run(
         self, run_id: int, *, status: str, commit_sha: str | None, counts: Mapping[str, int]
@@ -11785,6 +11791,9 @@ number even on the pass that wrote the stubs. The
 report's Overlapping-sources part still prints their sum as `stubs N` (§16.28). Why: a field report's status
 said `quarantined 11` beside a Quarantine part with 0 quarantined and 11 refused. Tests: `tests/test_cli.py`
 (the status line), `tests/test_publish.py` (STATE.md, its contract line, the snapshot).
+Amended 2026-11-28, §16.303 C3721: the contract adds a line for an `error:` line that names a file (no current page:
+unreadable this run, not absent), and status's source line ends ` · errors N (last sync; details: STATE.md)` when the
+last sync could not open N of its files.
 
 #### N36: the purge headline spells its cache count (`agentsync.cli`)
 Amended 2026-10-17, §16.111 Q39, Q44: a known count beside a line the agent
@@ -49222,6 +49231,8 @@ add the held clause after their re-run, before `$kept`, the exit-0 clause order 
 **A first sync that exits 0 shows each file it could not read** (C3537). show_first_sync prints the sync's per-item
 `error:` lines under the step's label after the converted line, which SYNC_SUMMARY_RE and install.log's note still
 read. Test: `tests/test_install_oneshot.py::test_a_first_sync_that_exits_0_shows_each_file_it_could_not_read_c3537`.
+Amended 2026-11-28, §16.303 C3721: the converted line those `error:` lines follow now ends with the count round 48
+call 14 deferred, `; N file(s) could not be opened (...)`, which SYNC_SUMMARY_RE and install.log's note do not read.
 
 **The shell halves of ruling 217's report cuts** (C3405, C3406 and C3402, lane RA's Python halves in §16.295). C3405:
 seprun's run, fuzzy()'s word split, the pairs' sort key, the og and verb keys, agent_protect's rx, agent_words_name,
@@ -50835,6 +50846,30 @@ cycle and read by nothing: the run line's page count is one count by C3445, and 
 contradict that. It is deleted with its `_carried_failed` writer, its §15 stub line a dated SUPERSEDED comment;
 `carried_failed_runs` stays, read by the commit body and the run line. Test:
 `test_cycle_report_keeps_the_failed_runs_and_no_failed_pages_field_c3615`.
+
+**A file the sync could not open is counted on the sync line, in status and in the Summary** (C3721; the round 49
+rulings' clusters paragraph; reopens round 48 call 14's deferral of C3537's optional totals count; amends §16.39
+N23 and §16.296 C3537). A file whose
+fetch raised (a Contoso file at mode 000: `MaterialiseError ... read failed: Permission denied`) has an `error:` line
+and no page, but no count named it: the sync exited 0, its totals line counted unreadable, failed and refused files
+only, status's source line had no error field, the run's `run_sources.counts_json` kept no error, and the Summary's
+first-sync line rebuilt only the converted count and its split, so it read `outcome: fully one command`. The cycle
+now keeps `_SourceAcc.unopened_ids` (the fetch's per-item failure branch only; a vanished file and a failed
+conversion, already the split's `failed`, are not in it), counted while still ERROR, as `SourceReport.unopened`.
+`cli._print_report` ends the totals line, after every clause a reader keys on and with none of their words, with
+`; N file(s) could not be opened (its error line names it)` (`their error lines name them` for more), so
+SYNC_SUMMARY_RE, install.sh's awk (its note still `converted-N-deferred-M`) and `_CONVERTED_LINE_RE` read the line
+as before. `_Cycle._after` writes the count into the source's `run_sources` row as `counts_json` `error`
+(`Manifest.record_source_errors`; the row is written at the scan, before any fetch; 0 only over an `error` the row
+holds), `Manifest.last_source_pass` returns it as `SourcePass.unopened`, and status's source line ends
+` · errors N (last sync; details: STATE.md)` when N > 0. setup_report reads the clause (`_UNOPENED_RE`,
+`_Facts.first_sync_unopened`) and the Summary's first-sync line adds `; N not opened: its error line is in
+install.out` (`their error lines are`), its tag naming `the not-opened count: install.out`. STATE.md's read-side
+contract adds `` An `error:` line under a source that names a file → that file has no current page: unreadable this
+run, not absent (a later sync tries it again).`` No WAITING ON YOU line names the file (the verifier's part 4: a
+transient lock is retried by the next sync). The prompt's half (show such a line to the person, who owns it; open,
+chmod or move nothing) is lane D's v46. Test:
+`tests/test_setup_report.py::test_a_file_the_sync_could_not_open_is_counted_on_the_sync_line_in_status_and_the_summary_c3721`.
 
 ### 16.304 Round 49: the converters: every part of a message reaches its page as text or as an Attachments row, no control character in any field, a page published before C3532 and C3533 read again once (eml's emitter 1.1.6), and the speech seed on its own clock (2026-11-28, wave B13 round 49 lane E)
 
