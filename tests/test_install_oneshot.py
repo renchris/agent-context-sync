@@ -7422,6 +7422,148 @@ def test_both_logs_resolve_as_paths_env_log_path_does_c3468(
         assert not list(work.iterdir()), (var, list(work.iterdir()))
 
 
+def _no_process_names(home: Path) -> list[str]:
+    """Every process whose command line names ``home``: none may be left once a run ends (C3700)."""
+    ps = subprocess.run(["/bin/ps", "-ax", "-o", "command="], capture_output=True, text=True, check=False)
+    return [ln for ln in ps.stdout.splitlines() if str(home) in ln and "/bin/ps" not in ln]
+
+
+def test_the_shell_report_reads_no_refused_log_and_names_each_one_not_read_c3635_c3603_c3706(
+    env: dict[str, str], tmp_path: Path
+) -> None:
+    """B13 round 49 ruling 240 (C3635 with C3603 and C3706; data integrity): a `~name` AGENTSYNC_SETUP_LOG
+    or AGENTSYNC_FRICTION_LOG is refused by every writer, yet the shell report's readers tested the value as a
+    path relative to the working folder, so a `./~kestrel/...` file someone else left there filled its
+    Installer section, Recent errors, outcome and issue link, the Summary called it `no install log (no
+    install run on this Mac)`, and tighten_setup_modes changed that file's mode. The readers go through
+    setup_log_read and friction_read_path now: nothing of either file reaches the shell report, each log is
+    named not read in setup_report._env_log_refusal's words, as the agentsync report names it, and the files'
+    bytes and modes are left as they were."""
+    work = tmp_path / "work"
+    planted = work / "~kestrel" / "setup"
+    planted.mkdir(parents=True)
+    log = planted / "install.log"
+    log.write_text(
+        "2026-11-28T00:00:00Z run=20261128T000000Z-41 start install.sh args=--list-folders\n"
+        "2026-11-28T00:00:01Z run=20261128T000000Z-41 step=sync result=failed rc=4 note=Marker-Wombat\n"
+        "2026-11-28T00:00:02Z run=20261128T000000Z-41 end rc=4 seconds=2\n",
+        encoding="utf-8",
+    )
+    friction = planted / "friction.md"
+    friction.write_text(
+        "Attempt: 2026-11-28T00:00:00Z\nPrompt: v45\nAgent: Marker-Agent\n"
+        "2026-11-28T00:00:03Z | step 2 | error | Marker-Wombat failed | -\n",
+        encoding="utf-8",
+    )
+    for f in (log, friction):
+        f.chmod(0o644)
+    before = {f: f.read_bytes() for f in (log, friction)}
+    refused = {
+        "AGENTSYNC_SETUP_LOG": "~kestrel/setup/install.log",
+        "AGENTSYNC_FRICTION_LOG": "~kestrel/setup/friction.md",
+    }
+    cp = subprocess.run(
+        [BASH32, str(INSTALL_SH), "--report-only"],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=120,
+        env={**env, **refused},
+        cwd=work,
+        stdin=subprocess.DEVNULL,
+    )
+    assert cp.returncode == 0 and "shell fallback" in cp.stdout, cp.stdout + cp.stderr
+    text = report_path(env).read_text(encoding="utf-8")
+    assert not [ln for ln in text.splitlines() if "Marker" in ln or "exit 4" in ln], text
+    why = "names another account's home; export it as an absolute path (not read)"
+    assert f"the install log was not read: $AGENTSYNC_SETUP_LOG {why}" in text, text
+    assert f"Install log not read: $AGENTSYNC_SETUP_LOG {why}." in text.splitlines(), text
+    assert f"$AGENTSYNC_FRICTION_LOG {why}" in text and "no install run on this Mac" not in text, text
+    assert setup_report._env_log_refusal("AGENTSYNC_SETUP_LOG") == f"$AGENTSYNC_SETUP_LOG {why}"
+    assert {f: f.read_bytes() for f in (log, friction)} == before
+    assert {f: f.stat().st_mode & 0o777 for f in (log, friction)} == {log: 0o644, friction: 0o644}
+    assert sorted(p.name for p in work.rglob("*")) == ["friction.md", "install.log", "setup", "~kestrel"]
+    listed = subprocess.run(
+        [BASH32, str(INSTALL_SH), "--list-folders"],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=120,
+        env={**env, **refused},
+        cwd=work,
+        stdin=subprocess.DEVNULL,
+    )
+    assert listed.returncode in (0, 3), listed.stdout + listed.stderr
+    assert {f: f.read_bytes() for f in (log, friction)} == before
+    assert {f: f.stat().st_mode & 0o777 for f in (log, friction)} == {log: 0o644, friction: 0o644}
+
+
+@pytest.mark.parametrize("case", ["setup-log", "install-out", "run", "log-start", "log", "dev-null"])
+def test_no_writer_or_reader_of_a_log_waits_on_a_fifo_c3700_c3610_c3667(
+    env: dict[str, str], tmp_path: Path, case: str
+) -> None:
+    """B13 round 49 ruling 240 (turn C3700 with C3610 and C3667): a FIFO at AGENTSYNC_SETUP_LOG hung the
+    shell report (awk's getline in strip_run_pids and stopped_run_labels) and left its processes running, a
+    FIFO install.out beside a regular install.log hung fallback_next_line, and a FIFO at either log hung a
+    real run's first log line, finish_setup_log's append and --log-start's or --log's friction_append. Each
+    returns in bounded time now, under a 20 s limit with no process left naming the home: the readers read
+    only a regular file and the Installer heading and section say `not a regular file (not read)`
+    (install_log.NOT_A_REGULAR_FILE), the writers skip only a FIFO (so /dev/null still takes an append), and
+    --log-start and --log say the friction log was not written, exit 1 kept."""
+    home = Path(env["HOME"])
+    setup = home / "agent-context" / "setup"
+    setup.mkdir(parents=True)
+    fifo = tmp_path / "fifo"
+    os.mkfifo(fifo)
+    run = env
+    args: tuple[str, ...] = ("--report-only",)
+    if case == "setup-log":
+        run = {**env, "AGENTSYNC_SETUP_LOG": str(fifo)}
+    elif case == "install-out":
+        (setup / "install.log").write_text(
+            "2026-11-28T00:00:00Z run=20261128T000000Z-41 start install.sh args=--source-local x\n"
+            "2026-11-28T00:00:01Z run=20261128T000000Z-41 step=uv seconds=0 rc=2 result=failed note=x\n"
+            "2026-11-28T00:00:02Z run=20261128T000000Z-41 end rc=2 seconds=2\n",
+            encoding="utf-8",
+        )
+        os.mkfifo(setup / "install.out")
+    elif case == "run":
+        run = {**env, "AGENTSYNC_SETUP_LOG": str(fifo)}
+        args = ("--source-local", str(tmp_path / "not-there"))
+    elif case in ("log-start", "log", "dev-null"):
+        run = {**env, "AGENTSYNC_FRICTION_LOG": "/dev/null" if case == "dev-null" else str(fifo)}
+        args = (
+            ("--log", "2", "question", "which folder", "-")
+            if case != "log-start"
+            else ("--log-start", started("Claude Code, claude-opus-5-5"))
+        )
+    cp = install_sh(run, *args, timeout=20, exact=True)
+    assert not _no_process_names(home), _no_process_names(home)
+    if case in ("setup-log", "install-out"):
+        assert cp.returncode == 0, cp.stdout + cp.stderr
+        text = report_path(env).read_text(encoding="utf-8")
+        said = (
+            "the install log is not a regular file (not read)"
+            if case == "setup-log"
+            else "No NEXT line of that run in install.out."
+        )
+        assert said in text, text
+        if case == "setup-log":
+            assert ": not a regular file (not read)." in text and "no install run on this Mac" not in text, (
+                text
+            )
+    elif case == "run":
+        assert cp.returncode == 2 and "--source-local is not an existing folder" in cp.stderr, cp.stderr
+    elif case == "dev-null":
+        assert cp.returncode == 0, cp.stdout + cp.stderr
+    else:
+        assert cp.returncode == 1, cp.stdout + cp.stderr
+        assert cp.stderr.splitlines() == [
+            f"error: the friction log {fifo} is not a regular file, so nothing was written; go on to step 3's"
+            " report"
+        ], cp.stderr
+
+
 def test_bring_back_does_not_count_the_report_of_a_stopped_copy(env: dict[str, str]) -> None:
     """An attempt ``--log-start`` stopped (a copy of the prompt that is not this installer's) closes itself,
     and its report's NEXT says not to bring it back. So its end line is no report that took the patch."""
@@ -21009,12 +21151,21 @@ def test_a_stopped_copy_rendered_by_an_older_agentsync_numbers_runs_started_in_o
     assert f"- install.sh · step 2 · run {st} exited 1; the same command was run again and ended 0" in lines
 
 
+def _shell_one_liner(name: str) -> str:
+    """install.sh's one-line function ``name`` (``name() { ...; }``), its trailing comment kept."""
+    [line] = re.findall(rf"(?m)^{name}\(\) \{{ .*; \}}(?: #[^\n]*)?$", INSTALL_SH.read_text(encoding="utf-8"))
+    return line
+
+
 def _stopped_run_labels(tmp_path: Path, log: list[str], report: str) -> str:
     """install.sh's ``stopped_run_labels`` run alone under /bin/bash on ``report``, with ``log`` as
-    install.log (and no install.out)."""
+    install.log (and no install.out). With the two readers it calls since B13 round 49 ruling 240 (C3700:
+    only a setup log setup_log_read accepts is read), else it reads no log and labels nothing."""
     (tmp_path / "install.log").write_text("\n".join(log) + "\n")
+    readers = "\n".join(_shell_one_liner(name) for name in ("log_refused", "setup_log_read"))
+    body = f"{readers}\n{_shell_function('stopped_run_labels')}"
     cp = _bash_run(
-        [BASH32, "-c", f"set -euo pipefail\n{_shell_function('stopped_run_labels')}\nstopped_run_labels"],
+        [BASH32, "-c", f"set -euo pipefail\n{body}\nstopped_run_labels"],
         input=report,
         capture_output=True,
         text=True,

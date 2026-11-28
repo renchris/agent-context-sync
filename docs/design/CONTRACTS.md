@@ -51292,6 +51292,25 @@ cannot load or rows that do not line up accept the folders as before. The held c
 cut rows keep their words (C3626 over its rewording; ruling 221 stands). Test:
 `tests/test_install_list.py::test_a_folder_inside_a_held_one_is_refused_by_its_plain_path_c3664_c3683`.
 
+**The shell report reads only the logs the agentsync report reads, and no log waits on a FIFO** (C3635 with C3603 and
+C3706, turn C3700 with C3610 and C3667; ruling 240). `setup_log_read` (never a refused `~name` log, only a regular
+file) and `friction_read_path` gate every reader that prints a fact or decides from either log: last_install_run,
+prior_signal_first_sync, install_run_label, attempt_ran_no_install, attempt_run_simulated, older_report_facts,
+step1_stop_facts, step1_cmd_stop_facts, the Installer section, Recent errors, fallback_next_line and its install.out
+read, the friction readers, sync-stops.log beside the setup log and the proxy-hosts read beside the friction log. A
+refused log reads `Install log not read: $AGENTSYNC_SETUP_LOG names another account's home; export it as an
+absolute path (not read).`, the Summary's install.sh line `the install log was not read: ...` and the friction
+section `Could not read the friction log at <path>: $AGENTSYNC_FRICTION_LOG ...`, in setup_report._env_log_refusal's
+words; a FIFO or folder reads `Install log at <path>: not a regular file (not read).` and `the install log is not
+a regular file (not read)` (install_log.NOT_A_REGULAR_FILE). tighten_setup_modes skips a refused entry.
+redaction_pairs' cut-only reads stay ungated, as setup_report's C3436 keeps its own (makes worse True for gating
+the redactor). strip_run_pids and stopped_run_labels read only a regular file; log_at and finish_setup_log skip a
+FIFO silently and friction_append returns 1 with `error: the friction log <path> is not a regular file, so nothing
+was written; go on to step 3's report`, exit 1 kept, while /dev/null still takes an append (makes worse True for
+guarding the writers alone). Tests:
+`tests/test_install_oneshot.py::test_the_shell_report_reads_no_refused_log_and_names_each_one_not_read_c3635_c3603_c3706`,
+`::test_no_writer_or_reader_of_a_log_waits_on_a_fifo_c3700_c3610_c3667`.
+
 
 ### 16.303 Round 49: a mirror page put back from the copy the run owns, a blocked or failed run stored whole with every finding and its command, git's own error, the person's entries answered in one set of words, and a cache serve counted only across runs (2026-11-28, wave B13 round 49 lane B)
 

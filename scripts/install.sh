@@ -523,6 +523,22 @@ env_log_path() { # VALUE DEFAULT
 	printf '%s' "$v"
 }
 log_refused() { case "$1" in \~*) return 0 ;; esac; return 1; } # PATH: a ~name value env_log_path kept as written
+# B13 round 49 ruling 240 (C3635 with C3603 and C3706; C3700 with C3610 and C3667): the shell report reads only the
+# logs the agentsync report reads. setup_log_read is true for a setup log it reads, never a refused ~name one (the
+# writers write none, so `./~name/...` under the working folder is someone else's file) and only a regular file
+# (a FIFO blocked every reader); friction_read_path prints the friction log's path on the same rule, else
+# nothing. Every reader that prints a fact or decides from either log goes through them, sync-stops.log beside
+# the setup log, the proxy-hosts read beside the friction log and the install.out excerpt included; redaction_pairs'
+# cut-only reads stay ungated, as setup_report's C3436 keeps its own (makes worse True for gating them: a folder
+# named only in such a log printed whole). A writer skips only a FIFO (`[ -p ]`), so /dev/null still takes one.
+setup_log_read() { ! log_refused "$SETUP_LOG" && [ -f "$SETUP_LOG" ]; }
+friction_read_path() {
+	local f
+	f="$(friction_file)"
+	if ! log_refused "$f" && [ -f "$f" ]; then printf '%s' "$f"; fi # 0 either way: callers run under set -e
+}
+LOG_REFUSED_WHY="names another account's home; export it as an absolute path (not read)" # setup_report._env_log_refusal
+NOT_A_REGULAR_FILE="not a regular file (not read)" # install_log.NOT_A_REGULAR_FILE
 friction_file() {
 	env_log_path "${AGENTSYNC_FRICTION_LOG:-}" "$HOME/agent-context/setup/friction.md"
 }
@@ -559,6 +575,13 @@ friction_append() {
 	local f d
 	f="$(friction_file)"
 	! log_refused "$f" || return 1 # never a folder named ~name below the current one (C3468)
+	# B13 round 49 ruling 240 (C3610, C3667): a FIFO there blocked the append forever; nothing is written and
+	# the run says why and where to go, exit 1 kept (FRICTION_NOT_FILE stops the caller's second line)
+	if [ -p "$f" ]; then
+		printf 'error: the friction log %s is not a regular file, so nothing was written; go on to step 3\047s report\n' "$f" >&2
+		FRICTION_NOT_FILE=1
+		return 1
+	fi
 	d="${f%/*}"
 	[ "$d" != "$f" ] || d="."
 	umask 077
@@ -1016,7 +1039,7 @@ friction_cmd() { # OPTION ARGS...: the friction-log options; their exit status
 		friction_close_attempt # the same idempotent close as --report-only, so the pair adds one end line
 		;;
 	esac
-	[ "$rc" -ne 1 ] || printf 'error: could not write the friction log %s\n' "$(friction_file)" >&2
+	[ "$rc" -ne 1 ] || [ "${FRICTION_NOT_FILE:-0}" -eq 1 ] || printf 'error: could not write the friction log %s\n' "$(friction_file)" >&2
 	[ "$op" = --log-end ] || record_proxy_hosts
 	return "$rc"
 }
@@ -1677,7 +1700,7 @@ F_IDS_SAID="The \`F<n>\` ids in the Summary and the Installer section are line n
 STEP1_ERROR_RE='^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z [|] step 1 [|] error [|]'
 friction_attempt_stopped() {
 	local f
-	f="$(friction_file)"
+	f="$(friction_read_path)"
 	[ -f "$f" ] || return 1
 	LC_ALL=C awk -v mark="| step 1 | error | $PROMPT_STOPPED " -v gap="$NEW_SESSION_GAP" -v s1="$STEP1_ERROR_RE" "$FRICTION_AWK"'
 		{ q = track($0) }
@@ -1698,7 +1721,7 @@ friction_attempt_stopped() {
 # session (B13 round 17 U33). An Attempt: line alone, or a stated line with no agent, opens none (G51).
 friction_close_attempt() {
 	local f
-	f="$(friction_file)"
+	f="$(friction_read_path)"
 	[ -f "$f" ] || return 0
 	LC_ALL=C awk -v gap="$NEW_SESSION_GAP" -v s1="$STEP1_ERROR_RE" "$FRICTION_AWK"'
 		{ q = track($0) }
@@ -2487,6 +2510,7 @@ tighten_setup_modes() {
 		chmod 700 "$SETUP_DIR"
 	fi
 	for f in "$SETUP_LOG" "$(friction_file)" "$INSTALL_OUT"; do
+		! log_refused "$f" || continue # B13 round 49 ruling 240 (C3635): never a refused ~name file's mode
 		if [ -f "$f" ] && [ ! -L "$f" ] && [ -O "$f" ]; then chmod 600 "$f"; fi
 	done
 }
@@ -2495,6 +2519,7 @@ log_at() { # STAMP TEXT...: one line "<stamp> run=<id> <text>"; nothing in a dry
 	shift
 	[ "$DRY_RUN" -eq 0 ] && [ "$REPORT_ONLY" -eq 0 ] || return 0
 	! log_refused "$SETUP_LOG" || return 0
+	[ ! -p "$SETUP_LOG" ] || return 0 # B13 round 49 ruling 240 (C3610, C3667): a FIFO would block the append
 	(
 		umask 077 # a created log directory (and ~/agent-context) is 0700, the log 0600
 		mkdir -p "$SETUP_DIR" && printf '%s run=%s %s\n' "$stamp" "$RUN_ID" "$*" >>"$SETUP_LOG"
@@ -2601,6 +2626,7 @@ step_end() { # RESULT [RC] [NOTE]: close the open step (done | skipped | failed)
 finish_setup_log() { # RC
 	[ -n "$REPORT_LINE" ] && [ "$DRY_RUN" -eq 0 ] && [ "$REPORT_ONLY" -eq 0 ] || return 0
 	! log_refused "$SETUP_LOG" || return 0
+	[ ! -p "$SETUP_LOG" ] || return 0 # B13 round 49 ruling 240 (C3610): a FIFO blocked every run after its report
 	(
 		umask 077
 		if [ -f "$SETUP_LOG" ] && [ ! -L "$SETUP_LOG" ] && [ "$(tail -n 1 "$SETUP_LOG")" = "$END_LINE" ]; then
@@ -5193,9 +5219,10 @@ redaction_pairs() {
 			# --log lines of the agent kept: after the LaunchAgent proxies, in the order of the Python report, so no
 			# shared number moves (B13 round 11 M29)
 			friction_proxy_hosts
-			f="$(friction_file)"
-			f="${f%/*}/proxy-hosts"
-			[ ! -f "$f" ] || LC_ALL=C sed -n 's/^\([A-Za-z0-9._-][A-Za-z0-9._-]*\)$/\1/p' "$f"
+			# none beside a refused or unread friction log, as setup_report._recorded_proxy_hosts (B13 round 49 C3603)
+			f="$(friction_read_path)"
+			[ -z "$f" ] || f="${f%/*}/proxy-hosts"
+			[ -z "$f" ] || [ ! -f "$f" ] || LC_ALL=C sed -n 's/^\([A-Za-z0-9._-][A-Za-z0-9._-]*\)$/\1/p' "$f"
 			# the hosts of the git remotes, after them, as the Python report registers them, so no number moves
 			# (B13 round 16 T88; no apostrophe in a comment here: bash 3.2 reads one as a quote inside this block),
 			# each URL as a rewrite base, so a company word in its path is redacted too (B13 round 17 U15)
@@ -6617,7 +6644,7 @@ leading_int() { # "79: ..." -> 79; "(never exited)" -> empty
 # --list-folders run. Prints "<start time> <rc>", the rc empty when the run has no end line; nothing when there
 # is no such run.
 last_install_run() {
-	[ -f "$SETUP_LOG" ] || return 0
+	setup_log_read || return 0
 	LC_ALL=C awk '
 		$2 !~ /^run=/ { next }
 		{ id = substr($2, 5) }
@@ -6636,7 +6663,7 @@ last_install_run() {
 # than that one run, so a stop from an older attempt never counts (B13 round 32 ruling 66: C615).
 prior_signal_first_sync() {
 	local rc
-	[ -f "$SETUP_LOG" ] || return 1
+	setup_log_read || return 1
 	rc="$(RUN_SELF="$RUN_ID" ATTEMPT_BEGIN="$(utc_stamp "$(friction_attempt_begin)")" LC_ALL=C awk '
 		BEGIN { me = ENVIRON["RUN_SELF"]; lo = ENVIRON["ATTEMPT_BEGIN"] }
 		$2 !~ /^run=/ { next }
@@ -6663,7 +6690,7 @@ prior_signal_first_sync() {
 # them (first-appearance order over the whole log, the first keeping the bare stamp); nothing when none did.
 # Its start time alone names two runs then (B13 round 13 O22), as setup_report._run_named says.
 install_run_label() {
-	[ -f "$SETUP_LOG" ] || return 0
+	setup_log_read || return 0
 	LC_ALL=C awk '
 		$2 !~ /^run=/ { next }
 		{ id = substr($2, 5) }
@@ -6690,7 +6717,7 @@ friction_attempt_begin() {
 # there is no friction log.
 friction_attempt_bounds() {
 	local f
-	f="$(friction_file)"
+	f="$(friction_read_path)"
 	[ -f "$f" ] || return 0
 	LC_ALL=C awk -v gap="$NEW_SESSION_GAP" -v s1="$STEP1_ERROR_RE" "$FRICTION_AWK"'
 		BEGIN { stamp = "^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z" }
@@ -6737,7 +6764,7 @@ friction_attempt_bounds() {
 # Prints "<N><TAB><agent><TAB><third field>", with an empty third field for a stated step 1 error.
 friction_step1_stated() {
 	local f
-	f="$(friction_file)"
+	f="$(friction_read_path)"
 	[ -f "$f" ] || return 0
 	LC_ALL=C awk -v mark="| step 1 | error | $PROMPT_STOPPED " -v gap="$NEW_SESSION_GAP" -v s1="$STEP1_ERROR_RE" "$FRICTION_AWK"'
 		BEGIN { stamp = "^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z" }
@@ -6778,7 +6805,7 @@ friction_step1_stated() {
 # friction_step1_stated's (B13 round 45 ruling 193, C2824).
 friction_error_step() {
 	local f
-	f="$(friction_file)"
+	f="$(friction_read_path)"
 	[ -f "$f" ] || return 0
 	LC_ALL=C awk -v gap="$NEW_SESSION_GAP" -v s1="$STEP1_ERROR_RE" "$FRICTION_AWK"'
 		BEGIN { stamp = "^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z" }
@@ -6810,7 +6837,7 @@ friction_error_step() {
 # "| end | finished" line are no step line (B13 round 11 M15).
 friction_latest_has_step() {
 	local f
-	f="$(friction_file)"
+	f="$(friction_read_path)"
 	[ -f "$f" ] || return 1
 	LC_ALL=C awk -v gap="$NEW_SESSION_GAP" -v s1="$STEP1_ERROR_RE" "$FRICTION_AWK"'
 		BEGIN { step = "^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z [|] step [0-9]+ [|]" }
@@ -6862,7 +6889,7 @@ friction_latest_said() {
 attempt_ran_no_install() {
 	local last at begin
 	[ "$REPORT_ONLY" -eq 1 ] || return 1
-	[ -f "$SETUP_LOG" ] || return 0
+	setup_log_read || return 0
 	last="$(last_install_run)"
 	[ -n "$last" ] || return 0
 	at="${last%% *}"
@@ -6901,9 +6928,10 @@ attempt_ran_no_install() {
 # last write.
 fallback_sync_stops() { # [late|claimed]
 	local f s w v mt late="${1:-}" skip=" " snap
-	f="$(friction_file)"
+	f="$(friction_read_path)"
 	s="${SETUP_LOG%/*}/sync-stops.log"
-	[ -f "$f" ] && [ -f "$s" ] || return 0
+	# beside a setup log it reads only (B13 round 49 ruling 240, C3603)
+	setup_log_read && [ -f "$f" ] && [ -f "$s" ] || return 0
 	w="$(friction_attempt_bounds)"
 	case "$w" in [0-9]*) ;; *) return 0 ;; esac
 	# Attempt.version: the first "v?N" of up to three digits that stands as a word in its Prompt: value
@@ -7216,7 +7244,7 @@ home_run_kind() {
 # them): of the runs in install.log that started since the friction log's latest attempt began (every run when
 # it gives no time, runs_for_attempt), the last install run, else the last run (a --list-folders one).
 attempt_run_simulated() {
-	[ -f "$SETUP_LOG" ] || return 1
+	setup_log_read || return 1
 	LC_ALL=C awk -v lo="$(utc_stamp "$(friction_attempt_begin)")" '
 		$2 !~ /^run=/ { next }
 		{ id = substr($2, 5) }
@@ -7257,7 +7285,7 @@ run_type_why() {
 # friction log does not hold (B13 round 9 K8); the link fills that run type, and the latest attempt's Prompt
 # version and Agent where it states them, as _issue_link does with or without an outcome (B13 round 10 L2).
 fallback_outcome_line() {
-	local stated="" n note="" agent hdr=0 choose why bracket stops k paired persons="" es="" said=""
+	local stated="" n note="" agent hdr=0 choose why bracket stops k paired persons="" es="" said="" f
 	! attempt_ran_no_install || stated="$(friction_step1_stated)"
 	# no stated step 1 error and no install run: the step of the attempt's unresolved error, else its last error,
 	# as compute_outcome's no-install-run branch scores it, with the attempt's Prompt: (v7 or later) and Agent:
@@ -7265,7 +7293,8 @@ fallback_outcome_line() {
 	if [ -z "$stated" ] && attempt_ran_no_install; then
 		es="$(friction_error_step)"
 		said=""
-		[ ! -f "$(friction_file)" ] || said="$(friction_latest_said <"$(friction_file)" 2>/dev/null || true)"
+		f="$(friction_read_path)" || f=""
+		[ -z "$f" ] || said="$(friction_latest_said <"$f" 2>/dev/null || true)"
 		n="$(prompt_number "${said%%$'\t'*}")"
 		case "$n" in '' | *[!0-9]*) es="" ;; *) [ "$n" -ge 7 ] || es="" ;; esac
 	fi
@@ -7396,6 +7425,16 @@ fallback_install_line() { # RC
 		return 0
 	fi
 	head="$head; this --report-only run only writes the report"
+	# B13 round 49 ruling 240 (C3706, C3700): a refused or not regular log named as the agentsync report's
+	# _install_line names it, never as no install run on this Mac
+	if log_refused "$SETUP_LOG"; then
+		say "$head; the install log was not read: \$AGENTSYNC_SETUP_LOG $LOG_REFUSED_WHY"
+		return 0
+	fi
+	if [ -e "$SETUP_LOG" ] && [ ! -f "$SETUP_LOG" ]; then
+		say "$head; the install log is $NOT_A_REGULAR_FILE"
+		return 0
+	fi
 	if [ ! -f "$SETUP_LOG" ]; then
 		say "$head; no install log (no install run on this Mac)"
 		return 0
@@ -7514,6 +7553,7 @@ fallback_install_source_line() {
 # --source-local folders.
 fallback_next_line() {
 	local r="" kind="" st="" v="" lead
+	setup_log_read || return 0
 	{ read -r r kind st || true; } < <(LC_ALL=C awk '
 		/ step=/ && match($0, /run=[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]T[0-9][0-9][0-9][0-9][0-9][0-9]Z-[0-9]+/) {
 			id = substr($0, RSTART + 4, RLENGTH - 4)
@@ -7533,7 +7573,7 @@ fallback_next_line() {
 			print last, kind, st
 		}' "$SETUP_LOG" 2>/dev/null)
 	[ -n "$r" ] && [ "$r" != "${RUN_ID:-}" ] || return 0
-	[ ! -r "$INSTALL_OUT" ] || v="$(LC_ALL=C awk -v id="$r" '
+	[ ! -f "$INSTALL_OUT" ] || v="$(LC_ALL=C awk -v id="$r" '
 		index($0, "# run=") == 1 { mine = index($0, "# run=" id " ") == 1; next }
 		mine && index($0, "NEXT: ") == 1 { v = $0 }
 		END { print v }' "$INSTALL_OUT" 2>/dev/null || true)"
@@ -7698,6 +7738,10 @@ fallback_body() {
 		# shellcheck disable=SC2016 # the backticks are text
 		printf '%s\n' "$friction" | LC_ALL=C sed 's/~~~/~ ~ ~/g; s/```/` ` `/g'
 		say "~~~"
+	elif log_refused "$(friction_file)"; then # B13 round 49 ruling 240 (C3635): setup_report._friction_section
+		say "Could not read the friction log at $(friction_file): \$AGENTSYNC_FRICTION_LOG $LOG_REFUSED_WHY"
+	elif [ -e "$(friction_file)" ] && [ ! -f "$(friction_file)" ]; then
+		say "Could not read the friction log at $(friction_file): $NOT_A_REGULAR_FILE"
 	else
 		say "No friction log at $(friction_file)."
 	fi
@@ -7788,7 +7832,7 @@ fallback_body() {
 	# The header counts what the fence shows, as the agentsync report does (B13 round 8 J4): a 15-line log read
 	# "The last 60 lines". awk counts a last line with no newline, which tail prints and wc -l misses, and ends
 	# it, so the closing fence keeps a line of its own; the filters after this body drop no line.
-	if [ -f "$SETUP_LOG" ]; then
+	if setup_log_read; then
 		n="$(LC_ALL=C awk 'END { print NR }' "$SETUP_LOG" 2>/dev/null || echo 0)"
 		if [ "${n:-0}" -eq 0 ]; then
 			say "$SETUP_LOG is empty."
@@ -7817,6 +7861,10 @@ fallback_body() {
 			say "~~~"
 			fallback_next_line
 		fi
+	elif log_refused "$SETUP_LOG"; then # B13 round 49 ruling 240 (C3635, C3603, C3706): setup_report._installer_runs
+		say "Install log not read: \$AGENTSYNC_SETUP_LOG $LOG_REFUSED_WHY."
+	elif [ -e "$SETUP_LOG" ]; then # a FIFO or a folder (C3700)
+		say "Install log at $SETUP_LOG: $NOT_A_REGULAR_FILE."
 	else
 		say "No install log at $SETUP_LOG."
 	fi
@@ -7931,7 +7979,7 @@ fallback_body() {
 	say "## Recent errors"
 	say ""
 	[ -z "$LAST_ERROR" ] || say "- $LAST_ERROR"
-	if [ -f "$SETUP_LOG" ] && LC_ALL=C grep -q 'result=failed' "$SETUP_LOG" 2>/dev/null; then
+	if setup_log_read && LC_ALL=C grep -q 'result=failed' "$SETUP_LOG" 2>/dev/null; then
 		say "- failed steps in the install log:"
 		say ""
 		say "~~~"
@@ -8632,7 +8680,7 @@ fallback_issue_link() { # REDACTED-BODY-FILE
 # "~~~<source-N>" for a source id "text", which was kept and grew by a line a run (B13 round 7 H41).
 friction_text() {
 	local f
-	f="$(friction_file)"
+	f="$(friction_read_path)"
 	if [ -f "$f" ]; then
 		head -c 262144 "$f"
 	elif [ -f "$REPORT_PATH" ]; then
@@ -8722,10 +8770,11 @@ scrub_exclude_lists() {
 # install.log in its order, the first keeping the bare stamp: <stamp>.2, .3 (B13 round 12 N21: step 1 lists
 # and the install starts in the same second, and both read as one id).
 strip_run_pids() {
-	LC_ALL=C awk -v file="$SETUP_LOG" '
+	# a log it reads only (setup_log_read): a getline from a FIFO waits forever (B13 round 49 ruling 240, C3700)
+	LC_ALL=C awk -v file="$(! setup_log_read || printf '%s' "$SETUP_LOG")" '
 		BEGIN {
 			id = "run=[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]T[0-9][0-9][0-9][0-9][0-9][0-9]Z-[0-9]+"
-			while ((getline ln < file) > 0)
+			while (file != "" && (getline ln < file) > 0)
 				if (match(ln, id)) {
 					r = substr(ln, RSTART + 4, RLENGTH - 4)
 					if (!(r in label)) { st = substr(r, 1, 16); n = ++seen[st]; label[r] = n == 1 ? st : st "." n }
@@ -8834,7 +8883,7 @@ write_fallback_report() { # RC WHY
 # so a second --report-only in one attempt writes the same section 3.
 friction_earlier_end() {
 	local f
-	f="$(friction_file)"
+	f="$(friction_read_path)"
 	[ -f "$f" ] || return 0
 	LC_ALL=C awk -v mark="| step 1 | error | $PROMPT_STOPPED " -v gap="$NEW_SESSION_GAP" -v s1="$STEP1_ERROR_RE" "$FRICTION_AWK"'
 		{ q = track($0) }
@@ -9624,7 +9673,9 @@ STOPPED_NOT_SENT="this copy is not for sending" # setup_report._STOPPED_NOT_SENT
 # ", run <label>" when that run's stamp is shared, as the renderer's _run_named does since 878ebc7e: the run is
 # the last of that start time that logged a first sync, or that is no list (B13 round 14 Q26).
 stopped_run_labels() {
-	LC_ALL=C awk -v file="$SETUP_LOG" -v outf="$INSTALL_OUT" '
+	# only a log it reads and a regular install.out: a getline from a FIFO waits forever (B13 round 49 C3700)
+	LC_ALL=C awk -v file="$(! setup_log_read || printf '%s' "$SETUP_LOG")" \
+		-v outf="$([ ! -f "$INSTALL_OUT" ] || printf '%s' "$INSTALL_OUT")" '
 		function labelled(st, k) { return (st SUBSEP k) in ord ? label[ord[st, k]] : st }
 		function named(t,    out, k, pre, rest, T, after, want, r, j, x) {
 			out = ""
@@ -9643,7 +9694,7 @@ stopped_run_labels() {
 		BEGIN {
 			sp = "[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]T[0-9][0-9][0-9][0-9][0-9][0-9]Z"
 			id = "run=" sp "-[0-9]+"
-			while ((getline ln < file) > 0)
+			while (file != "" && (getline ln < file) > 0)
 				if (match(ln, id)) {
 					r = substr(ln, RSTART + 4, RLENGTH - 4); st = substr(r, 1, 16)
 					if (!(r in label)) { k = ++runs[st]; label[r] = k == 1 ? st : st "." k; ord[st, k] = r; seq[++nr] = r }
@@ -9654,7 +9705,7 @@ stopped_run_labels() {
 					if (index(ln, " step=status ")) doc[r] = 1
 				}
 			close(file)
-			while ((getline ln < outf) > 0) if (index(ln, "# run=") == 1 && match(ln, "^# " id)) oh[++no] = substr(ln, 7, RLENGTH - 6)
+			while (outf != "" && (getline ln < outf) > 0) if (index(ln, "# run=") == 1 && match(ln, "^# " id)) oh[++no] = substr(ln, 7, RLENGTH - 6)
 			close(outf)
 		}
 		{ L[++n] = $0 }
@@ -9755,7 +9806,7 @@ REPORT_INSTALL_SH="~/src/agent-context-sync/scripts/install.sh"
 older_report_facts() { # DIR
 	local d="$1" paths=() p rel common best="" bm=-1 m z
 	OR_LASTRUN="" OR_FETCH="" OR_FSSTART="" OR_RUNKINDS=""
-	if [ -f "$SETUP_LOG" ]; then
+	if setup_log_read; then
 		# OR_RUNKINDS: each run in log order, L for a --list-folders run (its step=list-folders line, as
 		# setup_report.InstallRun.list_only reads it), I for any other (B13 round 37 ruling 123, C1226)
 		IFS='|' read -r OR_LASTRUN OR_FSSTART OR_RUNKINDS < <(LC_ALL=C awk '
@@ -10553,7 +10604,7 @@ older_report_rewrite() { # MODE
 step1_stop_facts() {
 	local facts begin who="" names t n=0 of missing gone app label clause why
 	S1_NOTE="" S1_APPS="" S1_CAUSE="" S1_TURNS="" S1_ITEM="" S1_CMD="" S1_AT="" S1_FLINE="" S1_ONE=""
-	[ -f "$SETUP_LOG" ] || return 1
+	setup_log_read || return 1
 	begin="$(utc_stamp "$(friction_attempt_begin)")"
 	facts="$(BEGIN_AT="$begin" LC_ALL=C awk '
 		match($0, / run=[^ ]+ /) { r = substr($0, RSTART + 5, RLENGTH - 6); if (r != last) { last = r; st = ""; fl = "" } }
@@ -10630,7 +10681,7 @@ step1_stop_facts() {
 # Whether the friction log's last attempt (after its last Attempt: line) has an error line: a friction stop
 friction_attempt_errors() {
 	local f
-	f="$(friction_file)"
+	f="$(friction_read_path)"
 	[ -f "$f" ] || return 1
 	LC_ALL=C awk "$FRICTION_AWK"'/^Attempt:/ { e = 0; next } /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[^|]*[|][^|]*[|] error [|]/ { e = 1 }
 		END { exit !e }' "$f" 2>/dev/null
@@ -10650,8 +10701,8 @@ friction_attempt_errors() {
 step1_cmd_stop_facts() {
 	local f at
 	S1_NOTE="" S1_APPS="" S1_CAUSE="" S1_TURNS="" S1_ITEM="" S1_CMD="" S1_AT="" S1_FLINE="" S1_ONE=""
-	f="$(friction_file)"
-	[ -f "$f" ] && [ -f "$SETUP_LOG" ] || return 1
+	f="$(friction_read_path)"
+	[ -f "$f" ] && setup_log_read || return 1
 	at="$(LC_ALL=C awk -v gap="$NEW_SESSION_GAP" -v s1="$STEP1_ERROR_RE" "$FRICTION_AWK"'
 		{ q = track($0) }
 		/^Attempt:/ { ev = (endat != "" ? run : 0); endat = ""; run = 0 }
