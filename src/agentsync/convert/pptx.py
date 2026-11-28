@@ -451,7 +451,9 @@ def _decoded_deck_types(types: bytes) -> tuple[bool, bytes | None]:
     as the deck's, written again with its declaration in its own encoding and a UTF-16 part's byte order
     mark kept, or None when no such element carries it (B13 round 42 C2303: a ``templa&#116;e`` spelling
     went to python-pptx unadapted and became a ``cannot read the deck`` stub; round 44 C2722: three answers,
-    so :func:`_deck_types` falls back to its literal replace only for a part that did not parse)."""
+    so :func:`_deck_types` falls back to its literal replace only for a part that did not parse).  Only a
+    direct child of ``<Types>`` is a declaration, as python-pptx's ``CT_Types`` and ``_ooxml_family`` read
+    it: one nested under a foreign element is left as it is and copies no package (B13 round 49 C3652)."""
     from lxml import etree  # type: ignore[import-untyped]  # noqa: PLC0415 - python-pptx's parser
 
     root = content_types_tree(types)
@@ -459,7 +461,7 @@ def _decoded_deck_types(types: bytes) -> tuple[bool, bytes | None]:
         return False, None
     template, deck = _TEMPLATE_MAIN.decode("ascii"), _DECK_MAIN.decode("ascii")
     typed = (f"{{{_CONTENT_TYPES_NS}}}Override", f"{{{_CONTENT_TYPES_NS}}}Default")  # B13 round 43 C2517
-    hits = [el for el in root.iter(*typed) if el.get("ContentType") == template]
+    hits = [el for el in root.iterchildren(*typed) if el.get("ContentType") == template]
     if not hits:
         return True, None
     for el in hits:

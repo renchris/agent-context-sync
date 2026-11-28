@@ -50810,6 +50810,16 @@ dated line each. Tests: the caplog pins in `test_convert_file.py`, `test_convert
 `test_convert_formats.py` read the quoted form, and
 `test_convert_image.py::test_a_convert_log_line_quotes_a_name_that_holds_a_colon_c3634` (a name holding `: `, and one holding ` failed: `, cut whole from the WARNING line).
 
+**Only a direct child of `<Types>` is a content-types declaration to the template adapter** (C3652;
+`agentsync.convert.pptx`). `_decoded_deck_types` read every content-types Override or Default at any depth, while
+python-pptx's `CT_Types` and `_ooxml_family` read only the direct children of `<Types>`, so a decoy Override nested
+under a foreign element made a deck-typed package copy and re-deflate itself in memory for nothing. It reads
+`root.iterchildren(*typed)`: the decoy is left as it is, and a template's real Override is still retyped. Only the
+direct-child rule is shared, not `_ooxml_family`'s no-namespace leniency, which python-pptx refuses. No page changes,
+so no emitter moves. Test: `test_convert_formats.py::test_only_a_direct_child_of_types_is_retyped_c3652` (a
+deck-typed package with the decoy is opened as it is; a template's top-level Override is retyped, the decoy keeps
+its type).
+
 ### 16.305 Round 49: the prompt goes to v46 (the gate's repairs keyed on the command, the no-folder and all-held branches, a file agentsync could not open), dated lines, the guides, and ci's test job in three parts (2026-11-28, wave B13 round 49 lane D)
 
 Round 49's lane D items (`docs/plans/bring-back-ocr.md`, "B13 round 49"; specs `round49/items/C<n>.md`, the verifier's

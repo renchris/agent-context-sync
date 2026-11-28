@@ -757,6 +757,45 @@ def test_only_a_content_types_override_or_default_is_retyped_c2517(tmp_path: Pat
     assert notes == [POTX_MAIN, POTX_MAIN]
 
 
+@pytest.mark.parametrize("typed", ["deck", "template"])
+def test_only_a_direct_child_of_types_is_retyped_c3652(tmp_path: Path, typed: str) -> None:
+    """B13 round 49 C3652: `_decoded_deck_types` read every content-types Override at any depth, while
+    python-pptx's `CT_Types` and `_ooxml_family` read only the direct children of `<Types>`, so a nested
+    decoy Override copied and re-deflated a deck's whole package for nothing.  Only a direct child is a
+    declaration: a deck-typed package with the decoy is opened as it is, and a template's real Override is
+    retyped with the decoy left as it was."""
+    import codecs  # noqa: PLC0415
+
+    from lxml import etree  # type: ignore[import-untyped]  # noqa: PLC0415
+
+    from agentsync.convert import pptx as pptx_mod  # noqa: PLC0415
+
+    ns = "http://schemas.openxmlformats.org/package/2006/content-types"
+    decoy = (
+        "<x:ext xmlns:x='urn:contoso:ext'>"
+        f"<Override PartName='/decoy.xml' ContentType='{POTX_MAIN}'/></x:ext>"
+    )
+    spelled = PPTX_MAIN if typed == "deck" else _ESCAPED["template"]
+    template = _respelled_potx(tmp_path, spelled, "utf-8", inside=decoy)
+    u = _one(PptxConverter(CFG).convert(template, name=template.name))
+    assert u.title == "Contoso Quarterly Template"
+    # the twin: family detection reads the same direct children and is not moved by the decoy either
+    from agentsync.convert import _common  # noqa: PLC0415
+
+    assert _common._ooxml_family(template) == "presentation"
+    adapted = pptx_mod._template_as_deck(template)
+    if typed == "deck":
+        assert adapted is None, "no package is copied for a decoy python-pptx never reads"
+        return
+    assert adapted is not None
+    with zipfile.ZipFile(adapted) as z:
+        root = etree.fromstring(z.read("[Content_Types].xml").removeprefix(codecs.BOM_UTF8))
+    top = [el.get("ContentType") for el in root.iterchildren(f"{{{ns}}}Override")]
+    assert PPTX_MAIN in top and POTX_MAIN not in top
+    nested = [el.get("ContentType") for el in root.iter(f"{{{ns}}}Override") if el.getparent() is not root]
+    assert nested == [POTX_MAIN]
+
+
 @pytest.mark.parametrize("codec", ["utf-8", "utf-16-le", "utf-16-be"])
 @pytest.mark.parametrize("notes", ["literal", "escaped"])
 @pytest.mark.parametrize("override", ["literal", "escaped"])
