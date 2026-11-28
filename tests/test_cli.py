@@ -886,6 +886,70 @@ def test_a_run_that_fails_before_the_gate_keeps_the_blocked_runs_lines_and_says_
     assert not [ln for ln in lines if ln.startswith("[FAIL] last_run.land_gate ")], lines
 
 
+@pytest.mark.skipif(os.geteuid() == 0, reason="root opens a mode-000 file")
+def test_a_page_both_unreadable_and_hand_edited_takes_its_chmod_then_its_checkout_c3656(
+    initialised: Config, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """B13 round 49 C3656, ruling 245 (lane D's prompt keys its repairs on the command): one page with a hand
+    edit and mode 000 gives the chmod 600 first, since the gate cannot read it; after it, the next sync's NEXT
+    gives the checkout of the same page, a new command; after that the sync exits 0. Each NEXT is the step's
+    one command, never one already run."""
+    cfg = str(initialised.config_path)
+    assert cli.main(["sync", "--once", "--config", cfg]) == cli.EXIT_OK
+    repo, page = initialised.docs_repo, _a_mirror_page(initialised)
+    rel = page.relative_to(repo).as_posix()
+    page.write_text(page.read_text(encoding="utf-8") + "hand edit\n", encoding="utf-8")
+    page.chmod(0)
+    capsys.readouterr()
+
+    def held() -> tuple[str, list[dict[str, Any]]]:
+        assert cli.main(["sync", "--config", cfg]) == cli.EXIT_FAILED
+        [line] = [x for x in capsys.readouterr().out.splitlines() if x.startswith(loop.NEXT_PREFIX)]
+        assert cli.main(["sync", "--config", cfg, "--json"]) == cli.EXIT_FAILED
+        steps: list[dict[str, Any]] = json.loads(capsys.readouterr().out)["next"]
+        return line, steps
+
+    first, steps = held()
+    chmod = f"chmod 600 {doctor._shell_path(page)}"
+    assert f"`{chmod}`" in first and "checkout" not in first, first
+    assert [s["command"] for s in steps] == [chmod, "~/.local/bin/agentsync sync"], steps
+    subprocess.run(steps[0]["argv"], check=True)
+    second, steps = held()
+    checkout = f"(umask 077 && git --literal-pathspecs -C {doctor._shell_path(repo)} checkout -- '{rel}')"
+    assert f"`{checkout}`" in second and chmod not in second, second
+    assert [s["command"] for s in steps] == [checkout, "~/.local/bin/agentsync sync"], steps
+    subprocess.run(steps[0]["argv"], check=True)
+    assert cli.main(["sync", "--config", cfg]) == cli.EXIT_OK
+    assert page.stat().st_mode & 0o777 == 0o600
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root opens a mode-000 file")
+def test_status_after_a_blocked_sync_with_a_stale_skill_leads_with_the_skill_and_keeps_the_fail_c3659(
+    initialised: Config, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """B13 round 49 C3659 (lane D's guide, setup-feedback.md): status's order is the skill first, then the
+    sign-in, then the fixes, the design the setup report and ruling 227 depend on, so with a land gate block
+    and a stale skill copy status's NEXT is the skill's step, while Doctor's ``last_run.land_gate`` [FAIL]
+    line still prints. No code change: this pins the order the guide's qualifier names."""
+    cfg = str(initialised.config_path)
+    assert cli.main(["sync", "--once", "--config", cfg]) == cli.EXIT_OK
+    page = _a_mirror_page(initialised)
+    page.write_text(page.read_text(encoding="utf-8") + "hand edit\n", encoding="utf-8")
+    assert cli.main(["sync", "--config", cfg]) == cli.EXIT_FAILED
+    (path,) = skill.skill_paths()
+    path.write_text("an older skill\n", encoding="utf-8")
+    capsys.readouterr()
+    rc, lines = _status(cfg, capsys)
+    assert rc == cli.EXIT_FAILED, lines
+    [next_line] = [ln for ln in lines if ln.startswith(loop.NEXT_PREFIX)]
+    assert next_line.startswith(
+        "NEXT: the agentsync-docs skill is missing or out of date: run `~/.local/bin/agentsync sync`"
+    ), lines
+    [fail] = [ln for ln in lines if ln.startswith("[FAIL] last_run.land_gate ")]
+    assert "commit was blocked by the land gate (1 blocking finding)" in fail, fail
+    assert "(fix: the land gate blocked the last sync's commit (1 blocking finding, " in fail, fail
+
+
 def test_a_commit_with_no_mirror_change_says_what_its_zero_counts(capsys: pytest.CaptureFixture[str]) -> None:
     """``N change(s)`` counts the mirror pages sources changed. A commit beside 0 holds other docs-repo files
     (a baseline flip in INDEX.md, the agent's _eval drafts), and the header says so; with no commit it reads
