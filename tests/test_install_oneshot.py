@@ -2486,7 +2486,10 @@ def test_failure_without_agentsync_writes_the_shell_report(env: dict[str, str], 
     assert last_line(cp).startswith("NEXT: fix the error above")
     assert last_line(cp).endswith(f" [setup report: {report_path(env)}]")
     text = report_path(env).read_text()
-    link = _uncomputed_link(env, text)
+    # B13 round 49 C3709: the attempt's last install run failed, so the outcome is scored, at step 3 for a v4
+    # prompt, as the agentsync report scores it, and the link fills Outcome
+    link = text.rstrip("\n").splitlines()[-1]
+    assert "&outcome=Failed%20at%20step%203" in link, link
     assert "&prompt_version=v4" in link, "the v4 log's Prompt: line (B13 round 10 L2)"
     assert cp.stdout.splitlines()[-2] == f"issue link (review the report first): {link}"
     assert text.rstrip("\n").splitlines()[-1] == link, "the report ends on the issue form"
