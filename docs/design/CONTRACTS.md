@@ -51349,6 +51349,12 @@ docs/deploy/setup-feedback.md in the same commit. Tests:
 `::test_the_shell_and_agentsync_reports_score_a_failed_install_run_alike_c3709` (a parity test against
 compute_outcome).
 
+**The inbox-only comment keeps its order claim and names the completed none** (C3605; ruling 241; makes worse True
+for rewording it). install.sh's comment said status puts its skill rule before its no-folder rule, false after a
+completed none (C3546); it keeps that claim and adds `unless install.log's latest install run completed a none`,
+which this run never is while it runs, so the inbox-only arm still reads as live code. Test:
+`tests/test_install_oneshot.py::test_the_inbox_only_comment_keeps_its_order_claim_and_names_the_completed_none_c3605`.
+
 
 ### 16.303 Round 49: a mirror page put back from the copy the run owns, a blocked or failed run stored whole with every finding and its command, git's own error, the person's entries answered in one set of words, and a cache serve counted only across runs (2026-11-28, wave B13 round 49 lane B)
 

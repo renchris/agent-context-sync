@@ -1956,6 +1956,26 @@ def test_no_folder_records_the_persons_none_and_exits_0_c2658(env: dict[str, str
     assert last_line(bare).startswith("NEXT: no folder is synced yet: "), "a bare re-run keeps C2401's NEXT"
 
 
+def test_the_inbox_only_comment_keeps_its_order_claim_and_names_the_completed_none_c3605() -> None:
+    """B13 round 49 ruling 241 (C3605; makes worse True for rewording it to the new order): install.sh's
+    comment said status puts its skill rule before its no-folder rule, which C3546 made false after a
+    completed none. It keeps the order claim and adds the condition, the inbox-only arm still live code
+    (rewording it to the new order read that arm as dead, and its deletion would bring back ruling 163's `run
+    agentsync sync` NEXT), held to loop's own name."""
+    from agentsync import loop  # noqa: PLC0415
+
+    text = INSTALL_SH.read_text(encoding="utf-8")
+    at = text.index(
+        "# a config with no folder but the inbox: status puts its skill rule before its no-folder rule"
+    )
+    comment = " ".join(ln.strip().lstrip("# ") for ln in text[at:].splitlines()[:6])
+    assert (
+        "unless install.log's latest install run completed a none (C3546, loop._person_chose_no_folder)"
+        in (comment)
+    ), comment
+    assert "which this run never is while it runs" in comment and hasattr(loop, "_person_chose_no_folder")
+
+
 def test_no_folder_says_its_own_words_over_statuss_completed_none_step_c3546(
     env: dict[str, str], wheel: Path
 ) -> None:

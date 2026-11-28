@@ -15874,7 +15874,9 @@ elif [ "$INSTALL_AGENT" -eq 1 ] && [ "$WAIT_RESULT" != "ok" ] && [ "$WAIT_RESULT
 	fi
 else # the loop's NEXT, after the background-sync result when it was asked for
 	loop_next
-	# a config with no folder but the inbox: status puts its skill rule before its no-folder rule, and step 2
+	# a config with no folder but the inbox: status puts its skill rule before its no-folder rule unless install.log's
+	# latest install run completed a none (C3546, loop._person_chose_no_folder), which this run never is while it runs
+	# (its start line is logged, its end line not yet; B13 round 49 ruling 241, C3605), and step 2
 	# never syncs without a folder, so the skill stays missing and status said to sync; its place goes to the
 	# no-folder NEXT with the --source-local re-run, exit 0 kept, after the [FAIL], held-listing and doctor
 	# checks (B13 round 43 ruling 163, C2401), or --no-folder's NEXT, the person's choice (B13 round 44 C2658)
