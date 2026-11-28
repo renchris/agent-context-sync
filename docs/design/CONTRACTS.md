@@ -51001,13 +51001,13 @@ at ``topics/a`touch X`/link`` (no fix) gave `["/bin/sh", "-c", "touch X"]` and t
 a file gave a shell argv from that name, and a source_id finding quoting page content did the same. The checkout
 itself was cut at the page's first backtick. `model.LintFinding` gains `command: str | None = None`, set only where
 lints builds a fix: the hand-edit finding's `lints._checkout_advice(repo, path)` and the unreadable page's
-`chmod 600 <page>` (`lints._unreadable_command`, `lints.CHMOD_600`, `lints.CHMOD_OWNER`); the message text is as it
+`chmod 600 <page>` (`lints._unreadable_command`, `lints._CHMOD_600`, `lints._CHMOD_OWNER`); the message text is as it
 was. A path holding a backtick is written in those two commands only (never in doctor's every fix) by
 `lints._fix_word` / `lints._fix_path`: `doctor.ansi_c_word`'s `$'...'` form with each backtick as `\140`, so the
 message's span stays whole (macOS /bin/sh is bash, which reads `$'...'`). `loop.HeldStep` (`text`, `commands`,
 `sync`) is the held step as data: `loop.land_gate_held` and `loop.held` build it, `land_gate_step` and `held_step`
-return its text, and `loop._land_gate_words` keeps the sync only when the first blocking finding has a command,
-else it ends `loop.LAND_GATE_NO_FIX`; a page whose name holds a backtick is named in the step's prose in a code span
+return its text, and the step keeps the sync only when every blocking finding has a command (one finding: its own;
+several: C3713's groups), else it ends `loop.LAND_GATE_NO_FIX`; a page whose name holds a backtick is named in the step's prose in a code span
 whose fence is longer than any backtick run in it (`loop._prose_path`, the CommonMark rule). `cli._held_next(held)`
 gives one `["/bin/sh", "-c", <command>]` entry per command, then the sync from `loop.BIN` when `held.sync`; a step
 with no command and no sync is one entry with a null command and argv `[]`, and a failed cycle's is the sync alone
