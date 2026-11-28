@@ -8426,7 +8426,9 @@ def test_an_uncomputed_outcome_names_step_lines_only_when_the_attempt_has_them(
 ) -> None:
     """B13 round 11 M15: with a friction log of a header and an end line only, the uncomputed outcome still
     said to choose "from the friction log's step lines". It says the attempt has none, and names the
-    Installer section when the attempt has an install run."""
+    Installer section when the attempt has an install run. That run ends rc 0: since B13 round 49 ruling 241
+    (C3709) one with no end line is scored failed at step 2
+    (test_the_shell_and_agentsync_reports_score_a_failed_install_run_alike_c3709)."""
     setup = friction_path(env).parent
     setup.mkdir(parents=True)
     friction_path(env).write_text(
@@ -8437,11 +8439,18 @@ def test_an_uncomputed_outcome_names_step_lines_only_when_the_attempt_has_them(
         (setup / "install.log").write_text(
             "2026-10-14T10:01:00Z run=20261014T100100Z-1 start install.sh compat=19 commit=- kind=- source=- "
             "args=\n2026-10-14T10:01:01Z run=20261014T100100Z-1 step=uv seconds=0 rc=0 result=skipped\n"
+            "2026-10-14T10:01:02Z run=20261014T100100Z-1 end rc=0 seconds=2\n"
         )
     assert install_sh(env, "--report-only").returncode == 0
     outcome = _summary(report_path(env).read_text())[2]
     where = " from the Installer section, which has this attempt's install runs" if ran else ""
     assert outcome == NO_STEP_LINE.format(where), outcome
+
+
+ALL_MARKED = "(no folder to add is listed: every folder in the list above is marked)"
+"""The --list-folders NEXT's tail for an uncut list whose every row is marked, where it said
+"(none is needed)" until B13 round 49 C3694
+(test_install_list.py::test_a_list_with_no_folder_to_add_says_so_c3694)."""
 
 
 PERSONS_STOP_RULE = (
@@ -9727,7 +9736,8 @@ def test_the_shell_reports_run_line_is_the_run_type_the_agentsync_report_compute
     """B13 round 9 K8: an outcome the shell does not compute left the form's fields to the friction log, which
     holds no run type. The Summary now has a run line of its own with the type compute_run_type gives: the
     attempt's last install run saying launchd=simulated makes it Sandbox with simulated launchd. The link
-    fills that type (B13 round 10 L2: it stayed bare)."""
+    fills that type (B13 round 10 L2: it stayed bare). The run ends rc 0, so the outcome stays uncomputed:
+    since B13 round 49 ruling 241 (C3709) a last install run that ended non-zero is scored."""
     setup = Path(env["HOME"]) / "agent-context" / "setup"
     setup.mkdir(parents=True)
     (setup / "friction.md").write_text(
@@ -9737,7 +9747,7 @@ def test_the_shell_reports_run_line_is_the_run_type_the_agentsync_report_compute
     rid = f"run=20261010T{start.replace(':', '')}Z-1"
     (setup / "install.log").write_text(
         f"2026-10-10T{start}Z {rid} start install.sh compat=15 commit=- kind=checkout source=-{sim} args=\n"
-        f"2026-10-10T{start[:-2]}09Z {rid} end rc=1 seconds=9\n"
+        f"2026-10-10T{start[:-2]}09Z {rid} end rc=0 seconds=9\n"
     )
     assert install_sh(env, "--report-only").returncode == 0
     text = report_path(env).read_text()
@@ -15427,7 +15437,7 @@ def test_a_side_file_this_account_cannot_write_is_no_config_step_stop(
     if side == "empty-wal":
         # the list's own read of the manifest opens past it and leaves no -wal this account cannot write, so
         # there is nothing to say: the NEXT is the plain one, and step 2 passes
-        assert last_line(listed).endswith("(none is needed)"), last_line(listed)
+        assert last_line(listed).endswith(ALL_MARKED), last_line(listed)
     else:
         assert last_line(listed).endswith(STATE_OPEN_TAIL["state-side-access"]), last_line(listed)
     assert "stops at its config step" not in last_line(listed), last_line(listed)
@@ -16482,7 +16492,7 @@ def test_step_1_predicts_a_hold_the_hold_list_lost_and_step_2_names_its_kind(
     assert last_line(cp).startswith(PERSONS_NEXT), last_line(cp)
     assert "a hold the hold list lost" in last_line(cp) and owner not in last_line(cp), last_line(cp)
     kept.replace(holds)  # the person puts the hold list back from the copy kept
-    assert last_line(install_sh(env, "--list-folders")).endswith("(none is needed)")
+    assert last_line(install_sh(env, "--list-folders")).endswith(ALL_MARKED)
     again = install_sh(env, str(wheel))
     assert again.returncode == 0, again.stdout + again.stderr
 
@@ -16614,7 +16624,7 @@ def test_step_1_predicts_a_governance_folder_gone_under_a_hold_and_puts_it_back_
     log = next(ln for ln in reversed(install_log(env)) if "config_err=" in ln)
     assert "config_err=state-governance-lost" in log and "state-hold-lost" not in log, log
     kept.rename(gov)  # the person puts the governance folder back whole from the copy kept
-    assert last_line(install_sh(env, "--list-folders")).endswith("(none is needed)")
+    assert last_line(install_sh(env, "--list-folders")).endswith(ALL_MARKED)
 
 
 GOVGONE_LEAD = (
@@ -17047,7 +17057,7 @@ def test_step_1_names_a_governance_folder_gone_once_for_every_list_it_kept(
         assert step2.returncode == 1, step2.stdout + step2.stderr
         assert "that lost a purge the audit trail or purge-record.json records, " in last_line(step2)
     kept.rename(gov)  # the person puts the governance folder back whole from the copy kept
-    assert last_line(install_sh(env, "--list-folders")).endswith("(none is needed)")
+    assert last_line(install_sh(env, "--list-folders")).endswith(ALL_MARKED)
 
 
 def test_a_config_step_stop_beside_a_governance_folder_gone_names_the_folder_after_it(
