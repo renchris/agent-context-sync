@@ -51,7 +51,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from agentsync import curate, gitops, governance, it_request, skill
+from agentsync import curate, gitops, governance, it_request, lints, skill
 from agentsync.arm_local import (
     UNKNOWN_EMPTY,
     UNKNOWN_MISSING,
@@ -164,18 +164,26 @@ def land_gate_step(
     the finding's own since round 49 C3612 with C3644, ruling 239, never a backtick span of its message).
     ``whose``: whose commit it was, ``the last sync's`` in status's record line (:func:`last_land_gate_step`,
     B13 round 48 C3531)."""
-    held = land_gate_held(findings, where=where, whose=whose)
-    return None if held is None else held.text
+    gate = _gate_findings(findings)
+    return None if gate is None else _land_gate_words(gate[0], gate[1], where=where, whose=whose)
+
+
+def _gate_findings(findings: Sequence[LintFinding]) -> tuple[list[LintFinding], int] | None:
+    """The findings the land gate's step names, every blocking one but a CYCLE one (all of them when each is
+    CYCLE), and the blocking count; None when none is blocking (B13 round 49 C3713, ruling 239)."""
+    blocking = [f for f in findings if f.blocking]
+    if not blocking:
+        return None
+    return [f for f in blocking if f.code != "CYCLE"] or blocking, len(blocking)
 
 
 def land_gate_held(
     findings: Sequence[LintFinding], *, where: str = "above", whose: str = "this sync's"
 ) -> HeldStep | None:
-    """:func:`land_gate_step` as a :class:`HeldStep`."""
-    blocking = [f for f in findings if f.blocking]
-    if not blocking:
-        return None
-    return _land_gate_held(blocking[0], len(blocking), where=where, whose=whose)
+    """:func:`land_gate_step` as a :class:`HeldStep`: every blocking finding but a CYCLE one (B13 round 49
+    C3713, ruling 239)."""
+    gate = _gate_findings(findings)
+    return None if gate is None else _land_gate_held(gate[0], gate[1], where=where, whose=whose)
 
 
 def _prose_path(path: str) -> str:
@@ -189,24 +197,76 @@ def _prose_path(path: str) -> str:
     return f"{fence}{pad}{path}{pad}{fence}"
 
 
-def _land_gate_words(first: LintFinding, count: int, *, where: str, whose: str) -> str:
-    """:func:`land_gate_step`'s text for ``count`` blocking findings, ``first`` the first of them."""
-    return _land_gate_held(first, count, where=where, whose=whose).text
+LAND_GATE_SHOWN = 20
+"""How many blocking findings the land gate's step names at most; past it the step says how many more and
+where their BLOCKING lines are (B13 round 49 C3713, ruling 239)."""
 
 
-def _land_gate_held(first: LintFinding, count: int, *, where: str, whose: str) -> HeldStep:
-    """:func:`_land_gate_words` as a :class:`HeldStep`: the sync follows only when ``first`` has a command
-    (B13 round 49 C3612 with C3644, ruling 239)."""
-    fix = first.message.removesuffix(", then sync again")
+def _land_gate_words(
+    findings: LintFinding | Sequence[LintFinding], count: int, *, where: str, whose: str
+) -> str:
+    """:func:`land_gate_step`'s text for ``count`` blocking findings, ``findings`` those it names (one finding
+    alone: its first)."""
+    named = [findings] if isinstance(findings, LintFinding) else list(findings)
+    return _land_gate_held(named, count, where=where, whose=whose).text
+
+
+def _land_gate_held(
+    findings: Sequence[LintFinding],
+    count: int,
+    *,
+    where: str,
+    whose: str,
+    fixable: bool | None = None,
+    total: int | None = None,
+) -> HeldStep:
+    """:func:`_land_gate_words` as a :class:`HeldStep`. One finding gives its page and fix, then the sync only
+    when it has a command (B13 round 49 C3612 with C3644). Several give every one's command, grouped by
+    :func:`lints.fix_groups` (one chmod 600 of every unreadable page, one checkout of every hand-edited page,
+    each with its owner's words), the first :data:`LAND_GATE_SHOWN` of them and then how many more, then the
+    sync only when every finding has a command; else the pages with none and :data:`LAND_GATE_NO_FIX`, never
+    a sync that is sure to block again (B13 round 49 C3713, ruling 239: the step gave the first page's command
+    alone, so the agent fixed one page a run). ``fixable`` and ``total``: whether every finding has a command
+    and how many there are, for a list that holds only the first of them (status's kept block); else read
+    from ``findings``."""
     counted = plural(count, "blocking finding")
-    then = f"then run `{BIN} sync`" if first.command is not None else LAND_GATE_NO_FIX
-    text = (
-        f"the land gate blocked {whose} commit ({counted}, the BLOCKING lines {where}): "
-        f"{_prose_path(first.path)}: {fix}; {then}"
-    )
-    if first.command is None:
-        return HeldStep(text, (), sync=False)
-    return HeldStep(text, (first.command,))
+    head = f"the land gate blocked {whose} commit ({counted}, the BLOCKING lines {where}): "
+    every = all(f.command is not None for f in findings) if fixable is None else fixable
+    if len(findings) == 1:
+        first = findings[0]
+        fix = first.message.removesuffix(", then sync again")
+        sync = every and first.command is not None
+        then = f"then run `{BIN} sync`" if sync else LAND_GATE_NO_FIX
+        text = f"{head}{_prose_path(first.path)}: {fix}; {then}"
+        return HeldStep(text, () if first.command is None else (first.command,), sync=sync)
+    shown = list(findings[:LAND_GATE_SHOWN])
+    groups = lints.fix_groups(shown)
+    clauses = [
+        f"{_GROUP_VERBS[g.owner]}{_pages(g)} with `{g.command}` {g.owner}"
+        if g.owner in _GROUP_VERBS
+        else f"run `{g.command}`"
+        for g in groups
+    ]
+    more = (len(findings) if total is None else total) - len(shown)
+    if more > 0:
+        clauses.append(f"and {more} more: the BLOCKING lines {where} give each one's fix")
+    bare = [_prose_path(f.path) for f in shown if f.command is None]
+    if every:
+        clauses.append(f"then run `{BIN} sync`")
+    elif bare:
+        clauses.append(f"{', '.join(dict.fromkeys(bare))}: {LAND_GATE_NO_FIX}")
+    else:
+        clauses.append(LAND_GATE_NO_FIX)
+    return HeldStep(head + "; ".join(clauses), tuple(g.command for g in groups), sync=every)
+
+
+_GROUP_VERBS = {lints._CHMOD_OWNER: "restore the read bit of ", lints.CHECKOUT_OWNER: "put back "}
+"""How the land gate's step opens a group of commands, by its owner's words (:func:`_land_gate_held`)."""
+
+
+def _pages(group: lints.FixGroup) -> str:
+    """A group's page count in its clause: ``2 pages``, or ``2 hand-edited pages`` for a checkout."""
+    return plural(group.pages, "hand-edited page" if group.owner == lints.CHECKOUT_OWNER else "page")
 
 
 def last_land_gate_step(config: Config, block: LandGateBlock) -> str:
@@ -215,9 +275,14 @@ def last_land_gate_step(config: Config, block: LandGateBlock) -> str:
     findings`` in the docs repo's STATE.md, since status prints none (B13 round 48 C3531 with C3457, ruling
     223: status after a blocked sync gave the loop's step and exited 0)."""
     state = _shown(expand(config.docs_repo) / _STATE_MD)
-    return _land_gate_words(
-        block.finding(), block.count, where=f"{LINT_FINDINGS_BELOW} in {state}", whose="the last sync's"
-    )
+    return _land_gate_held(
+        block.named(),
+        block.count,
+        where=f"{LINT_FINDINGS_BELOW} in {state}",
+        whose="the last sync's",
+        fixable=block.fixable,
+        total=block.count,
+    ).text
 
 
 def failed_cycle_step(findings: Sequence[LintFinding], *, where: str = "above") -> str | None:

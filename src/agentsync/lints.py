@@ -17,6 +17,7 @@ import shutil
 import subprocess
 from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path
+from typing import NamedTuple
 
 from agentsync import gitops, policy, slug
 from agentsync.convert.registry import Registry
@@ -320,6 +321,48 @@ def _unreadable_page(repo: Path, path: str, exc: OSError) -> str:
             f"`{command}` {_CHMOD_OWNER}, then sync again"
         )
     return f"the page cannot be read ({exc.strerror or exc}), then sync again"
+
+
+class FixGroup(NamedTuple):
+    """One command of the land gate's step for several findings (:func:`fix_groups`): the command, whose step
+    it is (:data:`_CHMOD_OWNER`, :data:`CHECKOUT_OWNER`, ``""`` for another), and how many pages it fixes."""
+
+    command: str
+    owner: str
+    pages: int
+
+
+def fix_groups(findings: Sequence[LintFinding]) -> list[FixGroup]:
+    """The commands of ``findings`` (those that have one), one per kind: every unreadable page's chmod as
+    one ``chmod 600 <p1> <p2> ...``, then every hand-edited page's checkout in one docs repo as one
+    ``(umask 077 && git --literal-pathspecs -C <docs> checkout -- <p1> <p2> ...)``, each word as this module
+    wrote it, a page named once; any other command as it is, in order. Never chmod and checkout joined with
+    ``&&`` (B13 round 49 C3713, ruling 239: the step gave the first page's command only, so the agent fixed
+    one page a run)."""
+    chmods: list[str] = []
+    checkouts: dict[str, list[str]] = {}
+    others: list[str] = []
+    for f in findings:
+        command = f.command
+        if command is None:
+            continue
+        word = _fix_word(f.path)
+        tail = f"{_CHECKOUT_MID}{word})"
+        if command.startswith(_CHMOD_600):
+            chmods.append(command.removeprefix(_CHMOD_600))
+        elif command.startswith(_CHECKOUT_HEAD) and command.endswith(tail):
+            checkouts.setdefault(command[: -len(word) - 1], []).append(word)
+        else:
+            others.append(command)
+    groups: list[FixGroup] = []
+    if chmods:
+        words = list(dict.fromkeys(chmods))
+        groups.append(FixGroup(_CHMOD_600 + " ".join(words), _CHMOD_OWNER, len(words)))
+    for head, page_words in checkouts.items():
+        words = list(dict.fromkeys(page_words))
+        groups.append(FixGroup(f"{head}{' '.join(words)})", CHECKOUT_OWNER, len(words)))
+    groups += [FixGroup(c, "", 1) for c in dict.fromkeys(others)]
+    return groups
 
 
 def _lint_one_page(repo: Path, path: str) -> list[LintFinding]:

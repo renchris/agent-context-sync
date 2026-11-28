@@ -703,7 +703,9 @@ def test_status_names_the_finding_the_blocked_syncs_next_named_c3643(
     out = capsys.readouterr().out.splitlines()
     assert any(x.startswith("  BLOCKING SYMLINK topics/escape: ") for x in out), out
     [sync_next] = [x for x in out if x.startswith(loop.NEXT_PREFIX)]
-    assert f"lines above): {rel}: body does not match rendered_sha256" in sync_next, sync_next
+    # B13 round 49 C3713: the step names both, the page's checkout first, then the symlink's no-fix words
+    assert "lines above): put back 1 hand-edited page with " in sync_next, sync_next
+    assert f"checkout -- '{rel}')" in sync_next and "; topics/escape: " in sync_next, sync_next
     with manifest_mod.Manifest(initialised.state_paths.db) as manifest:
         block = cycle_mod.LandGateBlock.from_meta(manifest.get_meta(cycle_mod.LAND_GATE_BLOCK_META))
     assert block is not None and (block.code, block.path, block.count) == ("FRONTMATTER", rel, 2), block
@@ -716,6 +718,100 @@ def test_status_names_the_finding_the_blocked_syncs_next_named_c3643(
         .replace("the BLOCKING lines above", f"the BLOCKING lines under ## Lint findings in {state}")
         + ")"
     ), fail
+
+
+def _pages(config: Config) -> list[Path]:
+    return sorted(p for p in (config.docs_repo / "mirror").rglob("*.md") if p.name != "CLAUDE.md")
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root opens a mode-000 file")
+def test_a_blocked_run_names_every_page_and_command_in_every_output_c3713(
+    initialised: Config, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """B13 round 49 C3713, ruling 239 (and its regressions rule): with two blocking pages the sync's NEXT,
+    sync --json's ``next``, STATE.md's Next and status's fix gave the first page's command only, so the agent
+    fixed one page a run. One page this account cannot read and one hand-edited page give one step naming
+    both, a chmod 600 group and a checkout group with their owners' words, then the sync, alike in every
+    output; the JSON's commands, run through ``sh -c``, let the next sync land."""
+    cfg = str(initialised.config_path)
+    assert cli.main(["sync", "--once", "--config", cfg]) == cli.EXIT_OK
+    repo = initialised.docs_repo
+    locked, edited = _pages(initialised)[:2]
+    locked.write_text(locked.read_text(encoding="utf-8") + "\n", encoding="utf-8")  # dirty, so it is linted
+    edited.write_text(edited.read_text(encoding="utf-8") + "hand edit\n", encoding="utf-8")
+    locked.chmod(0)
+    capsys.readouterr()
+    try:
+        assert cli.main(["sync", "--config", cfg]) == cli.EXIT_FAILED
+        out = capsys.readouterr().out.splitlines()
+        rc, lines = _status(cfg, capsys)
+        assert cli.main(["sync", "--config", cfg, "--json"]) == cli.EXIT_FAILED
+        doc = json.loads(capsys.readouterr().out)
+    finally:
+        locked.chmod(0o600)
+    rel = edited.relative_to(repo).as_posix()
+    chmod = f"chmod 600 {doctor._shell_path(locked)}"
+    checkout = f"(umask 077 && git --literal-pathspecs -C {doctor._shell_path(repo)} checkout -- '{rel}')"
+    step = (
+        "the land gate blocked this sync's commit (2 blocking findings, the BLOCKING lines above): "
+        f"restore the read bit of 1 page with `{chmod}` (the person's or the agent's step; the content is "
+        f"untouched); put back 1 hand-edited page with `{checkout}` (the agent's step: it puts back "
+        "agentsync's own page and discards only the hand edit); then run `~/.local/bin/agentsync sync`"
+    )
+    assert [x for x in out if x.startswith(loop.NEXT_PREFIX)] == [loop.NEXT_PREFIX + step], out
+    state_md = repo / "_sync" / "STATE.md"
+    state = "~/" + state_md.relative_to(Path.home()).as_posix()
+    assert rc == cli.EXIT_FAILED
+    [fail] = [ln for ln in lines if ln.startswith("[FAIL] last_run.land_gate ")]
+    assert fail.split(" (fix: ", 1)[1] == (
+        step.replace("this sync's commit", "the last sync's commit").replace(
+            "the BLOCKING lines above", f"the BLOCKING lines under ## Lint findings in {state}"
+        )
+        + ")"
+    ), fail
+    # the JSON's run is blocked too, so STATE.md's Next is that run's: the same step, where its lines are
+    assert loop.NEXT_PREFIX + step.replace("lines above", "lines under ## Lint findings") in (
+        state_md.read_text(encoding="utf-8").splitlines()
+    )
+    assert [(s["command"], s["argv"]) for s in doc["next"]] == [
+        (chmod, ["/bin/sh", "-c", chmod]),
+        (checkout, ["/bin/sh", "-c", checkout]),
+        ("~/.local/bin/agentsync sync", cli._argv("~/.local/bin/agentsync sync")),
+    ], doc["next"]
+    assert doc["next"][0]["when"] == step.replace("lines above", f"lines {cli.IN_THIS_DOCUMENT}")
+    for s in doc["next"][:2]:
+        subprocess.run(s["argv"], check=True)
+    assert cli.main(["sync", "--config", cfg]) == cli.EXIT_OK
+    assert re.search(r" · commit [0-9a-f]{12} · ", capsys.readouterr().out)
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root opens a mode-000 file")
+def test_two_unreadable_pages_take_one_chmod_and_the_next_sync_lands_c3713(
+    initialised: Config, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """B13 round 49 C3713, ruling 239: two mode-000 pages gave a NEXT with the first page's chmod alone, so
+    a second blocked run followed. Both pages are one ``chmod 600``, and running it lets the next sync
+    land."""
+    cfg = str(initialised.config_path)
+    assert cli.main(["sync", "--once", "--config", cfg]) == cli.EXIT_OK
+    pages = _pages(initialised)[:2]
+    for page in pages:
+        page.write_text(page.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+        page.chmod(0)
+    capsys.readouterr()
+    try:
+        assert cli.main(["sync", "--config", cfg]) == cli.EXIT_FAILED
+    finally:
+        for page in pages:
+            page.chmod(0o600)
+    [next_line] = [x for x in capsys.readouterr().out.splitlines() if x.startswith(loop.NEXT_PREFIX)]
+    chmod = "chmod 600 " + " ".join(doctor._shell_path(p) for p in pages)
+    assert f"read bit of 2 pages with `{chmod}` (the person's" in next_line, next_line
+    for page in pages:
+        page.chmod(0)
+    subprocess.run(["/bin/sh", "-c", chmod], check=True)
+    assert cli.main(["sync", "--config", cfg]) == cli.EXIT_OK
+    assert re.search(r" · commit [0-9a-f]{12} · ", capsys.readouterr().out)
 
 
 def test_a_commit_with_no_mirror_change_says_what_its_zero_counts(capsys: pytest.CaptureFixture[str]) -> None:

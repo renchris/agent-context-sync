@@ -2242,13 +2242,13 @@ def test_state_md_next_is_the_blocking_finding_that_held_the_commit(env: Env) ->
     )
     assert want.rule == 1
     assert _state_next_block(env.text("_sync/STATE.md")) == want.lines()
-    # B13 round 16 T55: the count by number, at 2 as well
+    # B13 round 16 T55: the count by number, at 2 as well; B13 round 49 C3713, ruling 239: every page named
     other = dataclasses.replace(finding, path="topics/a/y.md")
     env.pub.write_state(blocked(finding, other), [status("src")])
     assert _state_next_block(env.text("_sync/STATE.md"))[0] == (
         "NEXT: the land gate blocked this sync's commit (2 blocking findings, the BLOCKING lines under ## "
-        "Lint findings): topics/a/x.md: a symlink; this finding has no fix for the agent: show the BLOCKING "
-        "lines to the person and go to the report"
+        "Lint findings): topics/a/x.md, topics/a/y.md: this finding has no fix for the agent: show the "
+        "BLOCKING lines to the person and go to the report"
     )
     env.pub.write_state(report(findings=(dataclasses.replace(finding, blocking=False),)), [status("src")])
     assert _state_next_block(env.text("_sync/STATE.md")) == loop.next_step(env.config).lines()

@@ -54,6 +54,7 @@ from agentsync.model import (
     SYNC_OUTPUT_END,
     ConversionStatus,
     CycleMode,
+    LintFinding,
     PassKind,
     RowState,
     SourceKind,
@@ -5275,10 +5276,96 @@ def test_land_gate_step_with_no_command_sends_the_agent_to_the_report_c3421() ->
         "x); " + loop.LAND_GATE_NO_FIX
     )
     run = LintFinding("FRONTMATTER", "mirror/s/a.md", fix, blocking=True, command=command)
-    assert loop.land_gate_step([run, bare]) == (
-        "the land gate blocked this sync's commit (2 blocking findings, the BLOCKING lines above): "
+    assert loop.land_gate_step([run]) == (
+        "the land gate blocked this sync's commit (1 blocking finding, the BLOCKING lines above): "
         "mirror/s/a.md: restore it with `(umask 077 && git checkout -- 'mirror/s/a.md')` (the agent's step: "
         "x); then run `~/.local/bin/agentsync sync`"
+    )
+    # B13 round 49 C3713, ruling 239: with a finding that has no command beside it, the step names it and
+    # ends on the no-fix words, never a sync that is sure to block again
+    assert loop.land_gate_step([run, bare]) == (
+        "the land gate blocked this sync's commit (2 blocking findings, the BLOCKING lines above): "
+        "run `(umask 077 && git checkout -- 'mirror/s/a.md')`; topics/a/x.md: " + loop.LAND_GATE_NO_FIX
+    )
+
+
+def _gate_findings(repo: Path, chmods: int, checkouts: int) -> list[LintFinding]:
+    """``chmods`` unreadable pages and ``checkouts`` hand-edited ones, as lints words them."""
+    import errno  # noqa: PLC0415
+
+    from agentsync import lints  # noqa: PLC0415
+
+    denied = PermissionError(errno.EACCES, "denied")
+    out = [
+        LintFinding(
+            "FRONTMATTER",
+            f"mirror/s/p{i:02}.md",
+            lints._unreadable_page(repo, f"mirror/s/p{i:02}.md", denied),
+            command=lints._unreadable_command(repo, f"mirror/s/p{i:02}.md", denied),
+        )
+        for i in range(chmods)
+    ]
+    out += [
+        LintFinding(
+            "FRONTMATTER",
+            f"mirror/s/q{i:02}.md",
+            f"puts back `{lints._checkout_advice(repo, f'mirror/s/q{i:02}.md')}` {lints.CHECKOUT_OWNER}",
+            command=lints._checkout_advice(repo, f"mirror/s/q{i:02}.md"),
+        )
+        for i in range(checkouts)
+    ]
+    return out
+
+
+def test_the_gate_step_groups_every_pages_command_and_says_how_many_more_c3713() -> None:
+    """B13 round 49 C3713, ruling 239: the step names every blocking finding but CYCLE ones, one chmod 600
+    of the unreadable pages and one checkout of the hand-edited ones with their owners' words, the sync only
+    when each has a command, the first 20 and then how many more."""
+    repo = Path("/tmp/contoso-docs")
+    held = loop.land_gate_held([*_gate_findings(repo, 2, 1), LintFinding("CYCLE", "-", "cycle failed: x")])
+    assert held is not None
+    chmod = "chmod 600 '/tmp/contoso-docs/mirror/s/p00.md' '/tmp/contoso-docs/mirror/s/p01.md'"
+    checkout = "(umask 077 && git --literal-pathspecs -C '/tmp/contoso-docs' checkout -- 'mirror/s/q00.md')"
+    assert held == loop.HeldStep(
+        "the land gate blocked this sync's commit (4 blocking findings, the BLOCKING lines above): "
+        f"restore the read bit of 2 pages with `{chmod}` (the person's or the agent's step; the content is "
+        f"untouched); put back 1 hand-edited page with `{checkout}` (the agent's step: it puts back "
+        "agentsync's own page and discards only the hand edit); then run `~/.local/bin/agentsync sync`",
+        (chmod, checkout),
+        sync=True,
+    )
+    many = loop.land_gate_held(_gate_findings(repo, 0, 23))
+    assert many is not None and many.sync and len(many.commands) == 1, many
+    words = [f"'mirror/s/q{i:02}.md'" for i in range(20)]
+    assert many.commands[0].endswith(" checkout -- " + " ".join(words) + ")"), many
+    assert "'mirror/s/q20.md'" not in many.text
+    assert many.text.endswith(
+        "and 3 more: the BLOCKING lines above give each one's fix; then run `~/.local/bin/agentsync sync`"
+    ), many.text
+
+
+def test_status_reads_an_older_rows_block_and_a_new_one_with_every_finding_c3713(tmp_path: Path) -> None:
+    """B13 round 49 C3713, ruling 239: the kept block adds an optional findings list; a row an older build
+    wrote (no ``findings``, no ``command``) still reads, as its first finding, and a new one gives status
+    every page's command, bounded as the step is."""
+    import json  # noqa: PLC0415
+
+    from agentsync.cycle import LandGateBlock  # noqa: PLC0415
+
+    config = _setup(tmp_path)
+    old = json.dumps({"run": 3, "count": 2, "code": "SYMLINK", "path": "topics/x", "message": "a symlink"})
+    block = LandGateBlock.from_meta(old)
+    assert block is not None and block.findings == () and block.command is None, block
+    assert loop.last_land_gate_step(config, block).endswith("topics/x: a symlink; " + loop.LAND_GATE_NO_FIX)
+    findings = _gate_findings(tmp_path, 1, 24)
+    new = LandGateBlock.from_meta(LandGateBlock.of(9, findings).to_meta())
+    assert new is not None and new.count == 25 and len(new.findings) == 20 and new.fixable, new
+    step = loop.last_land_gate_step(config, new)
+    held = loop.land_gate_held(findings)
+    assert held is not None
+    assert step == held.text.replace("this sync's", "the last sync's").replace(
+        "lines above",
+        f"lines {loop.LINT_FINDINGS_BELOW} in {loop._shown(loop.expand(config.docs_repo) / loop._STATE_MD)}",
     )
 
 

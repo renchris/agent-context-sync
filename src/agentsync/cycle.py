@@ -403,10 +403,32 @@ class LandGateBlock:
     path: str
     message: str
     command: str | None = None  # the finding's own fix command (B13 round 49 C3612 with C3644, ruling 239)
+    # every blocking finding but a CYCLE one, the first LAND_GATE_KEPT in the report's order, each message one
+    # line of at most publish's reason bound as STATE.md quotes it; () in a row an older build wrote (C3713)
+    findings: tuple[LintFinding, ...] = ()
+    fixable: bool | None = None  # every blocking finding had a command; None in an older row (C3713)
 
     def finding(self) -> LintFinding:
         """The first blocking finding, as the cycle had it."""
         return LintFinding(self.code, self.path, self.message, command=self.command)
+
+    def named(self) -> tuple[LintFinding, ...]:
+        """The findings the step names: the kept list, else the first finding alone (an older row)."""
+        return self.findings if len(self.findings) > 1 else (self.finding(),)
+
+    @classmethod
+    def of(cls, run: int, findings: Sequence[LintFinding]) -> LandGateBlock:
+        """The block of ``run`` from its findings in the report's order: the count of blocking ones, the
+        first of them, and the gate's (every blocking one but a CYCLE one), bounded (B13 round 49 C3713)."""
+        blocking = [f for f in findings if f.blocking]
+        gate = [f for f in blocking if f.code != "CYCLE"] or blocking
+        first = blocking[0]
+        kept = tuple(
+            LintFinding(f.code, f.path, _one_line(f.message), command=f.command)
+            for f in gate[:LAND_GATE_KEPT]
+        )
+        fixable = all(f.command is not None for f in gate)
+        return cls(run, len(blocking), first.code, first.path, first.message, first.command, kept, fixable)
 
     def to_meta(self) -> str:
         """The meta value: one JSON object."""
@@ -418,6 +440,11 @@ class LandGateBlock:
                 "path": self.path,
                 "message": self.message,
                 "command": self.command,
+                "findings": [
+                    {"code": f.code, "path": f.path, "message": f.message, "command": f.command}
+                    for f in self.findings
+                ],
+                "fixable": self.fixable,
             },
             sort_keys=True,
         )
@@ -441,7 +468,37 @@ class LandGateBlock:
             return None
         code, path, message = (str(t) for t in texts)
         command = data.get("command")  # absent from a row an older build wrote: no command, as it had none
-        return cls(run, count, code, path, message, command if isinstance(command, str) else None)
+        fixable = data.get("fixable")
+        return cls(
+            run,
+            count,
+            code,
+            path,
+            message,
+            command if isinstance(command, str) else None,
+            _kept_findings(data.get("findings")),
+            fixable if isinstance(fixable, bool) else None,
+        )
+
+
+LAND_GATE_KEPT = 20
+"""How many of a blocked run's findings :class:`LandGateBlock` keeps: as many as the step names
+(``loop.LAND_GATE_SHOWN``; B13 round 49 C3713, ruling 239)."""
+
+
+def _kept_findings(raw: object) -> tuple[LintFinding, ...]:
+    """A meta row's ``findings`` list, () for none or one that is not such a list (an older row has none)."""
+    if not isinstance(raw, list):
+        return ()
+    out: list[LintFinding] = []
+    for item in raw[:LAND_GATE_KEPT]:
+        if not isinstance(item, dict):
+            return ()
+        code, path, message, command = (item.get(k) for k in ("code", "path", "message", "command"))
+        if not (isinstance(code, str) and isinstance(path, str) and isinstance(message, str)):
+            return ()
+        out.append(LintFinding(code, path, message, command=command if isinstance(command, str) else None))
+    return tuple(out)
 
 
 _REREAD_STREAK = 3
@@ -4292,10 +4349,7 @@ class _Cycle:
         count and the first blocking finding in the report's order (:meth:`_ordered_findings`), so status
         names the block after this sync's screen is gone (B13 round 48 C3531 with C3457, ruling 223; round 49
         C3643, ruling 239)."""
-        first = next(f for f in self._ordered_findings() if f.blocking)
-        block = LandGateBlock(
-            self.run_id, self._blocking_count(), first.code, first.path, first.message, first.command
-        )
+        block = LandGateBlock.of(self.run_id, self._ordered_findings())
         self.manifest.set_meta(LAND_GATE_BLOCK_META, block.to_meta())
 
     def _report(self, commit_sha: str | None, *, promoted: bool = False) -> CycleReport:
