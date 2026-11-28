@@ -10880,6 +10880,10 @@ _ROUND_49_B_PARAGRAPH_AMENDS = (
     ("16.297", "**The land gate's checkout names its owner and puts back one literal", "§16.303 C3612"),
     ("16.297", "**The land gate's checkout names its owner and puts back one literal", "§16.303 C3713"),
     ("16.297", "**The land gate's checkout names its owner and puts back one literal", "§16.303 C3663"),
+    ("16.292", "**A blocked sync says it was blocked, and an unreadable page names", "§16.303 C3642"),
+    ("16.297", "**A sync that failed after the land gate reads as failed** (C3447 and", "§16.303 C3642"),
+    ("16.297", "**A failed sync's step is its own** (C3409; ruling 222; amends", "§16.303 C3642"),
+    ("16.297", "**Status FAILs while the land gate's block of the last sync stands**", "§16.303 C3671"),
     ("16.300", "- `status --json` prints `_Status.document()`:", "§16.303 C3612"),
 )
 """Round 49 lane B's dated lines no claim holds: C3722's beside the C3206 and C3241 paragraphs (the

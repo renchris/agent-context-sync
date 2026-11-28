@@ -1099,7 +1099,7 @@ class CycleReport:
     # SUPERSEDED (2026-11-28, §16.303 C3615): carried_failed, never read, deleted; carried_failed_runs stays
     carried_failed_runs: tuple[int, ...] = ()  # 2026-11-27 (§16.297 C3444): the runs that failed, not blocked
     land_gate_blocked: bool = False  # 2026-11-25 (§16.292 C3227): the gate held the commit, never a CYCLE finding
-    cycle_failed: bool = False  # 2026-11-27 (§16.297 C3416): the cycle raised and committed nothing
+    cycle_failed: bool = False  # 2026-11-28 (§16.303 C3614): the cycle raised (commit_sha set: after it landed)
     commit_holds_mirror: bool = False  # 2026-11-25 (§16.292 C3228): the commit holds a mirror/ path
 
 TEAMS_MONTH_SCHEMA = "agentsync.teams-month/1"
@@ -48212,6 +48212,8 @@ Amended 2026-11-27, §16.297 C3416: such a cycle's run line now reads `commit no
 Amended 2026-11-27, §16.297 C3409: its NEXT, STATE.md's Next and `sync --json`'s next are
 `loop.failed_cycle_step`'s, ``this sync failed before its commit landed (the BLOCKING CYCLE line <where>):
 <message>; once that is fixed, run `~/.local/bin/agentsync sync` ``, never the loop's.
+Amended 2026-11-28, §16.303 C3642: a failure after the commit landed takes this step's landed form, `this sync's
+commit <sha12> landed, then the sync failed (...)`, never the loop's.
 Amended 2026-11-27, §16.297 C3446: `loop.held_lines` puts the gate's step (or C3409's) ahead of every loop rule in
 all three outputs, the WAITING ON YOU and note lines kept; STATE.md no longer takes it as rule 1's fix.
 Amended 2026-11-27, §16.297 C3531: the block outlives the sync's screen: the cycle keeps it in manifest meta
@@ -49377,6 +49379,9 @@ failed)` and `cli._cycle_outcome` gives `committed | blocked | failed | unchange
 `blocked` does, accept-deletions alike. Tests:
 `test_a_sync_that_fails_after_the_land_gate_passed_never_says_the_gate_blocked_it_c3227` and
 `test_cli_json.py::test_a_sync_that_fails_after_the_land_gate_passed_is_failed_with_its_finding_c3447`.
+Amended 2026-11-28, §16.303 C3642: cycle_failed is set whenever the cycle raised, a commit that landed before the
+raise too, which the run line reads as `<sha12> (landed, then the cycle failed)` and _cycle_outcome as failed with
+run.commit set.
 
 **A failed sync's step is its own** (C3409; ruling 222; amends §16.292 C3227). STATE.md's Next, the screen's NEXT and
 the JSON's next gave the loop's step after a failed cycle, as if it had landed. `loop.failed_cycle_step` gives ``this
@@ -49384,6 +49389,8 @@ sync failed before its commit landed (the BLOCKING CYCLE line <where>): <message
 `~/.local/bin/agentsync sync` ``, and `loop.held_step` chooses: a gate block takes `land_gate_step`, a failure this
 step, otherwise the loop's. Tests: the C3227 test above (screen and STATE.md),
 `test_state_md_next_is_the_blocking_finding_that_held_the_commit` and the C3447 JSON test.
+Amended 2026-11-28, §16.303 C3642: a failure after the commit landed takes this step's landed form, `this sync's
+commit <sha12> landed, then the sync failed (...)`, never the loop's.
 
 **A held sync gives one NEXT** (C3446; ruling 223; amends §16.292 C3227). STATE.md took the gate step as rule 1's fix,
 behind the skill and sign-in rules, so a blocked sync gave three NEXTs. `loop.held_lines` puts `held_step`'s step
@@ -49462,6 +49469,8 @@ the first collected; the meta object gains "command" (C3612) and an optional "fi
 Amended 2026-11-28, §16.303 C3640: after such a cycle status's fix names run <N>'s commit and STATE.md's ## Land gate
 block (run <N>), which holds the blocked run's lines, and says first that a later sync failed before the gate; a gate
 that passes deletes the record even if the commit then raises.
+Amended 2026-11-28, §16.303 C3671: a cycle failure with no commit landed is kept apart, in meta cycle_failure, and
+status's last_run.cycle, checked before this one and exempt from _blocks_install too, FAILs it.
 
 **A crashed run forgets only its own rows** (C3411; ruling 224). The run after a crash cleared every failed run's
 run_changes rows, so a run the land gate blocked before the crash was neither counted nor named by the commit that
@@ -51094,6 +51103,78 @@ committed copy to put back, so this finding names no command`, and the gate step
 `test_lints.py::test_the_checkout_puts_back_heads_page_over_a_staged_hand_edit_c3663` (staged, and staged then edited
 again: run through `sh -c`, the page is HEAD's at mode 600, nothing staged, the gate clear) and
 `test_a_hand_edited_page_head_never_held_names_no_command_c3663`.
+
+**A commit that landed before the cycle failed is named, with its own step** (C3642 with C3614; ruling 239; C3614's
+fix over C3642's `cycle_failed` False, which gave the loop's step; amends §16.297 C3416 and C3409). A step after
+`gitops.commit_cycle` landed the commit (the holds-mirror read, `head_tree_sha`, `set_tree_sha`, `tag_published`)
+could raise an ordinary exception; `run()` bound `commit_sha` only from `_commit`'s return, so the run line read
+`commit none (the cycle failed)`, the NEXT `this sync failed before its commit landed`, STATE.md `commit: none
+(nothing content-changing)` and the runs row a null sha, while HEAD held the commit. The cycle keeps two facts:
+`_Cycle._landed_sha`, set the moment `commit_cycle` returns a sha, and `_cycle_failed`, now set whenever the cycle
+raised; the `except` branch takes `commit_sha = self._landed_sha` first, the manifest-unreadable path too. The run
+line and STATE.md's `run:` line share `loop.commit_words`: `<sha12>`, `<sha12> (landed, then the cycle failed)`,
+`none (blocked by the land gate)`, `none (the cycle failed)` or `none (no content change)` (STATE.md's old `none
+(nothing content-changing)` is gone). `loop.held` no longer returns None for a set sha: a failed cycle with a sha
+gives `failed_cycle_step(..., landed=)`, ``this sync's commit <sha12> landed, then the sync failed (the BLOCKING
+CYCLE line <where>): <message>; once that is fixed, run `~/.local/bin/agentsync sync` ``, in the text NEXT,
+STATE.md's Next and `sync --json`'s next; `cli._cycle_outcome` gives `failed` whenever the cycle raised (the gate's
+block aside), `run.commit` the sha, and `_run_doc` keeps the findings. The runs row stores the sha with status
+`failed`; the next sync moves `published` to HEAD. Tests:
+`test_cli.py::test_a_commit_that_landed_before_the_cycle_failed_is_named_with_its_own_step_c3614` (tag_published
+and head_tree_sha raising GitError after a real commit) and
+`test_cli_json.py::test_a_sync_whose_cycle_failed_after_its_commit_landed_is_failed_with_the_commit_c3614`.
+
+**A git failure names git's own error, never its argv cut mid-way** (C3705; ruling 239). A commit refused by git
+(`.git/refs/heads` read-only) gave a CYCLE finding, NEXT and STATE.md Next of `cycle failed: git commit -q
+--no-verify --cleanup=strip -F - --only -- :(literal)mirror ...`, the argv of up to 21 pathspecs cut at 300
+characters before git's `cannot lock ref`. The finding now takes `cycle._failure_words(exc)`: for a `GitError`,
+`GitError.brief()`, `git <cmd> failed (<rc>): <why>`, `<cmd>` the argv's first word and `<why>` git's last `fatal:`
+or `error:` line, else its last non-blank line (none: no `: <why>`), the home folder in it as `~/` (as HOME spells
+it and as its real path, `errors._home_shown`); any other exception keeps `str(exc) or repr(exc)`. `str(GitError)`
+is unchanged and keeps the whole argv for the logged traceback. Tests:
+`test_cli.py::test_a_commit_git_refuses_names_gits_own_error_never_the_cut_argv_c3705` (refs/heads at 0o500: the
+finding, NEXT and STATE.md Next hold `git commit failed (128): fatal: cannot lock ref 'HEAD': Unable to create
+'~/...main.lock': Permission denied`, no `:(literal)`, no home path) and
+`::test_a_git_failure_reads_its_command_code_and_last_fatal_line_the_traceback_its_argv_c3705`.
+
+**Status FAILs a sync whose cycle raised before its commit landed, until a sync ends without that failure**
+(C3671; ruling 239; makes worse True for clearing only on a commit; amends §16.297 C3531). After such a sync status
+exited 0 with the loop's step, breaking "status prints the same NEXT: line without syncing, unless one of its
+checks FAILs". The cycle keeps manifest meta `cycle_failure` (`cycle.CYCLE_FAILURE_META`), one JSON object `{"run",
+"message"}` (`cycle.CycleFailure`), written where the run's CYCLE finding is appended when no commit landed, and
+deleted at every later run's land gate decision, blocked, passed or skipped on a clean tree, so a healthy sync that
+commits nothing clears it (a failure with 0 changes leaves a clean tree, `_sync/STATE.md` being gitignored); a raise
+after that decision writes it again only with no commit landed. Status's and doctor's new check `last_run.cycle`
+(`doctor._check_last_run_cycle`, ERROR, in `_STATE_FOLDER_GROUPS`, before `last_run.land_gate` in the check table so
+after a block and then a failure before the gate status's NEXT names the newer run's cause) reads `[ok]
+last_run.cycle — no sync's cycle failure stands` (`doctor.CYCLE_CLEAR`) with none, else FAILs with `run <N> failed
+before its commit landed; no sync has ended without failing since` (`doctor.cycle_failed_detail`), fix
+`loop.last_failed_cycle_step`: ``the last sync failed before its commit landed (the BLOCKING CYCLE line under ##
+Lint findings in ~/<docs>/_sync/STATE.md): <message>; once that is fixed, run `~/.local/bin/agentsync sync` ``
+(`failed_cycle_step`'s words, its new keyword `whose`); an older-schema or busy manifest gives `[info]`.
+`cli._blocks_install` exempts it as it exempts `last_run.land_gate` (`cli._SYNC_FIXED_CHECKS`). Tests:
+`test_cli.py::test_every_output_names_one_cause_for_each_way_a_sync_ends_c3671` (blocked, failed, committed,
+unchanged and landed-then-failed: the run line, the text NEXT, `sync --json`'s outcome and next, STATE.md's Next,
+status's NEXT and exit code and its `last_run.cycle` row),
+`::test_a_failure_that_changed_nothing_is_cleared_by_a_healthy_sync_with_no_commit_c3671`,
+`::test_after_a_block_and_then_a_failure_before_the_gate_status_names_the_failure_first_c3671`,
+`::test_a_kept_cycle_failure_reads_back_only_a_run_and_a_message_c3671`, and the C3227 test (now: status exits 1
+with one `[FAIL] last_run.cycle` and the NEXT `the last_run.cycle check failed: do what the fix on its [FAIL] line
+below says`).
+
+**Status's kept-block fix names a later failure only for a run that ended failed, and an older row's command is
+rebuilt** (C3640 and C3612 review fixes; ruling 239). `doctor._check_last_run_land_gate` passed any newer runs row
+to `last_land_gate_step`, so a run still `running`, or one the next run marked `aborted` after a kill, read as "a
+later sync failed before the gate" and pointed at lines STATE.md does not hold (only `_after` rewrites it). It now
+reads the newest 50 rows (`doctor._ENDED_SCAN`), takes the newest whose status is neither `running` nor `aborted`
+(`doctor._NOT_ENDED`), and passes it only when that run ended `failed`; otherwise the plain form. A `land_gate_block`
+row an older build wrote has no `command` (and no `fixable`), so a hand-edited or unreadable page's fix ended in
+`LAND_GATE_NO_FIX`; `loop._with_rebuilt_command` rebuilds it with `lints.rebuilt_command(repo, code, path,
+message)`: a FRONTMATTER finding opening `body does not match rendered_sha256: ` (`lints._HAND_EDITED`) gets
+`lints._checkout_advice`, one opening `the page cannot be read (permission denied): ` (`lints._UNREADABLE_DENIED`)
+the `chmod 600` lints builds, any other none. Tests:
+`test_cli.py::test_a_newer_run_that_never_ended_keeps_status_on_the_blocked_runs_plain_step_c3640` and
+`::test_a_block_row_an_older_build_wrote_gives_the_findings_rebuilt_command_c3612` (hand-edited, unreadable, other).
 
 ### 16.304 Round 49: the converters: every part of a message reaches its page as text or as an Attachments row, no control character in any field, a page published before C3532 and C3533 read again once (eml's emitter 1.1.6), and the speech seed on its own clock (2026-11-28, wave B13 round 49 lane E)
 
