@@ -5604,7 +5604,7 @@ redact_stream() {
 		LC_ALL=C sed -E "s/(^|[^A-Za-z0-9_-])(purge (--queue --forget )?id=)[^<[:space:]\`'\"][^[:space:]\`'\"]*/\\1\\2<its id>/g" |
 		LC_ALL=C sed -E -f <(gov_value_sed) | hold_cut |
 		REDACT_PAIRS="$pairs" REPO_SLUG="$(repo_slug)" \
-		FIXED_PHRASES="$FIXED_CAPS_PHRASES|$FIXED_VALUE_PHRASES" SL_KEPT="${CUT_SOURCE_LOCAL_KEPT:-}" AGENTSYNC_VERBS="$AGENTSYNC_VERBS" CUT_SEP="$CUT_SEP" CUT_SEP_ERE="${CUT_SEP_ERE:-}" LC_ALL=C awk "$SEP_RUN_AWK"'
+		FIXED_PHRASES="$FIXED_CAPS_PHRASES|$FIXED_VALUE_PHRASES" LOCAL_KEPT_ROWS="${CUT_SOURCE_LOCAL_KEPT:-}" AGENTSYNC_VERBS="$AGENTSYNC_VERBS" CUT_SEP="$CUT_SEP" CUT_SEP_ERE="${CUT_SEP_ERE:-}" LC_ALL=C awk "$SEP_RUN_AWK"'
 	function tsp(x) { gsub(/\t/, " ", x); return x } # each TAB a space, one byte for one (C2671)
 	# The line is kept as pieces, plain text or a placeholder (held): a later pair never matches inside a
 	# placeholder an earlier one wrote ("<name>" stays whole beside a folder named "name"), as in the Python
@@ -5819,7 +5819,7 @@ redact_stream() {
 	}
 	BEGIN {
 		nsl = 0
-		n = split(ENVIRON["SL_KEPT"], w, "|"); for (q = 1; q <= n; q++) if (w[q] != "") slp[++nsl] = "--source-local " w[q]
+		n = split(ENVIRON["LOCAL_KEPT_ROWS"], w, "|"); for (q = 1; q <= n; q++) if (w[q] != "") slp[++nsl] = "--source-local " w[q]
 		SEPC = ENVIRON["CUT_SEP"] # a separator byte, the block\047s class (B13 round 40 C1890 with C1837)
 		SEPR = seprun() # the run between a value\047s words: CUT_SEP but agent_protect\047s delimiters
 		SEPM = sepmb() # and the multibyte blanks, each a separator (C3405)
