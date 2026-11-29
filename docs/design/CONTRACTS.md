@@ -52006,7 +52006,8 @@ returned `None`, the table had no row, and §16.28's "Any other key that would b
 key written as 0 whenever the run recorded a cache row. The stub keeps its text and a dated line after the
 `agentsync.manifest` block gives `served`, `stored` and the `bool`, as the C3534 line gives `commit_cycle`'s keyword;
 the table takes a `cache_served` row and the 0-key sentence a dated line naming the exception, each in C3450's words
-(`(by §16.297 C3450)`). Lane B's C3649 and lane RA's C3638 with C3650 date their own words (ruling 243). Test:
+(`(by §16.297 C3450)`). Lane B's C3649 and lane RA's C3638 with C3650 date their own words (ruling 243),
+but for the run-record table's `cache_served` cell, which takes lane RA's words in a lane D line (below). Test:
 `tests/test_deploy_pack.py::test_c3450s_words_reach_the_manifest_stub_and_the_run_record_c3660`.
 
 **A second inbox on a link to a real folder resolves at load, so the walk's symlink alarm is not its answer** (C3697;
@@ -52018,6 +52019,37 @@ keeping the typed path, makes things worse: the arm then skips that root on ever
 nothing enumerated) for a source that syncs today. No code moves; the paragraph and ruling 226 keep their words and
 take dated lines bounding the alarm to a root still a link at walk time. Test:
 `tests/test_deploy_pack.py::test_a_second_inbox_on_a_link_resolves_at_load_and_takes_no_symlink_alarm_c3697`.
+
+**The guide's land-gate Loop rule names the rule-1 steps that lead beside it** (C3659; ruling 239;
+`docs/deploy/setup-feedback.md`). The guide said, with no condition, that while a land gate block stands the Loop line
+is rule 1's `the last_run.land_gate check failed: ...`, while `loop.next_step` gives a missing or stale skill copy's
+step and a Graph sign-in ahead of every FAIL's fix, and the caller's fixes keep Doctor's order, the agent's first,
+`last_run.land_gate` the last check but one: with a stale skill beside a block status's NEXT is the skill's step and the
+[FAIL] line still prints (lane B's
+`tests/test_cli.py::test_status_after_a_blocked_sync_with_a_stale_skill_leads_with_the_skill_and_keeps_the_fail_c3659`,
+063fa08dc). The quoted span C3422's test holds stays; a qualifier after it names those steps in loop's own openers,
+among them the docs repo's own steps, the state_dir.manifest step and an earlier ERROR FAIL's (since C3724 the skill
+rule also yields after a setup run that ended on no folder, and since C3671 `last_run.cycle` sits just before
+`last_run.land_gate`), and a clause says the blocked sync's own output, JSON and STATE.md give the gate's step, never
+the Loop line. The same sentence takes lane B's ruling 239 words: every finding grouped, the first 20 (C3713,
+bfae956e5), the later-failure opener (C3640, d68661fb8) and `last_run.cycle`'s detail, fix and [ok] line (C3671,
+9bb348681). No code moves: status's order is the design setup_report and ruling 227 read. Test:
+`tests/test_deploy_pack.py::test_the_guides_loop_rule_reads_a_held_land_gate_as_status_does_c3422`, extended.
+
+**The guides and COMMON.md take the lanes' landed words** (rulings 239, 241, 242 and 243; C3653, C3636, C3666 with
+C3628, C3604 with C3688, C3722, C3638 with C3650, C3713, C3619; `README.md`, `docs/deploy/README.md`,
+`docs/deploy/setup-feedback.md`, `docs/lanes/COMMON.md`, §16.28). Only lane D writes the guides, each line once from a
+lane's final words, citing its landed sha. Both install guides give a first run behind a proxy install.sh's 50 minutes
+(lane E's 373a270bd; the prompt's 20-minute build clause stays true). setup-feedback.md scores the no-live route from
+the run's own record first (lane RA's b6cbb8a3c), gives the held reason only over a config read and listing held
+folders (the review of C3666), reads the completed none's Loop line in install.sh's `--source-local` form (d6328af84)
+with lane B's single-quoted placeholder (3bb310f12), and counts serves in its Repeat conversions row (73054ee92), as
+§16.28's `cache_served` cell now does by a dated line in lane RA's words. COMMON.md's rulings 223 and 229 take dated
+lines for rulings 239 (bfae956e5) and 242 (5bf1520f8). Tests:
+`tests/test_deploy_pack.py::test_both_install_guides_give_a_first_run_behind_a_proxy_install_shs_50_minutes_c3653`,
+`::test_the_guide_takes_lane_ras_and_lane_bs_round_49_report_words_c3636_c3666_c3604_c3722_c3638`,
+`::test_rulings_223_and_229_take_round_49s_dated_lines_c3713_c3619` and
+`::test_c3450s_words_reach_the_manifest_stub_and_the_run_record_c3660`.
 
 **ci's test job runs as three jobs, balanced by measured time** (C3672; makes worse True for two steps in one job or an
 84/16 split; `.github/workflows/ci.yml`, `CLAUDE.md`, `docs/lanes/COMMON.md`; amends §16.294 C3286). §16.294's C3286
