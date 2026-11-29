@@ -4793,22 +4793,24 @@ a mode-000 source below CloudStorage left unexpected, and the Summary and the fr
 moments; a folder whose name starts with `only adds `, `per folder) ` or `leaves it so too ` after `--source-local `
 keeps that start (C3499's residual); `loop._person_chose_no_folder` reads the whole log's latest run while the report's
 C3497 branch reads the latest attempt's; and a second inbox source that loops still reads unexpected in the report's
-C3513 bucket (lane RA). The shell report does not cut a configured folder whose name ends in a blank (a configured
-`~/Kestrel Plans` with one after it) where the agentsync report cuts `Kestrel Plans`, and the agentsync report printed
-install.out's `\343\200\200Kestrel Plans` list line in clear for a leading-U+3000 folder on disk (C3401's on-disk row,
-measured before ruling 220's twin, to recheck on trunk), both pre-existing; a `#` comment inside a `<( ... )` after a
-multi-line single-quoted awk program runs as commands under /bin/bash 3.2; and step 1 now lists a mid-name non-ASCII
-blank plain and an edge blank escaped (an ASCII space as `\040`), refuses `Project\040` beside `Project ` as a twin,
-marks a folder inside a paused or retired one and never offers it, and every printed placeholder reads `--source-local
-'<folder>'` (lane RB). A sync now puts back a mirror page deleted by hand with a WARNING, walks mirror/ to make pages
-600, and a blocked sync leaves `[FAIL] last_run.land_gate` in status until a sync passes the gate, so round 47's lane B
-find (a hand deletion committed as `0d`) is closed by C3534 (lane B). eml's emitter is 1.1.5, so every `.eml` and `.msg`
-page misses its cached answer once; an `.eml` page may hold `### Part <n> (<type>)` headings and a text/calendar row in
-Attachments, which summaries count as an attachment; and a message page holds no C0 control but tab, newline, form feed
-and CR (lane E). Round 49 rehearses v45 with v44's block (`5c2398fda`, which lane D's note reads as `git show
-4e8a33f53^:README.md`) as scenario C's first old copy, v44 on the old-copy refusal list; a fail-without-fix check copies
-the fixed file aside, never `git stash`; and a test in test_deploy_pack.py that needs install.sh's fixtures imports `env
-as oneshot_env` (lane D). Every lane note passes the note check (`round49/tools/notes-check.sh 48`, 0 FAIL lines).
+C3513 bucket (lane RA) (2026-11-29: closed by round 49's C3651 and C3658, lane RA's `c2eaa0aa7` on trunk, which make a
+looping second inbox the person's on the Doctor line, listable alone). The shell report does not cut a configured folder
+whose name ends in a blank (a configured `~/Kestrel Plans` with one after it) where the agentsync report cuts `Kestrel
+Plans`, and the agentsync report printed install.out's `\343\200\200Kestrel Plans` list line in clear for a
+leading-U+3000 folder on disk (C3401's on-disk row, measured before ruling 220's twin, to recheck on trunk), both
+pre-existing; a `#` comment inside a `<( ... )` after a multi-line single-quoted awk program runs as commands under
+/bin/bash 3.2; and step 1 now lists a mid-name non-ASCII blank plain and an edge blank escaped (an ASCII space as
+`\040`), refuses `Project\040` beside `Project ` as a twin, marks a folder inside a paused or retired one and never
+offers it, and every printed placeholder reads `--source-local '<folder>'` (lane RB). A sync now puts back a mirror page
+deleted by hand with a WARNING, walks mirror/ to make pages 600, and a blocked sync leaves `[FAIL] last_run.land_gate`
+in status until a sync passes the gate, so round 47's lane B find (a hand deletion committed as `0d`) is closed by C3534
+(lane B). eml's emitter is 1.1.5, so every `.eml` and `.msg` page misses its cached answer once; an `.eml` page may hold
+`### Part <n> (<type>)` headings and a text/calendar row in Attachments, which summaries count as an attachment; and a
+message page holds no C0 control but tab, newline, form feed and CR (lane E). Round 49 rehearses v45 with v44's block
+(`5c2398fda`, which lane D's note reads as `git show 4e8a33f53^:README.md`) as scenario C's first old copy, v44 on the
+old-copy refusal list; a fail-without-fix check copies the fixed file aside, never `git stash`; and a test in
+test_deploy_pack.py that needs install.sh's fixtures imports `env as oneshot_env` (lane D). Every lane note passes the
+note check (`round49/tools/notes-check.sh 48`, 0 FAIL lines).
 
 | Lane | Landed (lane commits) |
 |---|---|
@@ -5028,6 +5030,267 @@ review until backlog `8ed9dae0fbc0`'s allow rule; decision `c0777e12a523` answer
 `8ed9dae0fbc0` named in every close). The specs cite `9092300a0`'s line numbers, and the kept lessons in
 `docs/lanes/COMMON.md` now say so. Round 50 rehearses v46, with v45's block (`4e8a33f53`) as scenario C's first old
 copy.
+
+### B13 round 49 landed (2026-11-29)
+
+All five lanes landed, and the prompt is now v46 (`2739cdb2f`, lane D's one commit for ruling 245: turn C3656, C3629,
+C3630, C3665 and the prompt halves of C3713 and C3721), landed after lane B's C3713 gate step (`bfae956e5`) and C3721
+words (`ba81b8956`) and lane RB's ruling 238 filter (`0dd6e065a`) reached trunk, as ruling 245 orders. One v46 clause
+outside ruling 245's list went in with the lead's yes: step 2's timeout reads `30 minutes (50 behind a proxy)`
+(README.md:581, after lane E's C3653 in `373a270bd`; the lead's log at 2026-11-29 05:59(Z)). Notes
+`lanes/r49-<lane>.md`, lead notes `round29/lead-notes.md`. Of the 116 confirmed items, 104 are built on trunk: the lanes
+held 104 (RA 24, RB 28, B 26, E 13, D 13) and the lead 12 (lane L), and the count is the 116 less the 12 lane L items,
+which went into round 50's kit, briefs and harvest and the lead's log, not into this repository's files, so 116 - 12 =
+104; every lane note records each of its ids built and none not built, and C3474 (round 48's, carried into lane RB under
+ruling 234, unbuilt) counts in neither round. An id merged into another counts as built with it (C3633, C3720 and C3704
+under C3601, C3625, C3641, C3662 and C3711 under C3611, C3647 and C3622 under C3657, for example), and a half built by
+another lane counts under the lane that holds its id (among them C3701's step 2 half and C3713's gate step in lane RB's
+`5987e3e28` and `247da6d60`, C3682's shell half in lane RB's `d732b61ae` and `4bc6c7c8f`, C3607's install.sh comment in
+lane RB's `d7c7365fb`, ruling 232's producers for C3634 and C3646 in lane B's `54aa33dca` and lane E's `606afc674`,
+C3656's and C3659's tests in lane B's `063fa08dc`, C3653's guide half in lane D's `50283686a`, and the prompt halves of
+C3713 and C3721 in lane D's v46). Lane RB also built C3617's shell twin (`d6c526460`, its scope grown at lane RA's ask
+under ruling 240), counted under lane RA's C3617. Round 49's own counts stand in both readings: the finders' 6 turns
+(C3611, C3625, C3656, C3700, C3701, C3711), 52 wrongs and 58 small (116 confirmed of 126, 10 refuted, `wf_23368551-739`,
+launched by its Workflow call at about 10:35:24Z on 2026-11-28, the lead's date -u read right after the call, an upper
+bound), and the verifiers' headers as result.json records them, the same 6 turns with 49 wrongs and 61 small; Codex gave
+55 opinions, 1 disputed (C3673, its export lacking `round49/tools/operator-items.sh` and the backlog row), and Gemini
+did not run (no allow rule for `~/.claude/scripts/agy-review.sh`, backlog `8ed9dae0fbc0`, an eleventh round without it);
+the stop rule (no turn and no wrong) is not met under either. The lead's `f02a564a1` carries rulings 232 to 245,
+reserves §16.301 to §16.305 after §16.300 and carries the plan's "B13 round 49" section with class B packet
+`c755a15c2f07`, no item; it took one land run (one verdict in gate-verdicts.log), launched detached at 13:13:40Z
+(`round49/lead/lead-land-r49-lead.log`, its gate slot granted at 13:13:43Z, 4 of 4, no wait), GATE GREEN at 15:04:38Z on
+2026-11-28 with no rebase (rest part 1:49:27, 12 timing tests skipped under load), and pushed at about 15:04:44Z (ci
+`46157936465` success on attempt 1). On it the lanes landed 117 commits (`git log --oneline f02a564a1..f2fb4c9aa`), each
+landed tip's CI read back green on attempt 1 by the lane and the lead.
+
+Lane D's batch 1 landed first, `f02a564a1..01d4a7fb9` (7: `77368ab8a` C3631 with C3661, `285115703` C3632, `a519598f6`
+C3654, `a0db16726` C3627, `593c92b04` C3660, `f0b3eb47d` C3697 and `01d4a7fb9` C3672; ci `46178912111` success, no
+diagrams run), in one run that waited 2707 s for a gate slot and ran its rest part in 3:08:22 on 2 of 4 slots, after its
+`--affected` pre-gate was stopped while still queued for a slot (14:07:12Z: rc=130, SIGINT's code, in gate-verdicts.log;
+its slot line in `round49/scratch-D/affected1.log` reads `killed-while-queued started=0 rc=143`). `01d4a7fb9` is C3672's
+three-part test matrix, and its own run was the first on it: 63:14 from the run's creation to its end, its jobs
+(redaction 29:05, installer 36:45, rest 38:06) starting 23:51 to 25:07 after the run appeared, against 111:26 for round
+49's base `9092300a0` in one job. Lane E landed twice: `01d4a7fb9..373a270bd` (4: `5bf1520f8` ruling 242's ten eml and
+teams items, `606afc674` ruling 232's convert heads, `e4e92004e` C3652 and `373a270bd` C3653; ci `46197154730` and
+diagrams `46197154715` success), in one run, after one `--affected` pre-gate, green at 16:44:43Z after a 2014 s slot
+wait (the classifier refused the lane's pkill of that pre-gate while it queued; not retried), and then C3692 alone,
+`88ed010b7..fc5dde7da` (1, on lane B's C3690 probe in `6b0472f09`; ci `46208754617` success, no diagrams run), in one
+run; neither land log is kept under `round49/`. Lane B's 26 landed in one push, `373a270bd..88ed010b7` (33, `37c8596b8`
+to `88ed010b7`; ci `46203651812` and diagrams `46203651847` success), from `b13/r49-b6`, its rest part 1:13:38 on 4 of 4
+gate slots. Its logs hold five scripts/ship-land.sh runs (`round49/scratch-B/land-b3-1.log` to `land-b6-5.log`): two
+stopped while still waiting for the lock (about 14:26Z and 19:02Z by their files' times), two exited 4 on a rebase
+conflict in test_deploy_pack.py's pins list as lanes D and E landed (about 19:01Z and 22:32Z), nothing pushed, and the
+fifth landed; the note names only the two conflicts. Of its two `--affected` pre-gates, the one at 18:28:48Z went green
+(1:43:53, after a 2365 s slot wait) and the one at 21:39:29Z, on `b13/r49-b2`'s land-gate review fixes, went red (rc=1:
+6 failed in a test part of 2:36:29 and 5 red again on their re-run, test_contracts.py's module-import rows for loop and
+ops.doctor among them), fixed before the land.
+
+Lane RA's land followed, `fc5dde7da..93ab7a1d5` (33, `361847c5d` to `93ab7a1d5`: its 24 items with their review fixes,
+the clean_doctor fixture `e2f3bc97b` and the citations commit `eb8460eef`; ci `46218281145` success, no diagrams run),
+green at 02:59:15Z on 2026-11-29. Before it two of its land runs went red by gate-verdicts.log (rc=1: at 22:36:49Z on
+its branch rebased onto `373a270bd`, fixed in `30939dcbc`, C3658's keyword holding the text `inbox=` that C2663's test
+forbids in setup_report.py; and at 01:57:46Z on `30939dcbc`'s tree, fixed in `93ab7a1d5`, lane B's new `_one_line`
+keeping a leading quoted name whole), and the note adds two rebase conflicts as lanes E and B landed, resolved by hand,
+though it counts three stopped runs where it names four stops; its land logs are not kept under `round49/`. Two of its
+`--affected` pre-gates were SIGTERMed (rc=143), at 20:06:47Z before its tests started and at 20:20:55Z at 71% of them
+after a 4725 s slot wait (`round49/scratch-RA/ra-b9-gate.txt`, `ra-b8-gate.txt`). Ruling 232's group (C3669 with C3703,
+C3601's group, C3634's group and C3682) reached trunk in lane RA's land, not lane RB's: RA's note names lane RB's
+cherry-picks `608fe8d98`, `f16e1c75c`, `98643d9ef` and `d7b5498d8` (from `b13/r49-ra-land1`), but lane RA landed first
+and lane RB's land 5 dropped its copies, so none of those four is on origin/main and the group's trunk shas are lane
+RA's `361847c5d`, `e767a9d46`, `fc5352394` and `34e33fcb2`, with lane RB's C3682 shell half in `d732b61ae` and
+`4bc6c7c8f`. Lane RB's 28 landed in one push, `93ab7a1d5..a9e5a0835` (27, `ae72d4221` to `a9e5a0835`; ci `46230677483`
+and diagrams `46230677488` success), from land 6 of eight scripts/ship-land.sh calls (`round49/scratch-RB/land1.log` to
+`land8.log`): land 1 was stopped at about 18:40Z while still waiting for the lock, the joint tree having test
+regressions; lands 2 and 3 exited 4 at their rebases onto `373a270bd` and `88ed010b7` (a CONTRACTS and pin-table
+conflict, then CONTRACTS dated lines), nothing gated; land 4 was stopped at about 01:44Z while still waiting, a serial
+run having found 3 reds in the lane's commits; land 5's gate went red at 04:32:16Z (exit 5, rest part 1:17:07, one test:
+test_install_streams.py's registry pinned the list exits before C3684's sixth), fixed in `a9e5a0835`; land 6 went GATE
+GREEN at 05:47:39Z (rest part 1:07:13, 10641 passed) and pushed, then exited 9 after `LANDED a9e5a083` when `gh run
+view` failed three times to reach api.github.com, and the lane read both runs back by hand with CLAUDE.md's loop at
+about 06:30Z; land 7, a read-back re-run, was stopped while still waiting for the lock behind lane D; and land 8 at
+08:13:42Z found `HEAD is on origin/main already`, read both runs and exited 0. Its one `--affected` pre-gate was
+SIGTERMed at 20:01:53Z (rc=143) while still queued. Lane D's final land came last, `a9e5a0835..f2fb4c9aa` (12,
+`50283686a` to `f2fb4c9aa`: the guides and dated lines from the lanes' landed words, §16.305, v46 `2739cdb2f` and the
+C3659 review fix; ci `46241470997` and diagrams `46241471006` success), in one run, GATE GREEN at 08:11:59Z (rest part
+1:44:28, 4 of 4), its ship-land ending `LANDED f2fb4c9a, CI green`, exit 0, by 08:52:35Z (when the lead's script kept
+its output, `round49/scratch-D/land-final-lead-copy.log`; ci's run ended 08:51:53Z). Helper branches whose content is on
+trunk (by the notes and the lead's subject check; `git cherry` shows `+` for the squashed and conflict-resolved
+commits): `b13/r49-b` and `b13/r49-b2` to `b13/r49-b6`, `b13/r49-ra-b9`, `b13/r49-ra-presquash`, `b13/r49-ra-land1`,
+`b13/r49-rb2` and `b13/r49-d2` (whose one commit off trunk is its v46 preview merge `8e57a4ee2`).
+
+All five lanes were fired on claude-tertiary (next3) from 13:24:05Z to 13:26:50Z on 2026-11-28 by refire-until.sh, on
+its first try (`round49/refire-until.log`: `== try 1`, then LANES-OK). Lane RB ran as a successor session: its first
+session recycled at 73% context (`round49/scratch-RB/STATE.md`, written at about 18:45Z), and the successor's first
+blocked-list read is at 19:23:51Z; the firer-retire of its pane was refused six times by 07:07Z on 2026-11-29, its stamp
+naming the first session, with nothing of lane RB's open. Lane D recycled once (`round49/scratch-D/recycle-brief.md`,
+21:27:23Z), which the lead's log does not record, and paused on claude-tertiary's weekly limit at about 07:35Z on
+2026-11-29 while its final ship-land ran (gate at 74%); the lead's `round50/rebriefs/recover-D-after-land.sh` waited for
+that land to end, kept its output and then ran cc-lr recover 1401 (the lead's log at 08:52(Z) and 08:54(Z)), and the
+lead verified lane D DONE at 08:55(Z). The lead's own session recycled in place at 14:47Z on 2026-11-28 and was moved
+off claude-tertiary by limit-recover at 07:38Z on 2026-11-29 (next3 and next4 weekly-exhausted). The lead's log records
+no other lane moving accounts or being succeeded.
+
+C3474 (C2060's shell half, round 48's, carried under ruling 234) is not built: backlog `86e78c37979b` (the operator's
+claude-infrastructure settings migration 0100, which holds the classifier allowance the port needs) was listed blocked
+at each of lane RB's nine reads, at its start (13:25:27Z) and right before each of its eight scripts/ship-land.sh calls,
+each logged with the start of the call after it as a pair and the pair before the call that landed marked (04:39:02Z,
+land 6 at 04:39:08Z), as C3675's rule asks; `round50/tools/notes-check.sh 49` passes all five notes (0 FAIL lines), and
+the row was still listed blocked when this section was written. So the strict xfail keeps its one-line reason, now
+naming migration 0100 (C3676, `c577f35e3`, with test_deploy_pack.py's pin and §16.296's dated line), decision
+`c0777e12a523` stays answered Allow, and C3474 carries to round 50's build. Lane RB grew its scope by C3617's shell twin
+(`d6c526460`), and ruling 238 is its `0dd6e065a`.
+
+Of the lead's 12 (lane L), round 50's kit (`round50/tools`, kit workflow `wf_65be0e6f-5b1`, noted at 13:15:40Z and done
+at 14:44Z, `round50/tools/KIT-DONE` written at 2026-11-28T14:44:27Z per the lead's log at 14:44(Z); kit-test 0 failures
+in `round50/scratch-kit/kc3`, 2711 checks) took eleven whole and C3681's harvest half: C3673 in operator-items.sh (every
+blocked row naming agent-context-sync or B13, each row's run line shown, backlog `86e78c37979b` named with its 0100 run
+line); C3674 in recycle-check.sh and recycle-brief.sh (a newer round's KIT-DONE refuses an older kit's recycle), the KIT
+standing line in lead-standing.txt, trunk.sh's and poll.sh's headers and the harvest; C3675 in notes-check.sh (each gate
+read paired with the call after it within 300 s, the landing pair marked), the GATE READ standing line and the harvest;
+C3680 in harvest item 5 (the four conduct slips recorded with no new rule text); C3695 in scenario B's sentence
+following the fixture and its own ALLMARKED probe; C3699 in a brief sentence (each bare read listed by time, never as a
+count) and harvest item 5's K1 corrected to six reads; C3716 in a brief sentence (the `for w h in sb home ...` form and
+`< /dev/null` for while-read loops); C3717 in scenario B's seed paragraph and kitcheck.sh's trash scan; C3718 in the new
+`kit/conduct.sh`, sourced by run.sh, waitrc.sh, fixcheck.sh, statusread.sh, psroot.sh, dbread.sh and waitscan.sh, with
+the harvest's transcript check; C3719 in the new `kit/dbread.sh`; and C3726 in the HOMES form and the new
+`kit/waitscan.sh`. The kit's check slot fixed kitcheck.sh's FIFO-blind `grep -r` (now `grep -D skip`) and
+notes-check.sh's pair parser, and restored two harvest clauses and a C3701 play step. `diff -r round49/tools
+round50/tools` shows those three kit scripts new, nine other kit scripts and sixteen tools changed, and round 49's
+briefs.py and refire-until.sh not yet in `round50/tools`. The lead did C3681's record half directly: the dated
+correction at 2026-11-28 14:44(Z) in `round29/lead-notes.md`, lane D's round 48 batch 2 (`9ae2a8057..5c15e1d26`) pushed
+at about 01:28:52Z (ci `46093307247`), no earlier line edited. None is left undone.
+
+The class B packet `c755a15c2f07` (the triage's 15 calls and lead call 16, lanes RB and B whole and no §16.306; rulings
+232 to 245; conviction 65, deadline 2026-11-30T02:00Z) has every course on origin/main, fifteen calls built as drafted
+and one with a part built otherwise: calls 1 to 3 in `0dd6e065a` (one stopping_fails filter at step 5, blocking_fails,
+DOCTOR_TCC_ONLY and the closing status unchanged; persons_fails, state_chmods, mixed_chmods and misplaced_only reading
+the stopping set; last_run.cycle exempt beside last_run.land_gate), 4 in `432d30e4f`, 5 in `bfae956e5`, 6 in `a5725d296`
+(the bare path refused with its mark's own refusal, inside-synced and contains-synced included, the held clause's words
+kept), 7 in `fc5352394`, `54aa33dca` and `606afc674`, 8 in `c2eaa0aa7`, 9 in `4da078dd0` (install.sh's writers skip only
+a FIFO) and `8d7aa169b` (cli._record_sync_stop opens sync-stops.log O_NONBLOCK and refuses a non-regular file by fstat,
+the twin ruling 240's own text gives lane B), 10 in `176026327` and `404181930`, 11 in `5bf1520f8` and `2090d47df`, 12
+in `73054ee92`, 13 in `77368ab8a`, 14 in `373a270bd`, 15 in `f02a564a1` (round 48's lessons word for word with
+`9092300a0` as the specs' line-number sha, and the lesson that a check which FAILs until a later step runs must never
+stop that step), and 16 in `f02a564a1` (no §16.306 reserved), `88ed010b7` and `a9e5a0835` (one lane B and one lane RB,
+each landed in one push). Built otherwise: call 12's serve line keeps C3650's words for its two clauses, but lane RA's
+reviews dropped C3650's `(a count that also holds for runs of an earlier build)` note, which C3650's spec keeps, and
+added three forms for a run that kept no serve count (`537996f28`: CACHE_ENTRIES_RUNNING and CACHE_ENTRIES_STOPPED, with
+the note's drop; `ef3ad345c`: CACHE_NO_SERVE_COUNT). Details that differ from a call's words, none from its course: call
+7's cut also closes a quote opened and never closed (`_cut_open_quote`, `151e9e552`) and leaves one old form
+unsettleable (a quoted first word with no claimed suffix reads as lane B's form); call 10's held reason is given only
+when every folder the run named is held in today's config (`_every_named_held`, `4e105a180`); and call 6's refusal fails
+open (no tool, no config or a timeout, among others, and every folder goes on as before). The packet was still open when
+this section was written (`cc-decide list --all --json`: status open); with every course on origin/main the lead marks
+it with `cc-decide action`, citing these shas.
+
+Choices that differ from a spec's words, each with its measured reason in the lane's note: C3669 keeps C1635's split for
+a generic or agent word, and its fuzzy add runs before the exact alias, which would otherwise make the spelling known
+first; C3703's LF reading is fuzzy for agentsync's own folders too (`fuzzy="/" not in reading`); C3704's alternative
+regex is not taken; C3636's dated line sits under §16.290's C3209 paragraph, where C3209 is; C3651's `_ROOT_BOTH` gives
+way to ruling 237's `_ROOT_LISTABLE`; and C3723's control was wrong on contact, a state_dir FAIL keeping its own bucket
+(lane RA). list_alias strips a spelling's edge blanks as Redactor.alias does and registers the blankless forms too;
+synced_folders resolves a given path through provider_link_resolved, which canonical_source_root alone missed (C3664);
+with no interpreter the shell reads no triple-quoted path and fails closed, private only (C3707); C3709's stopped-copy
+guard is friction_attempt_stopped; and ruling 238's "steps 7 and 8 only if that sync passes" needed no change, a failed
+first sync already exiting before them (lane RB). C3690 keeps tests/test_loop.py's `_ENTRY_KINDS` and adds
+`_READ_KINDS`, the probe reaching src as `LocalArm.kept_inbox_typed`; a run after a blocked run always commits, so
+C3714's no-commit case is tested on the restoring run; C3721's clause reads `(its error line names it)`, the error lines
+printing above the totals, and counts only the fetch's per-item failures; STATE.md's no-commit run line reads `none (no
+content change)`; a run that landed and then failed keeps no cycle_failure record, so status exits 0 after it; and
+C3640's newest ended run decides, not the newest row (lane B). A delivery report's header blocks take no row
+(`_held_leaves`); `_body_parts` became `_body_walk`; msg reads a version with no `+eml-` part as older; one HTML part
+renders unbalanced as before; and C3634's convert twin is fed a WARNING line, the only level the report reads as
+agentsync's own (lane E). C3659's qualifier names the skill, sign-in and docs repo steps, C3724's no-folder exception
+and last_run.cycle before last_run.land_gate; ruling 245's C3721 words were corrected by measurement to the lines that
+open with a quoted file name, under both `first sync: error:` and `sync: error:`, since cycle.py writes auth, network,
+throttle, listing and purge errors through the same path; the guide's cache row names the three forms lane RA's later
+reviews added; and C3684's exit 3 is said only of a Mac that syncs no folder yet (lane D).
+
+For later lanes and the rehearsal, from each lane note's closing section: lane RA reproduced and did not build one
+defect, for round 50: after a failed `--no-folder` run with no docs repo on disk, loop rule 1's `the docs repo does not
+exist yet: run ... add-source "<folder>"` NEXT reaches the report's Loop line, sending the agent to add a folder after
+the person's none; ruling 241 keeps status's words after a failed none, so the fix belongs in loop rule 1 (lane B's
+loop.py) with the report's C3202 keys following it (probe `round49/scratch-RA/ra-b9-1/probe_item_c.py`). Its other
+residuals, not built: a name whose word after a line break starts lowercase still prints its joined spellings in clear
+in both reports; show_first_sync's relabelled `note:` lines are not read as a sync's lines (a rehearsal probe); an old
+unquoted fetch line loses the error's first words to the cut, and an error holding a slash (`Input/output error`) is
+over-cut to `<path>`; install.sh's `leave that --source-local out`, `--source-local needs a folder` and `--source-local
+is not an existing folder:` still read `<folder-N>` for a folder named `out`, `needs` or `is` (nothing leaks); and
+install.log behind a dangling link still reads as no log on the Python side (lane RA). A bare `--source-local` path
+inside a held folder now exits 2 with its marked row's refusal, a FIFO or `~name` log reads `not read` or `not a regular
+file (not read)` in the shell report, a mode-000 provider folder exits 3 `unreadable`, and a status held only by
+last_run.land_gate or last_run.cycle logs `land-gate-held` and runs the first sync; a test that runs one install.sh
+function alone breaks silently once that function calls a helper, test_no_rc_meaning_caller_* runs every line holding
+`$(rc_meaning` as a statement, and a new failed list exit needs test_install_streams.py's registry pins (lane RB). Error
+lines now quote the file name, the sync line can end `; N file(s) could not be opened (...)`, status can show `· errors
+N` and `[FAIL] last_run.cycle`, and a blocked sync's NEXT names every blocking page in one chmod and one `checkout HEAD
+--` group (lane B). Every local and inbox `.eml` and `.msg` page an emitter below 1.1.5 wrote is read again once on the
+first sync after this build, convert log lines read `'<name>': <words>`, and behind a proxy the speech seed's fetch may
+take up to 20 more minutes on its own clock (lane E). v46's error-line rule covers only a line that opens with a quoted
+file name, its step 2 timeout says `30 minutes (50 behind a proxy)`, and a gate step that gives commands and then `this
+finding has no fix for the agent` has v46 run the commands once and go to the report with no re-run; the reviewer's call
+that the state_dir.manifest step is no rule is not built, since cli._manifest_first puts it ahead of the skill step
+(lane D). Every lane note passes the note check (`round50/tools/notes-check.sh 49`, 0 FAIL lines).
+
+| Lane | Landed (lane commits) |
+|---|---|
+| D | `f02a564a1..01d4a7fb9` (7), `a9e5a0835..f2fb4c9aa` (12, v46 `2739cdb2f`); 13 items |
+| E | `01d4a7fb9..373a270bd` (4), `88ed010b7..fc5dde7da` (1, C3692); 13 items |
+| B | `373a270bd..88ed010b7` (33); 26 items |
+| RA | `fc5dde7da..93ab7a1d5` (33), ruling 232's group among them; 24 items |
+| RB | `93ab7a1d5..a9e5a0835` (27); 28 items, all built, plus C3617's shell twin; C3474 (round 48's) unbuilt |
+| L | 12 items, none in this repository's files |
+
+Learnings: from the round's launch (`wf_23368551-739`'s Workflow call at about 10:35:24Z on 2026-11-28) to the last lane
+land (`f2fb4c9aa`, whose push's ci `46241470997` was created at 08:12:08Z on 2026-11-29, its land gate verdict at
+08:11:59Z; the basis C2691 sets) took about 21.6 hours (21 hours 37 minutes), against round 48's 24.0. All eight pushes
+(the lead's and seven lane lands) came 6 to 12 seconds after their green verdicts, trunk's previous ci run already
+green. The green land gates' rest parts the kept logs ran from 1:07:13 (lane RB's land 6) to 3:08:22 (lane D's batch 1,
+11,302 s, 48% of the 23,400 s ceiling, on 2 of 4 gate slots after a 2707 s slot wait): the lead's 1:49:27, lane B's
+1:13:38 and lane D's final 1:44:28, each on 4 of 4, against round 48's 1:03:37 to 3:09:00. Lane E's two land logs and
+lane RA's are not kept under `round49/`; from the lock's handover to each green verdict took at most 3:31:19 (lane E's
+first, from lane D's push at 19:00:56Z), 1:03:34 (lane E's C3692, from lane B's push at 23:52:13Z) and 1:01:29 (lane
+RA's, from its own red verdict at 01:57:46Z), upper bounds on their gates. gate-verdicts.log holds 18 verdicts from
+13:13Z on 2026-11-28 to the last land: 11 in land mode, 8 green (one for each landed tip, the lead's included) and 3 red
+(rc=1: lane RA's at 22:36:49Z and 01:57:46Z and lane RB's at 04:32:16Z); none from a `--lane` run; and 7 `--affected`
+pre-gates, 2 green (lane E's at 16:44:43Z and lane B's at 18:28:48Z), 1 red (rc=1, lane B's at 21:39:29Z), 3 SIGTERMed
+(rc=143: lane RB's at 20:01:53Z while still queued, lane RA's at 20:06:47Z before its tests and at 20:20:55Z at 71% of
+them) and 1 at rc=130, SIGINT's code (lane D's at 14:07:12Z while still queued, its slot line reading rc=143), each lane
+named by the commit its tree matches; no verdict is a ceiling or stall stop (rc=124; ship-land's exit 5 is a red gate,
+logged rc=1, lane RB's land 5 among them) or a SIGKILL (rc=137).
+
+CI: round 49's eight pushes each went green on attempt 1. The lead's `f02a564a1` ran as one job, 91:54 (pytest's step
+91:16), the last before C3672; from `01d4a7fb9` on each run is three jobs at once, each with ci.yml's `timeout-minutes`
+of 125 (ci.yml:146) as its own clock, and they ran redaction 25:27 to 32:33, installer 28:20 to 36:46 and rest 33:33 to
+40:10, the runs 36:51 to 63:14 from creation to end: `01d4a7fb9` 63:14 (jobs 29:05, 36:45 and 38:06, after runner waits
+of 23:51 to 25:07), `373a270bd` 38:28 (31:16, 36:46, 38:23), `88ed010b7` 44:44 (30:09, 28:20, 33:33, the redaction and
+installer jobs waiting 14:34 and 8:10), `fc5dde7da` 36:51 (25:27, 34:13, 36:48), `93ab7a1d5` 40:15 (26:42, 30:36,
+40:10), `a9e5a0835` 37:22 (30:32, 30:18, 37:18) and `f2fb4c9aa` 39:45 (32:33, 35:38, 39:41). None is flagged: the
+slowest job, `93ab7a1d5`'s rest part at 40:10, ran 84:50 under the limit and the lead's one job 33:06 under it, none
+within 15 minutes; against CLAUDE.md's measured range for the one-job suite (about 18 to 125 minutes once its job
+started), every part sits in that range's lower third (under 54 minutes), and ci.yml (ci.yml:129) and CLAUDE.md keep the
+limit at 125 per job until round 50 times the parts.
+
+Round 50: the round 49 workflow (`round49/round49-workflow.js`, copied for round 50 and edited through
+`round50/tools/edit.py` and `edit-xvendor.py`, codex-only: Codex runs beside Claude, and Gemini only once the operator
+adds the allow rule for `~/.claude/scripts/agy-review.sh`, backlog `8ed9dae0fbc0`; without it round 50 is a twelfth
+round without Gemini) with the harvest list in `round50/tools/harvest-lead.txt`, on this section's landed tip passed as
+its full 40-hex sha, BASE `f02a564a1` (it landed under that sha, so edit.py's BASE49 and remove-worktrees.sh's base
+stand), round 49's built count 104, ids C3801 and up, prompt v46 (`2739cdb2f`, lane D's commit) with v45's block from
+`4e8a33f53` as scenario C's first old copy and v44's (`5c2398fda`) after it, outputs `round50/`. Its verify slots run at
+effort xhigh on the default agent under class B `5d7b313c5073`, which edit.py checks is in the script once. Its review
+reads CONTRACTS §16.301 to §16.305 as round 49's lanes RA, RB, B, E and D, with no §16.306 (lead call 16), so round 50's
+lanes take §16.306 on once the lead's round 50 commit reserves them. Its harvest lead takes each of the lead's log
+entries from 2026-11-28 09:21(Z) on as a finding and asks first for (A) the privacy residuals of rulings 232 and 233
+(measured in both reports and both locales with made-up Contoso values) and C2060's decode under ruling 234 (backlog
+`86e78c37979b`, decision `c0777e12a523` and lane RB's read-and-call pairs), (B) the lane notes' check (`notes-check.sh
+49`) and (C) the class B packet `c755a15c2f07`'s 16 calls; then rulings 232 to 245 in every reader, every ci run on main
+from `9092300a0` against CLAUDE.md's head and the limit, the lanes' residuals and not-built items, the land gate and
+C3065's part ceiling, the kit (round 49's six rehearsals at attempt 1), the Gemini half, the late-start and
+queued-interrupt tests under ruling 117, and round 49's record (C3681's dated correction). C3474 waits on backlog
+`86e78c37979b` and is ported in round 50's build only once that row is off the blocked list. While its slots run, the
+lead reads trunk with `round50/tools/poll.sh` and `trunk.sh`, never a fetch in the operator checkout (C2874). The stop
+rule names Codex and Gemini: a clean round without Gemini goes to the operator before the loop closes.
 
 ## Outlook and the stop rule for prompt versions (2026-10-09; operator ruled 2026-10-10: build everything, see B13)
 
