@@ -6537,7 +6537,9 @@ def test_the_guides_loop_rule_reads_a_held_land_gate_as_status_does_c3422() -> N
     loop's step and exited 0 while the guide said status prints the sync's NEXT unless a check FAILs. Lane B's
     ``last_run.land_gate`` now FAILs until a sync passes the gate, its fix the gate's own step for the last
     sync's commit. setup-feedback.md's Loop rule says so in the check's own words, held to doctor's detail
-    and [ok] line, cli's rule-1 step and loop's two endings."""
+    and [ok] line, cli's rule-1 step and loop's two endings. B13 round 49 C3659: the rule now names the
+    earlier rule-1 steps that lead beside it (loop.next_step's skill and sign-in openers, Doctor's order),
+    lane B's status test playing the stale-skill case, and lane B's ruling 239 words (C3713, C3640, C3671)."""
     from agentsync import cli, loop  # noqa: PLC0415
     from agentsync.cycle import LandGateBlock  # noqa: PLC0415
     from agentsync.ops import doctor  # noqa: PLC0415
@@ -6573,6 +6575,32 @@ def test_the_guides_loop_rule_reads_a_held_land_gate_as_status_does_c3422() -> N
     assert f"`...: <path>: <fix>; {loop.LAND_GATE_NO_FIX}`" in page
     assert f"its [ok] line reads `{doctor.LAND_GATE_CLEAR}`" in page
     assert "(B13 round 48 C3422 with lane B's C3531, a828e1291; ruling 223)" in page
+    # B13 round 49 C3659: status puts the skill and a Graph sign-in ahead of every FAIL's fix, so the guide
+    # qualifies rule 1's step with loop's own openers, in Doctor's order, and says the blocked sync's own step
+    # is not the Loop line; lane B's status test plays the stale-skill case
+    source = inspect.getsource(loop.next_step)
+    skill, signin = "the agentsync-docs skill is missing or out of date:", "sign-in required for"
+    assert source.index(skill) < source.index(signin) < source.index("if fixes:")
+    names = [name for name, _ in doctor._CHECKS]
+    assert names[-3:] == ["last_run.cycle", "last_run.land_gate", "logs"], names
+    assert (
+        "[FAIL] line says`, unless an earlier rule-1 step leads, as it does beside any FAIL: the skill's"
+        f" `{skill} ...` (a missing or stale skill copy, except after a completed none or a setup run that"
+        f" ended on no folder with none live), a Graph `{signin} ...`, the state_dir.manifest FAIL's step"
+    ) in page
+    assert "where last_run.land_gate is the last check but one and last_run.cycle the one before it" in page
+    assert "`setup_report.NO_FOLDER_UNFINISHED_NEXT` (B13 round 49 C3659" in page
+    assert "the Loop line reads status, never that step. That fix is the gate's own step" in page
+    # lane B's ruling 239 words: the later-failure opener, every finding's groups, and last_run.cycle
+    later = "a later sync failed before the gate (its BLOCKING CYCLE line is "
+    held = inspect.getsource(loop.last_land_gate_step)
+    assert "a later sync failed before the gate ({later})" in held and "its BLOCKING CYCLE line is " in held
+    assert f"the fix opens `{later}{loop.LINT_FINDINGS_BELOW} in <STATE.md>); `" in page
+    assert f"the first {loop.LAND_GATE_SHOWN} and then `and <N> more: the BLOCKING lines" in page
+    cycle = "failed before its commit landed; no sync has ended without failing since"
+    assert cycle in inspect.getsource(doctor.cycle_failed_detail)
+    assert f"its detail `run <N> {cycle}`" in page
+    assert f"its [ok] line `{doctor.CYCLE_CLEAR}` (B13 round 49 C3671, lane B's 9bb348681" in page
 
 
 def test_the_guide_reads_ruling_227s_routes_as_the_report_does_c3423_c3424_c3498() -> None:
