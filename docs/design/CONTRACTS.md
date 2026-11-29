@@ -52125,7 +52125,19 @@ Reserved for round 50 lane RB of B13.
 
 ### 16.308 Round 50: a purge cuts every spelling a run has written, a page a live row owns never left off disk and out of HEAD, the land gate's stored block keeps every finding status names, a held step on a line of its own, and a run's record says once what landed, what it restored and why git failed (2026-11-29, wave B13 round 50 lane B)
 
-Reserved for round 50 lane B of B13.
+Round 50's lane B items (`round50/items/<id>.md`, each verifier's corrected fix built, as the lead's rulings 246 to
+260 settle it). A dated line this round writes reads `Amended 2026-11-29, §16.308 C<n>`.
+
+**A purge cuts every spelling a run has written of a purged name** (C3812 with C3837; ruling 256). Since ruling 232 a
+per-item error or alarm line names its file by repr (`{rel_path!r}`) and the fetch WARNING logs `%r`, which escape
+U+00A0, a tab, a backslash and a quote of repr's own kind, and `_one_line` then collapses a space run; the purge's
+`governance._Scrubber` knew only the raw name and STATE.md's shown form, so STATE.md, the `state_md_lines` meta and
+the logs kept the purged name. One helper, `governance._rel_spellings`, registers the raw name, its shown form, repr's
+body and the whitespace-collapsed forms of both, and feeds `_pairs`, `own_line_hit` and the log scrubber alike, so
+lines written before ruling 232 still cut. Tests:
+`test_a_purge_cuts_every_spelling_a_run_wrote_of_the_purged_name_c3812` (six names: U+00A0, a tab, a backslash, U+00A0
+or U+200B with a double space, both quote kinds; STATE.md, the carried errors and an alarm line, another source's line
+kept) and `test_a_purge_cuts_a_fetch_warnings_repr_name_from_the_logs_c3812`.
 
 ### 16.309 Round 50: the converters: every part of a message and every member of a package reaches the page and the cache key as it is, no control character in msg's compound fields, and pages from eml's 1.1.5 and 1.1.6 read again once (eml's emitter 1.1.7, teams' 1.0.5) (2026-11-29, wave B13 round 50 lane E)
 

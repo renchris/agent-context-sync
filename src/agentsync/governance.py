@@ -3369,6 +3369,21 @@ _OLD_QUOTED_SPAN = re.compile(r"(?<!`)`([^`]+)`(?!`)")
 """A single-backtick code span, the only form ``publish._quoted`` wrote before B13 round 7 H37."""
 
 
+def _rel_spellings(rel: str) -> set[str]:
+    """Every spelling a run has written of the rel path ``rel`` in a line a purge must cut (B13 round 50
+    C3812 with C3837, ruling 256): the raw name (a line an older build wrote, a log's ``%s``), the name as
+    STATE.md shows it (publish._quoted: whitespace runs collapsed, no unprintable character), repr's body (a
+    per-item line's ``{rel_path!r}`` and a log's ``%r`` since ruling 232, which escape U+00A0 as ``\\xa0``, a
+    backslash as two and a quote of repr's own kind), and the whitespace-collapsed forms of both, since
+    cycle._one_line and publish._one_line collapse a space run after the repr."""
+
+    def shown(s: str) -> str:
+        return "".join(c for c in " ".join(s.split()) if c.isprintable())
+
+    quoted = repr(rel)[1:-1]
+    return {rel, shown(rel), " ".join(rel.split()), quoted, " ".join(quoted.split()), shown(quoted)}
+
+
 class _Scrubber:
     """Line-level removal of every mention of a purged item from index-like text."""
 
@@ -3395,9 +3410,7 @@ class _Scrubber:
         self._pairs: dict[str, re.Pattern[str]] = {}
         by_source: dict[str, set[str]] = {}
         for source_id, rel in rel_paths:
-            # and as STATE.md quotes it (publish._quoted: whitespace runs collapsed, no unprintable character)
-            shown = "".join(c for c in " ".join(rel.split()) if c.isprintable())
-            by_source.setdefault(source_id, set()).update({rel, shown})
+            by_source.setdefault(source_id, set()).update(_rel_spellings(rel))
         for source_id, rels in by_source.items():
             rx = _needle_regex(rels)
             if rx is not None:

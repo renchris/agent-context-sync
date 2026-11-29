@@ -5131,6 +5131,88 @@ def test_a_purge_leaves_the_purged_files_name_in_neither_state_md_nor_its_carrie
     assert "Layoffs" not in text and "error (run 1): `[purged]`" in text
 
 
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Contoso\u00a0Layoffs Plan.txt",
+        "Contoso\tLayoffs Plan.txt",
+        "Contoso\\Layoffs Plan.txt",
+        "Contoso\u00a0Big  Layoffs Plan.txt",
+        "Contoso\u200b  Layoffs Plan.txt",
+        "Contoso 'Q3' \"Layoffs\" Plan.txt",
+    ],
+    ids=["nbsp", "tab", "backslash", "nbsp-and-double-space", "zwsp-and-double-space", "both-quotes"],
+)
+def test_a_purge_cuts_every_spelling_a_run_wrote_of_the_purged_name_c3812(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    """B13 round 50 C3812 with C3837 (ruling 256): since ruling 232 a per-item error or alarm line names the
+    file by repr (``{rel_path!r}``), which escapes U+00A0, a tab, a backslash and a quote of repr's own kind,
+    and _one_line then collapses a space run. The purge's scrubber knew only the raw name and STATE.md's shown
+    form, so STATE.md, the carried ``state_md_lines`` errors and alarms and a ``%r`` log line kept the purged
+    name. Every spelling goes now; another source's line naming the same file stays."""
+    work = tmp_path / "work"
+    _write(work / name, "Plan text.\n")
+    _write(work / "memo.txt", "A memo.\n")
+    other = tmp_path / "plain"
+    _write(other / "note.txt", "A note from Fabrikam.\n")
+    _write(other / name, "Another plan.\n")
+    config = _setup(tmp_path, local_source_table("work", work) + local_source_table("plainsrc", other))
+    cfg = str(config.config_path)
+    state_md = config.docs_repo / "_sync" / "STATE.md"
+    real = cycle_module.convert_file
+
+    def failing(path: Path, *, name: str, **kw: object) -> object:
+        res = real(path, name=name, **kw)  # type: ignore[arg-type]
+        if "Layoffs" in name:
+            return dataclasses.replace(
+                res, status=ConversionStatus.FAILED, units=(), reason="conversion failed: x"
+            )
+        return res
+
+    with monkeypatch.context() as mp:
+        mp.setattr(cycle_module, "convert_file", failing)
+        cli.main(["sync", "--config", cfg])
+
+    def section(sid: str) -> str:
+        return state_md.read_text(encoding="utf-8").split(f"\n## {sid}\n", 1)[1].split("\n## ", 1)[0]
+
+    assert "Layoffs" in section("work") and "Layoffs" in section("plainsrc")
+    # cycle's alarm line, its space runs collapsed as _one_line keeps it
+    alarm = " ".join(f"{name!r}: hydration refused by the OS (x); deferred".split())
+    with Manifest(config.state_paths.db) as manifest:
+        stored = json.loads(manifest.get_meta("state_md_lines") or "{}")
+        assert "Layoffs" in json.dumps(stored["work"])
+        stored["work"][1] = [*stored["work"][1], alarm]
+        manifest.set_meta("state_md_lines", json.dumps(stored))
+    assert cli.main(["purge", f"path={name}", "--source", "work", "--config", cfg]) == cli.EXIT_OK
+    assert "Layoffs" not in section("work"), "STATE.md right after the purge"
+    assert "Layoffs" in section("plainsrc"), "another source's line stays"
+    with Manifest(config.state_paths.db) as manifest:
+        carried = json.loads(manifest.get_meta("state_md_lines") or "{}")
+    assert "Layoffs" not in json.dumps(carried["work"]), carried["work"]
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["Contoso\u00a0Layoffs Plan.txt", "Contoso\\Layoffs Plan.txt", "Contoso\u200b  Layoffs Plan.txt"],
+    ids=["nbsp", "backslash", "zwsp-and-double-space"],
+)
+def test_a_purge_cuts_a_fetch_warnings_repr_name_from_the_logs_c3812(tmp_path: Path, name: str) -> None:
+    """B13 round 50 C3812 (ruling 256): cycle logs ``%s: fetch of %r failed: %s``; the log scrubber, built
+    from the same spellings, cuts that line as it cuts the raw ``%s`` form an older build wrote."""
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    keep = "work: fetch of 'memo.txt' failed: timed out"
+    lines = [f"work: fetch of {name!r} failed: timed out", f"work: fetch of {name} failed: timed out", keep]
+    (logs / "agentsync.log").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    scrubber = governance._Scrubber([], [], [("work", name)], standalone_rel_paths=True)
+    scrubbed, _ = governance._scrub_logs([logs], scrubber)
+    assert scrubbed == [str(logs / "agentsync.log")]
+    assert "Layoffs" not in (logs / "agentsync.log").read_text(encoding="utf-8")
+    assert keep in (logs / "agentsync.log").read_text(encoding="utf-8")
+
+
 def _raises(*_args: object, **_kwargs: object) -> object:
     raise RuntimeError("a cycle-level failure before any source")
 
