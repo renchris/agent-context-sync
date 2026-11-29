@@ -2756,6 +2756,9 @@ class _Cycle:
         self._recovered_orphans: set[str] = set()
         self._redacted_gone: set[str] = set()
         self._hand_deleted: dict[str, set[str]] = {}
+        # the owned pages HEAD never held that the last _unsaid_deletions found missing (B13 round 50 C3912)
+        self._unheld_missing: set[str] = set()
+        self._rebuilt_unheld: set[str] = set()  # those the put-back rebuilt: the commit adds them (C3912)
         self._fresh_orphans: list[
             str
         ] = []  # those pages, each said at DEBUG: any not written back is a WARNING
@@ -5040,9 +5043,16 @@ class _Cycle:
         """``(owned, unowned)``: the mirror files deleted since HEAD that no removal of this run accounts for
         (:meth:`_said_removals`, a page's ``.files/`` sidecars with it), split by whether a page an output row
         owns (or a new start keeps, P117) holds them: an owned one was deleted by hand, an unowned one is an
-        orphan, which recovery's repair would remove all the same."""
+        orphan, which recovery's repair would remove all the same.
+
+        ``owned`` also takes each page HEAD never held that a current non-tombstone output row of a live item
+        owns and that is not on disk (:meth:`_unheld_missing_pages`): a blocked run's new page, moved out by
+        hand, left no ``D`` for git to report, so it was never put back and the next commit read ``0a``
+        (B13 round 50 C3912, ruling 256)."""
         gone = gitops.deleted_since_head(self.repo)
-        if not gone:
+        unheld = self._unheld_missing_pages()
+        self._unheld_missing = set(unheld)
+        if not gone and not unheld:
             return [], []
         said = _with_sidecar_folders(self._said_removals())
         kept = _kept_pages(self.config, self.manifest)
@@ -5053,7 +5063,36 @@ class _Cycle:
                 continue
             page = _page_of(rel, lambda p: self.manifest.output_by_path(p) is not None or p in kept)
             (owned if page is not None else unowned).append(rel)
+        owned += [page for page in unheld if not gitops.covered(page, said)]
         return owned, unowned
+
+    def _unheld_missing_pages(self) -> list[str]:
+        """The mirror pages HEAD does not hold, with no file at their path, that a current non-tombstone
+        output row of a live item owns (B13 round 50 C3912, ruling 256): the earlier failed runs' recorded
+        non-``DELETED`` change paths, a small set, every run, and in RECONCILE every output row too, which
+        heals a home whose blocked rows a ``0 changes`` commit already cleared."""
+        paths = {
+            c.path
+            for run in self.manifest.failed_runs_with_changes(self.run_id)
+            for c in self.manifest.run_changes(run)
+            if c.op is not ChangeOp.DELETED
+        }
+        if self.mode is CycleMode.RECONCILE:
+            paths |= {o.output_path for o in self.manifest.iter_outputs()}
+        missing: set[str] = set()
+        for path in sorted(paths):
+            if os.path.lexists(self.repo / path):
+                continue
+            out = self.manifest.output_by_path(path)
+            if out is None or out.status is OutputStatus.TOMBSTONE or out.output_path != path:
+                continue
+            item = self.manifest.get_item(out.source_id, out.stable_id)
+            if item is None or item.state not in (RowState.LIVE, RowState.DATALESS):
+                continue
+            missing.add(path)
+        if not missing:
+            return []
+        return sorted(missing - _head_paths(self.repo, sorted(missing)))
 
     def _put_back_deleted_pages(self) -> None:
         """Put back, just before the land gate, every mirror page (or sidecar) deleted in the worktree that no
@@ -5068,9 +5107,12 @@ class _Cycle:
         owned, _unowned = self._unsaid_deletions()
         if not owned:
             return
+        unheld = self._unheld_missing
         made = sorted({d for rel in owned for d in _missing_folders(self.repo, rel)})
         rebuilt, behind = self._rebuild_moved_pages(owned)
-        rest = [rel for rel in owned if _page_of(rel, lambda p: p in rebuilt) is None]
+        self._rebuilt_unheld = {page for page in unheld if page in rebuilt}
+        # a page HEAD never held has no copy to restore: rebuilt from the cache or left for the next sync
+        rest = [rel for rel in owned if _page_of(rel, lambda p: p in rebuilt) is None and rel not in unheld]
         try:
             back = gitops.restore_from_head(self.repo, rest)
         except AgentSyncError as exc:  # left deleted: commit_cycle refuses to commit them
@@ -5100,6 +5142,17 @@ class _Cycle:
                     path.chmod(0o600)
             page = _sidecar_page(rel, lambda p: (self.repo / p).is_file()) or rel
             sid = self._page_source(page)
+            if rel in unheld and page not in rebuilt:  # no committed copy and no cache copy (C3912)
+                out = self.manifest.output_by_path(page)
+                if out is not None:
+                    self.manifest.set_verdict(out.source_id, out.stable_id, Verdict.MAYBE_CHANGED)
+                log.warning(
+                    "%s: %s was deleted by hand and has no committed copy; it could not be rebuilt from the "
+                    "converter cache, so the next sync converts its source again",
+                    sid,
+                    rel,
+                )
+                continue
             self._hand_deleted.setdefault(sid, set()).add(page)
             restored.append((sid, page))
             if page in rebuilt:
@@ -5200,6 +5253,7 @@ class _Cycle:
             return None
         self.publisher.write_state_snapshot(statuses)
         self._carry_blocked_changes()
+        self._commit_view = _adds_against_head(self.repo, self._commit_view)
         source_ids = [*self._subject_sources(), *(c.source_id for c in self._carried)]
         # built only when an alarm needs it: no read of any source's path on a commit with none (C1025)
         alarmed = any(a.alarms for a in self.accs.values())
@@ -5222,6 +5276,14 @@ class _Cycle:
             for sid, pages in sorted(self._hand_deleted.items())
         ]
         accounted, uncounted = self._accounted_deletions()
+        # a page HEAD never held that the put-back rebuilt and no carried row names is an add (C3912)
+        named = _paths_of([*self._commit_view, *self._carried, *self.changes])
+        uncounted += [
+            MirrorChange(ChangeOp.ADDED, page, self._page_source(page), out.stable_id if out else "")
+            for page in sorted(self._rebuilt_unheld)
+            if page not in named and (self.repo / page).is_file()
+            for out in [self.manifest.output_by_path(page)]
+        ]
         source_ids += [c.source_id for c in uncounted]
         body = gitops.commit_body(
             [*self.changes, *uncounted], run_id=self.run_id, mode=self.mode.value, notes=notes
@@ -9265,6 +9327,26 @@ def _head_paths(repo: Path, paths: Sequence[str]) -> set[str]:
     except AgentSyncError:
         return set()
     return set(out.split("\0")) & set(paths)
+
+
+def _adds_against_head(repo: Path, view: Sequence[MirrorChange]) -> list[MirrorChange]:
+    """``view`` with each ``M`` of a page HEAD does not hold counted as the add it is in the commit: a page a
+    blocked run added, moved out by hand and converted again by a later sync has a row, so the publisher says
+    ``M``, and the subject read ``0a 1m`` over an ``A`` (B13 round 50 C3912, ruling 256). HEAD unreadable:
+    ``view`` as it is."""
+    mods = sorted({c.path for c in view if c.op is ChangeOp.MODIFIED and not c.unit_removed})
+    if not mods or gitops.head_sha(repo) is None:
+        return list(view)
+    try:
+        held = gitops.head_files(repo, mods)
+    except AgentSyncError:
+        return list(view)
+    return [
+        dataclasses.replace(c, op=ChangeOp.ADDED)
+        if c.op is ChangeOp.MODIFIED and not c.unit_removed and c.path not in held
+        else c
+        for c in view
+    ]
 
 
 def _head_holds(change: MirrorChange, head: Collection[str]) -> bool:

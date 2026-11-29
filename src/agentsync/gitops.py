@@ -659,6 +659,18 @@ def restore_from_head(repo: Path, paths: Sequence[str]) -> list[str]:
     return matched
 
 
+def head_files(repo: Path, paths: Sequence[str]) -> set[str]:
+    """The ones of ``paths`` (repo-relative files) HEAD's tree holds, listed in argv runs of at most
+    :data:`_ARGV_SPEC_BYTES`; none with no HEAD. Unreadable raises GitError (B13 round 50 C3912)."""
+    if not paths or head_sha(repo) is None:
+        return set()
+    held: set[str] = set()
+    for batch in _spec_batches(_literal(paths)):
+        out = run_git(repo, "ls-tree", "-r", "-z", "--name-only", "HEAD", "--", *batch).stdout
+        held.update(p for p in out.split("\0") if p)
+    return held & set(paths)
+
+
 def head_blob_sha256s(repo: Path, paths: Sequence[str]) -> dict[str, str]:
     """The sha256 of the bytes HEAD holds at each of ``paths`` (repo-relative files) it holds as a blob; any
     number of paths, listed in argv runs of at most :data:`_ARGV_SPEC_BYTES` and read in one ``cat-file

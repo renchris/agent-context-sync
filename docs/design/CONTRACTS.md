@@ -52139,6 +52139,25 @@ lines written before ruling 232 still cut. Tests:
 or U+200B with a double space, both quote kinds; STATE.md, the carried errors and an alarm line, another source's line
 kept) and `test_a_purge_cuts_a_fetch_warnings_repr_name_from_the_logs_c3812`.
 
+**A page a live output row owns is never left off disk and out of HEAD** (C3912; ruling 256). A blocked run's new page
+is an untracked file, so once moved out by hand git reported no `D`, nothing put it back, its item stayed live and
+unchanged, and the next commit read `sync: 0a 0m 0r 0d`, the page in neither the work tree nor history.
+`Cycle._unsaid_deletions` also takes each page a current non-tombstone output row of a live item owns that HEAD does
+not hold and that is not on disk (`_unheld_missing_pages`: the failed runs' recorded non-`DELETED` change paths every
+run, and every output row in RECONCILE, which heals a home whose blocked rows a `0 changes` commit cleared).
+`_rebuild_moved_pages` rebuilds it from the converter cache with the existing WARNING (`was deleted by hand; rebuilt
+as its source's current version from the converter cache`), its `.files/` sidecars with it; the commit carries the
+blocked run's add, or adds an `ADDED` change when no carried row names the page, and `_adds_against_head` counts an
+`M` over a page HEAD lacks as the add it is (`gitops.head_files`), so the subject never reads `0a` over an `A`. On a
+cache miss the page stays absent, its item turns MAYBE_CHANGED and the WARNING says `was deleted by hand and has no
+committed copy; it could not be rebuilt from the converter cache, so the next sync converts its source again`, never
+`restored from the last commit`. Tests:
+`test_a_blocked_runs_new_page_moved_out_by_hand_is_rebuilt_and_committed_as_an_add_c3912` (moved out, and hand-edited
+under a second blocked run then moved out),
+`test_a_moved_out_new_page_with_no_cache_copy_is_left_for_the_next_sync_to_convert_c3912`,
+`test_a_reconcile_heals_a_new_page_a_zero_changes_commit_already_lost_c3912` and
+`test_a_moved_out_new_page_whose_source_was_deleted_is_not_brought_back_c3912`.
+
 ### 16.309 Round 50: the converters: every part of a message and every member of a package reaches the page and the cache key as it is, no control character in msg's compound fields, and pages from eml's 1.1.5 and 1.1.6 read again once (eml's emitter 1.1.7, teams' 1.0.5) (2026-11-29, wave B13 round 50 lane E)
 
 Reserved for round 50 lane E of B13.

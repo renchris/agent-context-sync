@@ -1830,6 +1830,127 @@ def test_a_page_a_blocked_run_changed_with_no_cache_copy_is_put_back_from_head_a
     assert _mirror_name_status(repo) == [f"M\t{page}"]
 
 
+_NEW_PAGE = f"mirror/{SID}/projects/contoso-new.txt.md"
+_REBUILT = (
+    "was deleted by hand; rebuilt as its source's current version from the converter cache (to drop a page, "
+    "exclude its source file)"
+)
+
+
+def _blocked_add(sample_config: Config, local_source_dir: Path, *, edit_new: bool = False) -> tuple[str, int]:
+    """Three runs, then a run the land gate blocks (a hand edit of ``sample.csv.md``) that adds a page HEAD
+    never held; with ``edit_new``, the new page is edited by hand too and a second blocked run names it. The
+    hand edit of ``sample.csv.md`` undone: the hand edit's path and the first blocked run's id."""
+    repo = sample_config.docs_repo
+    for _ in range(3):
+        run(sample_config)
+    hand = _hand_edit(repo)
+    (local_source_dir / "projects" / "contoso-new.txt").write_text("A new Contoso note.\n", encoding="utf-8")
+    blocked = run(sample_config)
+    assert blocked.commit_sha is None and _NEW_PAGE in [c.path for c in blocked.changes]
+    assert git(repo, "ls-tree", "--name-only", "HEAD", "--", _NEW_PAGE).strip() == ""
+    if edit_new:
+        new = repo / _NEW_PAGE
+        new.write_text(new.read_text(encoding="utf-8") + "edited by hand\n", encoding="utf-8")
+        again = run(sample_config)
+        assert again.commit_sha is None and again.land_gate_blocked
+        new.write_bytes(new.read_bytes().replace(b"edited by hand\n", b""))
+    _undo(repo, hand)
+    return hand, blocked.run_id
+
+
+def _assert_new_page_back(sample_config: Config, report: CycleReport, blocked_run: int | None) -> None:
+    repo = sample_config.docs_repo
+    assert report.exit_code == 0 and report.commit_sha is not None
+    with Manifest(sample_config.state_paths.db) as m:
+        out = m.output_by_path(_NEW_PAGE)
+    assert out is not None and out.page_sha256 == hashlib.sha256((repo / _NEW_PAGE).read_bytes()).hexdigest()
+    assert (repo / _NEW_PAGE).read_bytes() == _head_bytes(repo, _NEW_PAGE)
+    assert git(repo, "log", "-1", "--format=%s").strip() == f"sync: 1a 0m 0r 0d {SID}"
+    if blocked_run is not None:
+        assert f"carried from blocked run {blocked_run}" in git(repo, "log", "-1", "--format=%B")
+    assert _mirror_name_status(repo) == [f"A\t{_NEW_PAGE}"]
+    assert porcelain(repo) == ""
+
+
+@pytest.mark.parametrize("edit_new", [False, True], ids=["moved-out", "hand-edited-then-moved-out"])
+def test_a_blocked_runs_new_page_moved_out_by_hand_is_rebuilt_and_committed_as_an_add_c3912(
+    sample_config: Config, local_source_dir: Path, caplog: pytest.LogCaptureFixture, edit_new: bool
+) -> None:
+    """B13 round 50 C3912, ruling 256: a page a blocked run added was an untracked file, so once moved out by
+    hand git reported no ``D``, nothing put it back, its item stayed live and unchanged and the next commit
+    read ``sync: 0a 0m 0r 0d``, the page in neither the work tree nor history. It is rebuilt from the
+    converter cache with the WARNING, and the commit lands the blocked run's add."""
+    _hand, blocked_run = _blocked_add(sample_config, local_source_dir, edit_new=edit_new)
+    (sample_config.docs_repo / _NEW_PAGE).unlink()
+    with caplog.at_level(logging.WARNING, logger="agentsync"):
+        report = run(sample_config)
+    said = [r.getMessage() for r in caplog.records if r.getMessage().startswith(f"{SID}: {_NEW_PAGE} ")]
+    assert said == [f"{SID}: {_NEW_PAGE} {_REBUILT}"], said
+    _assert_new_page_back(sample_config, report, blocked_run)
+
+
+def test_a_moved_out_new_page_with_no_cache_copy_is_left_for_the_next_sync_to_convert_c3912(
+    sample_config: Config, local_source_dir: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """B13 round 50 C3912: with no converter cache copy and no committed one, the page stays absent this run,
+    its item turns MAYBE_CHANGED and the WARNING says the next sync converts it again, never ``restored from
+    the last commit``; the next sync commits it as an add."""
+    repo = sample_config.docs_repo
+    _blocked_add(sample_config, local_source_dir)
+    (repo / _NEW_PAGE).unlink()
+    shutil.rmtree(sample_config.cache_dir)
+    with caplog.at_level(logging.WARNING, logger="agentsync"):
+        report = run(sample_config)
+    assert report.exit_code == 0 and not (repo / _NEW_PAGE).exists()
+    said = [r.getMessage() for r in caplog.records if r.getMessage().startswith(f"{SID}: {_NEW_PAGE} ")]
+    assert said == [
+        f"{SID}: {_NEW_PAGE} was deleted by hand and has no committed copy; it could not be rebuilt from the "
+        "converter cache, so the next sync converts its source again"
+    ], said
+    assert not any("restored from the last commit" in r.getMessage() for r in caplog.records)
+    with Manifest(sample_config.state_paths.db) as m:
+        row = m.item_by_path(SID, "projects/contoso-new.txt")
+        assert row is not None and row.last_verdict is Verdict.MAYBE_CHANGED
+    _assert_new_page_back(sample_config, run(sample_config), None)
+
+
+def test_a_reconcile_heals_a_new_page_a_zero_changes_commit_already_lost_c3912(
+    sample_config: Config, local_source_dir: Path
+) -> None:
+    """B13 round 50 C3912: a home already hit, whose blocked rows a ``0 changes`` run cleared, has no failed
+    run to name the page: a POLL cannot find it, and a RECONCILE, which sweeps every live output row,
+    rebuilds it and commits it as an add."""
+    repo = sample_config.docs_repo
+    _hand, blocked_run = _blocked_add(sample_config, local_source_dir)
+    (repo / _NEW_PAGE).unlink()
+    with Manifest(sample_config.state_paths.db) as m:
+        m.clear_run_changes(blocked_run)  # today's 0-changes commit cleared them
+    run(sample_config)
+    assert not (repo / _NEW_PAGE).exists()
+    _assert_new_page_back(sample_config, run(sample_config, mode=CycleMode.RECONCILE), None)
+
+
+def test_a_moved_out_new_page_whose_source_was_deleted_is_not_brought_back_c3912(
+    sample_config: Config, local_source_dir: Path
+) -> None:
+    """B13 round 50 C3912: the rebuild keys on a current output row of a live item, never the stale blocked
+    add, so a page whose source file is gone since stays gone."""
+    repo = sample_config.docs_repo
+    _blocked_add(sample_config, local_source_dir)
+    (repo / _NEW_PAGE).unlink()
+    (local_source_dir / "projects" / "contoso-new.txt").unlink()
+    with Manifest(sample_config.state_paths.db) as m:
+        row = m.item_by_path(SID, "projects/contoso-new.txt")
+        assert row is not None
+        m.set_state(SID, row.stable_id, RowState.TOMBSTONE, None)  # its deletion, output row left behind
+    report = run(sample_config)
+    assert report.exit_code == 0
+    assert not (repo / _NEW_PAGE).exists()
+    assert git(repo, "ls-tree", "--name-only", "HEAD", "--", _NEW_PAGE).strip() == ""
+    assert porcelain(repo) == ""
+
+
 def _blocked_rewrite_then_deleted(sample_config: Config, local_source_dir: Path) -> tuple[str, bytes]:
     """Three runs, a blocked run rewriting ``sample.txt.md``, the hand edit undone, then the page deleted by
     hand: its path and HEAD's (older) bytes."""
