@@ -7910,6 +7910,44 @@ def test_a_labelled_sync_error_line_cuts_its_item_path_c3633(
         assert not setup_report._own_line(own), own
 
 
+def test_a_held_syncs_step_and_finding_lines_name_no_page_in_the_installer_section_rc1129(
+    fake_mac: dict[str, Path], tmp_path: Path
+) -> None:
+    """Release candidate 2026-11-29 (the C3824 range's verification): under install.sh a held sync prints its
+    step on a ``held step:`` line, and install.sh prints the sync's whole output when it fails, BLOCKING lines
+    included; both name each page unquoted, in commands or after the code, so the Installer section showed
+    them in clear under a public issue link. The step keeps its head clause and a finding line its code."""
+    assert setup_report.HELD_STEP_PREFIX == loop.HELD_STEP_PREFIX
+    page = "client-alpha/Kestrel Board Minutes.md"
+    step = (
+        "the land gate blocked this sync's commit (2 blocking findings, the BLOCKING lines above): "
+        f"restore the read bit of 1 page with `chmod 600 ~/agent-context/docs/'{page}'`; put back 1 "
+        "hand-edited page with `(umask 077 && git --literal-pathspecs -C ~/agent-context/docs checkout "
+        "HEAD -- 'Wombat Ledger.md')`"
+    )
+    (fake_mac["setup"] / "install.out").write_text(
+        _RUN_HEAD
+        + "first sync: ~/.local/bin/agentsync sync --once --materialise-budget 0 (downloads nothing)\n"
+        f"  BLOCKING UNREADABLE mirror/src-x/{page}: cannot read it\n"
+        "  warning HAND_EDIT mirror/src-x/Wombat Ledger.md: edited by hand\n"
+        "run 2 · reconcile · commit none (blocked by the land gate)\n"
+        f"{loop.HELD_STEP_PREFIX}{step}\n"
+        "error: the first sync (agentsync sync --once) exited 1 (failed)\n",
+        encoding="utf-8",
+    )
+    _rc, text, _ = report(tmp_path, fake_mac["config"])
+    inst = section(text, "Installer")
+    for name in ("Kestrel", "Board Minutes", "Wombat", "client-alpha"):
+        assert name not in text, [ln for ln in text.splitlines() if name in ln]
+    assert (
+        "held step: the land gate blocked this sync's commit (2 blocking findings, the BLOCKING lines "
+        "above): <steps cut: they name pages>\n"
+    ) in inst, inst
+    assert "  BLOCKING UNREADABLE <path and message cut>\n" in inst, inst
+    assert "  warning HAND_EDIT <path and message cut>\n" in inst, inst
+    assert "run 2 · reconcile · commit none (blocked by the land gate)\n" in inst, inst
+
+
 def test_a_labelled_sync_error_line_keeps_its_type_and_reason_c3704(
     fake_mac: dict[str, Path], tmp_path: Path
 ) -> None:

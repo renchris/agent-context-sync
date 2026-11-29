@@ -8998,7 +8998,7 @@ def _installer_output(r: _Run) -> list[str]:
         "",
         f"<details><summary>{_the_last(len(shown), 'line')} of {path} ({saw})</summary>",
         "",
-        *_fence(_utc_log_times(_scrub_item_paths(_cut_holds(ln)) if _own_line(ln) else ln for ln in shown)),
+        *_fence(_utc_log_times(_installer_line(ln) for ln in shown)),
         "",
         "</details>",
     ]
@@ -14122,6 +14122,30 @@ _ABS_PATH_RE = re.compile(r"(?:(?<=\s)|(?<=^)|(?<=['\"(]))(?:~|/)\S*/.*$")
 def _own_line(line: str) -> bool:
     """Whether ``line`` is agentsync's own text: one of its log lines, or an alarm or error line of a sync."""
     return _PY_LOG_RE.search(line) is not None or _SYNC_OUT_RE.match(line) is not None
+
+
+HELD_STEP_PREFIX = "held step: "
+"""``loop.HELD_STEP_PREFIX``, the line a held sync prints its step on under install.sh (a test keeps the two
+equal; the report never imports the loop)."""
+_FINDING_OUT_RE = re.compile(r"^(\s+(?:BLOCKING|warning) [A-Z][A-Z0-9_]*)\b.*$")
+"""A sync's own finding line (``  BLOCKING <code> <page>: <message>``, cli's lint findings): its page and its
+message name the page, unquoted."""
+
+
+def _installer_line(line: str) -> str:
+    """An install.out line as the Installer section shows it. A held sync's step and a sync's finding lines
+    name pages unquoted (in commands, after the code), which no segment scrub can tell from words: only the
+    step's head clause and the finding's code are kept (release candidate 2026-11-29). Else agentsync's own
+    lines are scrubbed as in Recent errors, and the rest kept."""
+    if line.lstrip().startswith(HELD_STEP_PREFIX):
+        head, sep, _rest = line.partition("): ")
+        return (
+            f"{head}{sep}<steps cut: they name pages>" if sep else f"{HELD_STEP_PREFIX}<cut: it names pages>"
+        )
+    m = _FINDING_OUT_RE.match(line)
+    if m is not None:
+        return f"{m.group(1)} <path and message cut>"
+    return _scrub_item_paths(_cut_holds(line)) if _own_line(line) else line
 
 
 _STAGE_WORDS = frozenset({f"'{s.value}'" for s in Stage} | {f'"{s.value}"' for s in Stage})
