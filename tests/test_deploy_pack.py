@@ -1572,7 +1572,7 @@ def test_rulings_223_and_229_take_round_49s_dated_lines_c3713_c3619() -> None:
     first blocking finding and ruling 229 moved eml once, to 1.1.5, with no re-read; lane B's bfae956e5
     names every finding, grouped, the first 20, and lane E's 5bf1520f8 moves eml to 1.1.6 and reads a page
     below 1.1.5 again once. Each ruling keeps its words and takes a dated line as its last line, held to the
-    code."""
+    code (ruling 223's ruling 245 line, in the v46 commit, follows it)."""
     from agentsync import loop  # noqa: PLC0415
     from agentsync.convert import eml  # noqa: PLC0415
 
@@ -1588,7 +1588,7 @@ def test_rulings_223_and_229_take_round_49s_dated_lines_c3713_c3619() -> None:
             f" {loop.LAND_GATE_SHOWN} and then `and N more`, and the sync only when every finding has a"
             " command, so the block keeps its findings list beside the first (round 49 C3713, lane B's"
             " bfae956e5, CONTRACTS §16.303).",
-            "(224) ",
+            "(2026-11-28) Ruling 245 amends this one: v46 keys the agent's repair on the command",
         ),
         (
             "(229) ",
@@ -1741,6 +1741,195 @@ def test_cis_test_job_is_a_three_part_matrix_whose_parts_collect_the_full_set_c3
         " test file always runs somewhere."
     ) in guide
     assert "(39%), test_install_oneshot.py (35%), and the rest (26%)" in note
+
+
+def test_the_v46_no_folder_echo_follows_step_1s_n_more_and_rename_branches_c3629() -> None:
+    """B13 round 49 C3629 (ruling 245): after a `no folder is synced yet` NEXT, v45's echo of step 1's rule
+    asked nothing with no unmarked row left, against step 1's own `(N more)` and rename branches. v46's echo
+    asks only whether the person names a folder by its full path or renames one, a decline being no none, and
+    leaves out the synced-line branch, which would rerun step 2 on a path where no folder is live."""
+    step1 = " ".join(_prompt_steps()[1].split())
+    echo = step1[step1.index("Never offer a row the list marked [paused] or [retired];") :]
+    assert echo.startswith(
+        "Never offer a row the list marked [paused] or [retired]; with no unmarked row left: if the list ends"
+        ' with a "(N more)" line or holds a row with one of the two rename marks, ask only whether I want to'
+        " name a folder by its full path or rename one, as step 1 says"
+    ), echo[:200]
+    head = echo[: echo.index("Nor ask when I chose at least one folder")]
+    assert (
+        "and if I name none or you cannot ask me, do not wait and log nothing (that is no none: run no"
+        in head
+    )
+    assert "otherwise ask nothing and go to step 3's report (that is no none: run no --no-folder)." in head
+    assert "already synced on this Mac" not in head
+    assert "with no unmarked row left, ask nothing and go to step 3's report" not in step1
+
+
+def test_the_v46_starts_the_sync_loop_for_a_folder_named_after_a_none_c3630() -> None:
+    """B13 round 49 C3630 (ruling 245): v45 reran step 2 for a folder named after a none but kept `never start
+    step 3's sync loop`, so the new folder, whose first sync downloads nothing, got no loop. v46 scopes the
+    sentence to no folder named later and, after the C3505 sentence, sends an `added source` run on to the
+    loop and its report, a folder that comes back held to the report."""
+    step2 = " ".join(_prompt_steps()[2].split())
+    assert "never start step 3's sync loop" not in step2
+    assert NO_FOLDER_TOLD in step2
+    c3505 = 'so its "added source" lines name them.'
+    assert step2[step2.index(c3505) + len(c3505) :].startswith(
+        ' If that run printed an "added source" line, go on from it as after any step 2 that added a folder:'
+        " run step 3's sync loop, then its report (the report rewrites this session's \"## Not used\""
+        ' section); if each folder I name comes back "already configured" paused or retired, go to step 3\'s'
+        " report as below."
+    )
+
+
+def test_the_v46_all_held_step_1_tells_the_lists_notices_before_its_report_c3665() -> None:
+    """B13 round 49 C3665 (ruling 245): with no unmarked row left, v45's step 1 went to the report before the
+    rules that tell the list NEXT's missing-[[source]] clause and its step 2 stop. v46 tells both first, then
+    goes to the report, never on to a bare step 2 (a full install that ends at the same report)."""
+    step1 = " ".join(_prompt_steps()[1].split())
+    rule = step1.index("With no unmarked row left to offer:")
+    told = step1.index("Before either of these goes to the report, first tell me what the list's NEXT: line")
+    later = step1.index(
+        "If the list's NEXT: line says a folder or source is still mirrored but has no [[source]]"
+    )
+    assert rule < told < later
+    assert (
+        "Before either of these goes to the report, first tell me what the list's NEXT: line says of a folder"
+        " or source still mirrored with no [[source]] block (which folder, or how many sources, and the fix"
+        " it"
+        " names) and of anything step 2 stops on (what it names and whose fix it says that is), as below;"
+        " with"
+        " no unmarked row left, go on to step 3's report then, not to step 2."
+    ) in step1
+
+
+def test_the_v46_runs_each_gate_command_once_keyed_on_the_command_c3656() -> None:
+    """B13 round 49 turn C3656 with C3713's prompt half (ruling 245): v45 ran the land gate's page fix once
+    per page and went to the report when the re-run named a page already fixed, so a page that was both
+    unreadable and hand-edited stopped between its chmod 600 and its checkout, two repairs the agent owns;
+    and lane B's gate step now names every blocking page, in a chmod group and a checkout group. v46 keys
+    the repair on the command in step 2 and step 3 alike: each runs as written at most once this session,
+    a page made readable then showing its hand edit gets a new command, and the stop is the no-fix words,
+    no command, or a command already run in step 2 or step 3. Held to lints' own owner marks."""
+    from agentsync import lints, loop  # noqa: PLC0415
+
+    unreadable = "(the person's or the agent's step; the content is untouched)"
+    fix = lints._unreadable_page(Path("/tmp/docs"), "mirror/contoso/plan.md", PermissionError(13, "denied"))
+    assert unreadable in fix and lints.CHECKOUT_OWNER.startswith("(the agent's step:")
+    step2, step3 = (" ".join(_prompt_steps()[n].split()) for n in (2, 3))
+    # a step that gives commands and then the no-fix words (some pages with a command, some with none) names
+    # no sync, since one would block again (loop._land_gate_held): its commands run, the re-run does not
+    mixed = inspect.getsource(loop._land_gate_held)
+    assert "clauses.append(f\"{', '.join(dict.fromkeys(bare))}: {LAND_GATE_NO_FIX}\")" in mixed
+    for step, again, rerun in (
+        (step2, "the same install.sh command again", "the install.sh command again"),
+        (step3, "the sync again", "the sync again"),
+    ):
+        assert "once per page" not in step and "names a page you already fixed" not in step
+        assert "the same BLOCKING line comes back" not in step
+        assert "at most once each this session" in step and again in step
+        assert (
+            f'If the NEXT: line also says "{loop.LAND_GATE_NO_FIX.split(":")[0]}", run each command it gives'
+            f" that you have not run yet, as written, and not {rerun}; then, as whenever it gives no command"
+            " or a command you already ran in step 2 or step 3, show me the BLOCKING lines"
+        ) in step
+    assert (
+        f'a chmod 600 of pages under ~/agent-context/docs ("{unreadable[1:-1]}") or a git checkout of pages'
+        f' marked "{lints.CHECKOUT_OWNER}", is yours: run each as written, at most once each this session,'
+        " then"
+        " the same install.sh command again. A page you made readable can then show its hand edit: its"
+        " checkout is a new command, and yours the same way."
+    ) in step2
+    assert (
+        "a page made readable that then shows its hand edit gets a new command, its checkout, which is yours."
+    ) in step3
+
+
+def test_the_v46_says_a_file_agentsync_could_not_open_is_the_persons_c3721() -> None:
+    """B13 round 49 C3721 (ruling 245): a sync's or the first sync's error line naming a file agentsync could
+    not open, and the totals clause lane B adds for them, were nobody's in v45. v46 says such a line is the
+    person's: show it, open, chmod or move nothing, log nothing; a later sync tries it again. The words it
+    quotes are held to what lane B's sync prints (cli._print_report's error lines and totals clause), never
+    a copy. Its review: install.sh relabels a sync's error lines "sync: error:" on a Mac whose config was
+    already there, and an error line that names no file (auth, network, a listing or the purge queue) is no
+    file of the person's, so the rule covers the lines whose text opens with the quoted file name, as cycle
+    writes every per-file error (ruling 232's %r)."""
+    import contextlib  # noqa: PLC0415
+    import io  # noqa: PLC0415
+
+    from agentsync import cli, cycle  # noqa: PLC0415
+    from agentsync.model import CycleMode, CycleReport, PassKind, SourceReport  # noqa: PLC0415
+
+    script = (ROOT / "scripts" / "install.sh").read_text(encoding="utf-8")
+    labels = re.findall(r'SYNC_LABEL="([a-z ]+)"', script)
+    assert labels == ["first sync", "sync"], labels
+    per_file = 'acc.errors.append(_one_line(f"{row.rel_path!r}: {type(exc).__name__}: {exc}"))'
+    source = inspect.getsource(cycle)
+    at = source.index("acc.unopened_ids.add(stable)")
+    assert 0 < source.index(per_file, at) - at < 200  # the unopened file's own error line
+    assert 'acc.errors.append(f"auth: {exc}")' in source  # an error naming no file: not the person's file
+    step2 = " ".join(_prompt_steps()[2].split())
+    ends = "could not be opened ("
+    assert (
+        f'A "{labels[0]}: error:" or "{labels[1]}: error:" line, or an indented "error:" line under a sync\'s'
+        " source (here or in step 3), whose text starts with a file's name in quotes names a file agentsync"
+        f' could not open or convert, and a sync line that ends "{ends}...)" counts the ones it could not'
+        " open: show me each such line; the file is mine, not yours: do not open, chmod or move it, and log"
+        " nothing (a later sync tries it again)."
+    ) in step2
+    assert step2.index("Any [warn] or WAITING ON YOU: line this command prints is mine") < step2.index(
+        'A "first sync: error:" or "sync: error:" line'
+    )
+    for n, names in ((1, "its error line names it"), (2, "their error lines name them")):
+        errors = tuple(f"'Contoso {k}.txt': PermissionError: denied" for k in range(n))
+        src = SourceReport("contoso", SourceKind.LOCAL, PassKind.FULL, True, errors=errors, unopened=n)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            cli._print_report(
+                CycleReport(run_id=1, mode=CycleMode.POLL, sources=(src,), changes=(), commit_sha=None)
+            )
+        lines = out.getvalue().splitlines()
+        assert lines[-1].endswith(f"; {n} file{'s' if n > 1 else ''} {ends}{names})"), lines
+        assert [ln for ln in lines if ln.lstrip().startswith("error: ")] == [
+            f"    error: {e}" for e in errors
+        ], lines
+
+
+def test_v46_takes_dated_lines_beside_ruling_231_and_under_the_v45_paragraph() -> None:
+    """B13 round 49 (ruling 245): v46 amends ruling 231's land-gate stop, its no-folder echo and its
+    after-a-none rule, so a dated line right after ruling 231 says so, citing §16.305, and §16.299's v45
+    paragraph, which said once per page and a page fixed before, takes one naming the command-keyed rule;
+    ruling 223, whose stop it replaces, takes one after ruling 239's line beside it."""
+    lanes = " ".join(_page("docs/lanes/COMMON.md").split())
+    words = "Round 49 rehearses v45 with v44's block (5c2398fda) as scenario C's first old copy."
+    line = "(2026-11-28) Ruling 245 amends this one: v46 keys the land gate's repairs on the command, every"
+    assert lanes.index(words) + len(words) + 1 == lanes.index(line)
+    assert lanes.index(line) < lanes.index("ROUND 49 RULINGS")
+    assert "(round 49 C3656, C3629, C3630, C3665, CONTRACTS §16.305). ROUND 49 RULINGS" in lanes
+    # ruling 223's own stop, after ruling 239's line beside it
+    line223 = (
+        "(2026-11-28) Ruling 245 amends this one: v46 keys the agent's repair on the command, never the "
+        "page: each command the gate's step gives (the chmod 600 of the pages it names, or the marked "
+        "checkout) runs as written at most once this session, then the same install.sh command or the sync "
+        "again, and a page made readable that then shows its hand edit gets its checkout as a new command; "
+        "it stops when the step gives no command, a command already run in step 2 or step 3, or says `this "
+        "finding has no fix for the agent` (round 49 C3656, CONTRACTS §16.305)."
+    )
+    assert lanes.index("(round 49 C3713, lane B's bfae956e5, CONTRACTS §16.303). ") + len(
+        "(round 49 C3713, lane B's bfae956e5, CONTRACTS §16.303). "
+    ) == lanes.index(line223)
+    assert lanes.index(line223) + len(line223) + 1 == lanes.index("(224) ")
+    paras = [" ".join(p.split()) for p in re.split(r"\n\s*\n", CONTRACTS.read_text(encoding="utf-8"))]
+    [v45] = [
+        p for p in paras if p.startswith("**Setup prompt v45: the land gate's page fix run once per page")
+    ]
+    at = v45.index(
+        "Amended 2026-11-28, §16.305 C3656, C3629, C3630: v46 keys both of the gate's repairs on the"
+    )
+    assert "step 2 runs either as written, once per page, then the same install.sh command" in v45[:at]
+    assert (
+        "never a page fixed before;" in v45[at:] and "a command already run in step 2 or step 3" in v45[at:]
+    )
 
 
 def test_c3536s_lines_bound_the_repair_to_the_first_own_walk_entries_c3631_c3661() -> None:
@@ -2752,7 +2941,7 @@ INSTALL_NO_FOLDER = f"{INSTALL_SH} --no-folder"
 """Step 2's command with a folder to sync (a new Mac) or to add. v44 (B13 round 47 C3334, ruling 216): the
 folder in single quotes, since ``$`` and a backquote expand inside double quotes."""
 
-PROMPT = (45, "c539dab6ce709890780af13e3665eef2e4de80d0c5528f841bd4cc7c0eb8f80f")
+PROMPT = (46, "7a1ee982497d194cee0f799e30eaca7170a386378c8509238a16c0acd0ad2307")
 """The setup prompt's version and the SHA-256 of its block, as README.md has them. The version moves with
 every change of the text, a reworded sentence included, so that a pasted copy is always known by its version
 (scripts/install.sh, "Setup prompt"): change the text, then bump "setup prompt vN" and the two "prompt vN" /
@@ -4624,10 +4813,13 @@ def test_readme_step2_is_the_one_install_command() -> None:
     from agentsync.convert import speech  # noqa: PLC0415
 
     limit = int(speech._BUILD_TIMEOUT_S) // 60
-    [suggested] = re.findall(r"\((\d+) minutes if you can set it", step2)
+    [(suggested, proxied)] = re.findall(r"\((\d+) minutes \((\d+) behind a proxy\) if you can set it", step2)
     assert int(suggested) * 60 > speech._BUILD_TIMEOUT_S, (
         "H8: the suggested timeout outlasts the speech helper's own build limit (field: 687 s)"
     )
+    # B13 round 49 C3653 (lane E's 373a270bd, the lead's v46 addition): behind a proxy the seed's fetch runs
+    # on its own clock before the build's, so that timeout outlasts both
+    assert int(proxied) * 60 > speech._SEED_TIMEOUT_S + speech._BUILD_TIMEOUT_S
     assert f"the speech helper's build alone can take up to {limit} minutes" in step2, (
         "H8: step 2 says why the timeout is long, in the build limit's own number"
     )
@@ -5246,11 +5438,13 @@ NO_FOLDER_TOLD = (
     "If it exits 0 and its NEXT: line says I chose no folder, tell me this Mac syncs no folder and, once this"
     " step is done, go to step 3's report, not its sync loop. Any other result is handled by this step's"
     " rules below: a re-run it names keeps --no-folder, and do not ask the folder question again. After my"
-    " none, never start step 3's sync loop: once this step is done, go to step 3's report."
+    " none, start no sync loop of step 3 unless I name a folder later this session (below): once this step is"
+    " done, go to step 3's report."
 )
 """Step 2's v43 words for a ``--no-folder`` run (B13 round 46 C3102 with C3112, ruling 205): install.sh sets
 NO_FOLDER_CHOSEN_NEXT only after every failure branch, each of which exits 1 on its own NEXT, so v42's "Its
-NEXT: line then says I chose no folder" was false for a failed run."""
+NEXT: line then says I chose no folder" was false for a failed run. v46 (B13 round 49 C3630, ruling 245): no
+loop unless the person names a folder later this session, which then goes on to the loop."""
 
 
 def test_step2_tells_of_the_inbox_only_when_its_source_is_live_c2092(
@@ -5980,7 +6174,7 @@ def test_the_v44_prompt_never_offers_a_paused_or_retired_folder_c3269_c3332(
         " any"
         " question"
     ) in step1
-    told = "with no unmarked row left, ask nothing and go to step 3's report (that is no none: run no"
+    told = "otherwise ask nothing and go to step 3's report (that is no none: run no"  # v46 C3629
     assert f"{told} --no-folder)" in step1
     assert (
         'If it prints "already configured: source ... (<kind>, paused)" or "(<kind>, retired)" for a folder I'
@@ -6211,29 +6405,35 @@ def test_the_v45_runs_the_land_gates_chmod_of_one_page_once_c3530(tmp_path: Path
     assert "restore its read bit with `chmod 600 " in fix and owner in fix, fix
     assert "the land gate blocked" in SCRIPTS[0].read_text(encoding="utf-8")
     step2, step3 = _prompt_steps()[2], _prompt_steps()[3]
+    # B13 round 49 C3656 (ruling 245): v46 keys the repair on the command, every blocking page's (C3713)
     assert (
-        "If the NEXT: line says the land gate blocked a commit and the fix it gives for the first BLOCKING"
-        f' line is a chmod 600 of one page under ~/agent-context/docs ("{owner[1:-1]}")'
+        "If the NEXT: line says the land gate blocked a commit, each command it gives for the BLOCKING"
+        " lines, a"
+        f' chmod 600 of pages under ~/agent-context/docs ("{owner[1:-1]}")'
     ) in step2
     assert (
-        "run it as written, once per page, then the same install.sh command again; if that fix names no"
-        " command, or the re-run's NEXT: line names a page you already fixed, show me the BLOCKING lines, log"
-        " it and go to step 3's report."
+        "is yours: run each as written, at most once each this session, then the same install.sh command"
+        " again."
     ) in step2
     assert "a click for me, those chmods or the land gate's page fix above; otherwise" in step2
     assert (
-        "If a sync's NEXT: line says the land gate blocked its commit and gives a chmod 600 of one page or a"
-        " git checkout of one page"
+        "If a sync's NEXT: line says the land gate blocked its commit and gives a chmod 600 of pages or a git"
+        " checkout of pages"
     ) in step3
     assert (
-        "run it once per page, as in step 2, then the sync again; if the same BLOCKING line comes back"
-    ) in step3
+        "run each such command as written, at most once each this session, as in step 2, then the sync"
+        in step3
+    )
     rules = _preamble()
     assert (
-        "is none of these, and neither is the land gate's chmod 600 or git checkout of one mirror page, as"
-        " step 2 says)"
+        "is none of these, and neither is the land gate's chmod 600 or git checkout of mirror pages, as step"
+        " 2"
+        " says)"
     ) in rules
-    assert "never edit it (the land gate's chmod 600 or git checkout of one page, as step 2 says, is" in rules
+    assert (
+        "never edit it (the land gate's chmod 600 or git checkout of mirror pages, as step 2 says, is"
+        in rules
+    )
 
 
 def test_the_v45_finish_names_a_failed_step_2_outside_the_none_c3458(
@@ -6347,12 +6547,15 @@ def test_the_v45_runs_the_land_gates_checkout_of_one_page_in_lane_bs_words_c3421
     bare = loop.land_gate_step([LintFinding("SECRET", page, "a secret-shaped string")])
     assert bare is not None and bare.endswith(loop.LAND_GATE_NO_FIX), bare
     step2, step3 = _prompt_steps()[2], _prompt_steps()[3]
-    assert f'or a git checkout of one page marked "{owner}", run it as written, once per page' in step2
     assert (
-        'or the NEXT: line says "this finding has no fix for the agent", show me the BLOCKING lines' in step3
+        f'or a git checkout of pages marked "{owner}", is yours: run each as written, at most once' in step2
+    )
+    assert (
+        'If the NEXT: line also says "this finding has no fix for the agent", run each command it'
+        in " ".join(step3.split())
     )
     assert loop.LAND_GATE_NO_FIX.startswith("this finding has no fix for the agent")
-    assert "puts back agentsync's own page). If a command fails" in _preamble()
+    assert "puts back agentsync's own pages). If a command fails" in _preamble()
 
 
 def test_the_v40_prompt_reads_only_lines_setup_prints_in_every_branch_c2406_c2408_c2419_c2523() -> None:
@@ -7782,9 +7985,13 @@ NO_FOLDER_RECOVERY = (
     " that clause in its own words before any question: those folders are in sources.toml but paused or"
     " retired, and setting one live is my edit of sources.toml, never yours. Never offer a row the list"
     " marked"
-    " [paused] or [retired]; with no unmarked row left, ask nothing and go to step 3's report (that is no"
-    " none:"
-    ' run no --no-folder). Nor ask when I chose at least one folder and step 2 printed an "already'
+    ' [paused] or [retired]; with no unmarked row left: if the list ends with a "(N more)" line or holds a'
+    " row with one of the two rename marks, ask only whether I want to name a folder by its full path or"
+    " rename one, as step 1 says (a folder I name runs step 2 again with one --source-local for it; once I"
+    " say one is renamed, run --list-folders again and go by what it prints), and if I name none or you"
+    " cannot ask me, do not wait and log nothing (that is no none: run no --no-folder) and go to step 3's"
+    " report; otherwise ask nothing and go to step 3's report (that is no none: run no --no-folder). Nor"
+    ' ask when I chose at least one folder and step 2 printed an "already'
     ' configured" line marked paused or retired for each folder I chose: tell me those lines and go to step'
     " 3's report, as step 2 says (that is no none either: run no --no-folder). If earlier this session I"
     " answered this question, which"

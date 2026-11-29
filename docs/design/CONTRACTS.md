@@ -50004,6 +50004,11 @@ paragraph and §16.100's N25 take dated lines and `docs/lanes/COMMON.md` one bes
 `test_the_v45_step1_never_offers_a_held_rows_marks_or_pastes_an_escaped_row_c3419_c3426_c3506`,
 `test_the_v45_runs_the_land_gates_checkout_of_one_page_in_lane_bs_words_c3421`,
 `test_the_prompt_text_changes_only_with_its_version`, `test_readme_prompt_compat_matches_the_installer`.
+Amended 2026-11-28, §16.305 C3656, C3629, C3630: v46 keys both of the gate's repairs on the command, every blocking
+page's (lane B's C3713): each runs as written at most once this session, a page made readable that then shows its hand
+edit taking its checkout as a new command, and the stop is `this finding has no fix for the agent`, no command or a
+command already run in step 2 or step 3, never a page fixed before; the echo after a no-folder NEXT takes step 1's
+`(N more)` and rename branches (C3629), and a folder named after a none goes on to step 3's sync loop (C3630).
 
 ### 16.300 CLI conventions: agreement with the vendor-neutral command-line checklist (wave CLI conventions)
 
@@ -52073,3 +52078,39 @@ percent of the time. ship-land.sh is unchanged: it reads the run's conclusion an
 pytest line and names the split, and both guides give the one job's times in the past tense, through 9092300a, round
 49's base, at 111:26. Tests: `tests/test_deploy_pack.py::test_cis_test_job_is_a_three_part_matrix_whose_parts_collect_the_full_set_c3672`
 and `::test_claude_md_gives_cis_time_and_its_limit`.
+
+**Setup prompt v46: the gate's repairs keyed on the command, the no-folder and all-held branches, a file agentsync could
+not open** (C3656, C3629, C3630, C3665 and C3721, the prompt halves of C3713 and C3721; ruling 245; amends §16.299
+C3530). v45 stopped short of what setup prints. Its page-keyed stop sent the agent to the report between a page's chmod
+600 and the checkout of its hand edit, two repairs the agent owns of one page, since lints reads a page's hash only once
+it can read the page; and lane B's gate step now names every blocking page, a chmod 600 group and a checkout group with
+their owner marks (C3713). Step 2 and step 3 run each command the NEXT gives as written, at most once this session, then
+the same install.sh command or the sync again; a page made readable that then shows its hand edit gets its checkout as a
+new command, the agent's; the stop is `this finding has no fix for the agent`, no command, or a command already run in
+step 2 or step 3, a step that gives commands beside the no-fix words having them run and no re-run, which would block
+again (loop.py's `_land_gate_held`; the review's), and the rules call neither command an edit of mirror pages (turn
+C3656). After a no-folder NEXT the echo of step 1's rule asked nothing with no unmarked row left; it now asks only about
+a full path or a rename for a `(N more)` line or a rename mark, a decline being no none, and leaves out the synced-line
+branch, which would rerun step 2 on a path where no folder is live (C3629). After a none, `never start step 3's sync
+loop` held over a folder named later, whose first sync downloads nothing; the sentence names that exception and an
+`added source` run goes on to the loop and its report, a folder that comes back held to the report (C3630). An all-held
+step 1 went to the report before the rules that tell the list NEXT's missing-[[source]] clause and its step 2 stop; it
+tells both first, then goes to the report, never on to a bare step 2 (C3665). A `first sync: error:` or `sync: error:`
+line (install.sh's label once a config exists) or an indented `error:` line under a source whose text opens with a
+quoted file name (cycle's `%r` per-file form, ruling 232) names a file agentsync could not open or convert, and a totals
+line ending `could not be opened (...)` (lane B's C3721) counts the unopened ones: the file is the person's, and the
+agent shows the line and opens, chmods or moves nothing; an error line naming no file (auth, network, a listing, the
+purge queue) is not covered (C3721 and the review's). Step 2's timeout says `30 minutes (50 behind a proxy)`, the lead's
+addition outside ruling 245's list after lane E's 373a270bd (C3653). No step moves, so v46 is read with v7's layout.
+Version 46 everywhere the bump list names it (the block and its digest in `PROMPT`, `prompt v46` in step 1's
+`--log-start`, the compat line step 1 checks, `SETUP_PROMPT_COMPAT`, `setup_report.PROMPT_VERSION`, its docstring's list
+and its v45 mentions, the form's placeholder, the version pins, setup-feedback.md's version lines and its old-copy list,
+which v45 joins, and a K70 row); `CUT_OFF_TOLD` names no version and is unchanged. §16.299's v45 paragraph takes a dated
+line and `docs/lanes/COMMON.md` one beside ruling 231. Tests:
+`test_the_v46_runs_each_gate_command_once_keyed_on_the_command_c3656`,
+`test_the_v46_no_folder_echo_follows_step_1s_n_more_and_rename_branches_c3629`,
+`test_the_v46_starts_the_sync_loop_for_a_folder_named_after_a_none_c3630`,
+`test_the_v46_all_held_step_1_tells_the_lists_notices_before_its_report_c3665`,
+`test_the_v46_says_a_file_agentsync_could_not_open_is_the_persons_c3721`,
+`test_v46_takes_dated_lines_beside_ruling_231_and_under_the_v45_paragraph`,
+`test_the_prompt_text_changes_only_with_its_version`, `test_readme_prompt_compat_matches_the_installer`.

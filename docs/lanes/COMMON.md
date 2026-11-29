@@ -2949,6 +2949,11 @@ per page (turn C3530, C3421; ruling 231).
 group and one checkout group with their owner marks, the first 20 and then `and N more`, and the sync only when every
 finding has a command, so the block keeps its findings list beside the first (round 49 C3713, lane B's bfae956e5,
 CONTRACTS §16.303).
+(2026-11-28) Ruling 245 amends this one: v46 keys the agent's repair on the command, never the page: each command the
+gate's step gives (the chmod 600 of the pages it names, or the marked checkout) runs as written at most once this
+session, then the same install.sh command or the sync again, and a page made readable that then shows its hand edit
+gets its checkout as a new command; it stops when the step gives no command, a command already run in step 2 or step
+3, or says `this finding has no fix for the agent` (round 49 C3656, CONTRACTS §16.305).
 (224) The commit that lands carried changes counts and names them right, and a mirror page agentsync owns is put back,
 never deleted in silence (lane B; C3534 data integrity, C3411, C3443, C3445, C3536, C3540). Before the land gate, a
 mirror page deleted in the worktree that no change of the run accounts for (deletes, renames, notices, orphans,
@@ -3051,6 +3056,12 @@ its docstring list and setup_report.py's v44 mentions, the issue form, setup-fee
 old-copy refusal list (v44 joins), a new K row, every pin, behavior tests for each new branch, §16.299's dated lines and
 one beside ruling 216; CUT_OFF_TOLD stays. Round 49 rehearses v45 with v44's block (5c2398fda) as scenario C's first old
 copy.
+(2026-11-28) Ruling 245 amends this one: v46 keys the land gate's repairs on the command, every blocking page's, each
+run at most once this session, a page made readable that then shows its hand edit taking its checkout, and stops on the
+no-fix words (after running the commands beside them, with no re-run), no command or a command already run in step 2 or
+step 3; after a no-folder NEXT the echo asks about a full path or a rename for a `(N more)` line or a rename mark; a
+folder named after a none goes on to step 3's sync loop; and an all-held step 1 tells the list NEXT's notices before its
+report (round 49 C3656, C3629, C3630, C3665, CONTRACTS §16.305).
 
 ROUND 49 RULINGS (lead; every lane builds to them; the prompt goes to v46 in lane D's one commit, ruling 245):
 (232) The agentsync report cuts every line a sync or install.sh prints in each form it takes, and a configured name in
