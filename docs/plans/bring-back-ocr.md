@@ -5451,6 +5451,26 @@ Codex-only review until backlog `8ed9dae0fbc0`'s allow rule, Gemini not run for 
 `422c355de`'s line numbers, and the kept lessons in `docs/lanes/COMMON.md` now say so. Round 51 rehearses v47, with
 v46's block (`2739cdb2f`) as scenario C's first old copy.
 
+### B13 ends at round 50 (operator ruling, 2026-11-29)
+
+The operator ruled on 2026-11-29 (17:11Z, answering the post-mortem session's question on B13 with "Stop + release")
+that B13 ends with round 50: no round 51 or later is opened, and no new lane, builder or workflow is fired for it.
+Decision `a0fdc5ce2bd3`, the round 50 triage's 17 calls and the prompt's move to v47, is vetoed, so v46 (`2739cdb2f`)
+stays the setup prompt on `origin/main`. Round 50's lanes stopped where they stood on 17:14Z to 17:16Z: lane B, which
+held the land lock, finishes that one land (its land 1: C3812 with C3837, C3912, C3824 with C3911 and C3907's owner
+clause), and the other lanes landed nothing. Their work stays parked, unlanded and never full-gated, on branches off
+`9c5598967`, each listed with its items in its note (`~/.cache/agentsync-bring-back/b13/lanes/r50-<LANE>.md`): lane RA
+`b13/r50-ra` at `5afd083fa` (16 of 20 items, the tip an untested C3896 work in progress); lane RB `b13/r50-rb`
+`73aa9205e`, `b13/r50-rb-2` `26081caee`, `b13/r50-rb-3` `a9460cb0f` and `b13/r50-rb-4` `796c198e0`; lane B `b13/r50-b2`
+at `642606d5e` (19 items); lane E `b13/r50-e` at `f05e89798` (all 8); lane D `b13/r50-d` at `917285917` (C3825, C3829,
+C3849, C3868, and C3856, the tenant-probes report's address cut, a privacy fix that stands alone at `841e389a4` for the
+release session to weigh). C3474 and C3918 are still not built: settings migration 0100 (backlog `86e78c37979b`) is
+unrun. Round 51's kit (`round51/tools/`) is built and unused. The next step is one release candidate, pasted once on the
+corporate Mac, which still runs `4a42af9` with prompt v10: a session the post-mortem fires on its own pins the
+candidate, rehearses the upgrade from `4a42af9`, blocks only on a sync blocker, data loss or a disclosure, and stages
+the paste. Why: B13's real defects per round rose rather than fell, and nothing built since 2026-10-10 has reached the
+field Mac (`~/.cache/postmortem-2026-11-29/`).
+
 ## Outlook and the stop rule for prompt versions (2026-10-09; operator ruled 2026-10-10: build everything, see B13)
 
 The operator, 2026-10-09: "we will do the prompt back and forth as many times as we need, but hoping that it can be
