@@ -1,16 +1,16 @@
-## Common brief for every B13 round 49 lane (agent-context-sync)
+## Common brief for every B13 round 50 lane (agent-context-sync)
 
 Read `~/.cache/agentsync-bring-back/b13/lanes/COMMON.md` first: its rules (including the ones on `git stash`
 and the words check-names flags), method, land and finish steps all apply unchanged. This file states only what
-differs in round 49.
+differs in round 50.
 
-Context: plan `docs/plans/bring-back-ocr.md`, sections "B13 round 48 landed" and "B13 round 49" (the v45 rehearsal,
+Context: plan `docs/plans/bring-back-ocr.md`, sections "B13 round 49 landed" and "B13 round 50" (the v46 rehearsal,
 cross-lane review and harvest whose confirmed findings you build). Main is at or after the commit that reserved
-CONTRACTS §16.301 to §16.305.
+CONTRACTS §16.306 to §16.310.
 
-Specs: each item is `~/.cache/agentsync-bring-back/b13/round49/items/<id>.md`. It holds the finder's evidence and
+Specs: each item is `~/.cache/agentsync-bring-back/b13/round50/items/<id>.md`. It holds the finder's evidence and
 fix, then an adversarial verifier's evidence and corrected fix. Build the verifier's corrected fix. The finder's
-full report is the file named under "Source" (`~/.cache/agentsync-bring-back/b13/round49/*.md`): read the part
+full report is the file named under "Source" (`~/.cache/agentsync-bring-back/b13/round50/*.md`): read the part
 about your item. Items that describe one defect from several finders are built once; say so. Round 23's:
 
 THE OWNERSHIP RULE (lead ruling, round 21; every lane builds to it): a state file or folder THIS account owns but
@@ -3063,7 +3063,7 @@ step 3; after a no-folder NEXT the echo asks about a full path or a rename for a
 folder named after a none goes on to step 3's sync loop; and an all-held step 1 tells the list NEXT's notices before its
 report (round 49 C3656, C3629, C3630, C3665, CONTRACTS §16.305).
 
-ROUND 49 RULINGS (lead; every lane builds to them; the prompt goes to v46 in lane D's one commit, ruling 245):
+ROUND 49 RULINGS (lead; still binding, as extended below):
 (232) The agentsync report cuts every line a sync or install.sh prints in each form it takes, and a configured name in
 every spelling its value can hold (privacy; data integrity: lane RA, with lane B's and lane E's producers; C3601 with
 C3633, C3720 and C3704, C3634 with C3646, C3669 with C3703, C3682). `_SYNC_OUT_RE` becomes `^(?:\s+|(?:first )?sync:
@@ -3282,116 +3282,327 @@ joins), a new K row, every pin (NO_FOLDER_TOLD, told, NO_FOLDER_RECOVERY, the ga
 branch that fail on v45, §16.305's dated lines and one beside ruling 231; CUT_OFF_TOLD stays. Round 50 rehearses v46
 with v45's block (4e8a33f53) as scenario C's first old copy.
 
-Clusters: the report (C3677's `_on_disk` reads prefetched in `_sort_doctor`'s one 3 s wait, each path there, gone or
-unknown, a held answer never bucketed; C3693's CloudStorage clause worded by the name test, `that no configured source's
-path names`, the count unchanged and an X18 dated line, makes worse True for counting it as configured; C3723's failed
-none's state_dir warn filed beside the docs FAIL as not made yet, the outcome unchanged; lane RA); the shell installer
-(C3694's uncut list with no addable row ending `(no folder to add is listed: every folder in the list above is marked)`,
-a cut list and an unmarked or rename-marked row keeping today's words, a dated line under the marks section; lane RB);
-the CLI (C3615's dead CycleReport.carried_failed deleted with its stub as a dated SUPERSEDED comment,
-carried_failed_runs kept, makes worse True for reading it; C3645's doctor._quoted keyed on LIST_ESCAPED_CHAR_RE, display
-left on `_LIST_ESCAPED_RE`, the docstrings naming it; C3685's add-source lines spelled with list_spelling, the TOML echo
-and the JSON path raw; C3722's four loop.py placeholders `add-source '<folder>'` with the fill-in rule in words, loop's
-add-source route kept as ruling 227 wants, DRAFT_ADD_FROM and every pin in the same commit, makes worse True for single
-quotes alone; C3721's not-opened count, a totals clause no reader's regex keys on, a counts_json `error` key, status's
-`· errors N` and the report's Summary count, reopening round 48 call 14's deferral; lane B); conversion (C3652's
-[Content_Types].xml read as the direct children of Types in its namespace, as python-pptx reads it; C3653's seed on its
-own 1200 s clock, resolve and build keeping the full 20 minutes, its log line, install.sh's note and the CONTRACTS
-sentence in one commit, makes worse True for reserving resolve's time inside the 20 minutes; lane E); docs and tooling
-(C3672's ci test job as a three-part matrix, test_report_redaction.py, test_install_oneshot.py and the rest as their
-complement, one timeout-minutes, a collect-only union check and the statics in one part, CLAUDE.md's gate list and the
-measured times in the same commit, makes worse True for two steps in one job or an 84/16 split; lane D). Lead: round
-50's kit (C3673's operator-items.sh widened to every blocked row naming agent-context-sync or B13, each row's run
-command shown, Codex disputing it for want of the kit files; C3718's one /dev/null self-check for waitrc.sh,
-fixcheck.sh, statusread.sh and psroot.sh and a transcript check; C3719's one kit/dbread.sh that checks for -wal data and
-a grouped count form; C3726's waitscan.sh skipping its own lines and matching STATE.md's prefixed copies, makes worse
-True as worded), the brief (C3695's scenario B sentence following the fixture's two unmarked rows, the no-unmarked case
-its own ALLMARKED probe, makes worse True for adding a Documents source; C3716's separate-word for-loop form and `<
-/dev/null` for while-read loops; C3717's seed reads through a seedstore copy with a prefix compare; C3726's HOMES form
-for every scenario, skipping trash and logs; C3675's decision or backlog read right before every ship-land call, read
-and call times logged in pairs and notes-check enforcing it, carried into ruling 234 and every recycle brief), the
-recycle (C3674's KIT-DONE marker, the new kit's tools from the same turn and recycle-check refusing a prompt when a
-sibling round's finished kit exists, makes worse True for a newest-file lookup), the harvest (C3680's four conduct slips
-recorded with no new rule text, the eighth C2885 regression among them, the sanctioned FIFO rm -f left off, makes worse
-True for copying the slots' mktemp rule into lane briefs; C3699's K1 corrected to six bare reads, no new kit check), and
-the record (C3681's dated correction in round29/lead-notes.md for lane D's batch 2 push at about 01:28:52Z, line 788
-unedited; Codex-only review until backlog 8ed9dae0fbc0's allow rule, Gemini not run for an eleventh round; decision
-c0777e12a523 answered and backlog 86e78c37979b named in every close). Earlier rounds are in COMMON5.md to COMMON47.md.
+ROUND 50 RULINGS (lead; every lane builds to them; the prompt goes to v47 in lane D's one commit, ruling 260):
+(246) The agentsync report cuts a configured, dropped or logged name in every spelling it can take, and keeps its own
+fixed words and reasons whole (privacy; data integrity: lane RA, with lane E's producers and lane RB's shell halves;
+C3862, C3893, C3819 with C3844, C3865; C3866 and C3834 with C3845 the over-cut side). `_alias_escaped`'s C3703 reading
+widens to LF, CR, U+0085, U+2028 and U+2029, each read as one blank, through `red.add(..., of=target)` before the shown
+block, never a break read as nothing (C3862, makes worse True for the shell's caller flag, ruling 247).
+`_unconfigured_ids` adds the manifest's `scope_root:<id>` ids, then the ids install.out's doctor rows and `sources:`
+lines name over the whole file, after the configured ones so no number moves, `_GENERIC_IDS` and report words skipped,
+each folder taken from its listable row as `_unconfigured_roots` registers one, and the `<source-N>` legend says so;
+install.sh is unchanged (C3893). Lane E logs the five convert WARNING names with `%r`, and `_scrub_item_paths` cuts
+their old unquoted forms whole before the `: ` split, greedy to the last claimed suffix, behind a lookahead that leaves
+`'<path>'` alone, the old OCR head-of-line form included, test_setup_report.py:836 moved (C3819 with C3844). plain()
+cuts the `is not an existing folder: ` head before any word cut, and report_cuts.SOURCE_LOCAL_OWN_PHRASES (install.sh's
+own words after `--source-local `, no apostrophe, SOURCE_LOCAL_KEPT untouched) feeds `_SOURCE_LOCAL_PHRASES`, a test
+holding it to install.sh's literals (C3865). `_scrub_segment` keeps exactly `[Errno 5] Input/output error`, and
+materialise's `Input/output error` only after `read failed` (C3866). The fetch cut stays as it is: its docstrings say a
+quoted field keeps its detail only when no unquoted claimed-suffix ` failed` follows, and a test pins `fetch of <path>
+failed: denied` (C3845 over C3834's lane-B pass; makes worse True for any current-form-first pass). Lane RA lands
+C3862's and C3865's halves first and sends lane RB their shas.
+(247) The shell report reads every cut-only file its twin reads, leaves uncut only install.sh's own phrases written out
+in full, and takes the Python halves' spellings; the tenant-probes report keeps no account address (privacy; data
+integrity: lane RB, with lane D for the tenant probes; C3809, C3805, C3856, and the shell halves of C3862 and C3865).
+install.sh's proxy-hosts read is skipped only beside a refused friction path, its folder taken as `.parent` takes it (a
+bare name gives `.`), its comments free of apostrophes inside the `<( { ... } )` block, and the comment at 529-533 and
+4da078dd0's doc claim name it among redaction_pairs' cut-only reads (C3809). in_slkept checks the byte after each found
+phrase, an ASCII copy of `(?=$|[\s;,.])`, and scans on after a miss, its comment naming `_in_source_local_phrase`
+(C3805). After lane RA's shas: add_forms reads a value split by U+0085, U+2028 or U+2029 with each break as one space
+and recurses, an f caller's reading taking fuzzy_flag's own answer with $FUZZY saved and restored, any other flag passed
+as it is, folder and library placeholders only (C3862, makes worse True for the caller's f); fallback_redaction skips
+the `is not an existing folder: ` head in every pair branch, and in_slkept reads the generated SOURCE_LOCAL_OWN_PHRASES
+in the word and short branches too (C3865). Rows: both reports, shell == python, in C and en_US.UTF-8.
+scripts/tenant-probes.sh cuts every address in the joined transcript tail to `…@<domain>` before cell(), the row kept
+for its AADSTS reason, and docs/deploy/tenant-probes.md:76 says so (C3856, lane D; makes worse True for structured
+fields).
+(248) C2060 still waits only on the operator's settings step, and no install.sh decode of an escaped name lands before
+it is live (privacy; data integrity: lane RB GATED, lane B's C3918 held with it; C3474 carried from round 48, C3918).
+Ruling 234 stands as written: decision c0777e12a523 is answered Allow, and the classifier allowance the port needs is
+staged as settings migration 0100, backlog 86e78c37979b, which only the operator runs. Lane RB reads `cc-backlog list
+--blocked` for 86e78c37979b at start and in its own Bash call right before every scripts/ship-land.sh call (a retry, a
+re-run after a red gate and a successor's first call included), never while a call runs, and logs each read with the
+start of the call after it as a pair, the pair before the call that landed marked (C3675's rule). Only once the row is
+gone does it port round 41's install.sh edit at C2667's three porting points (round44/items/C2667.md); otherwise the
+strict xfail and its reason stay and lane RB records C3474 not built. C3918's corrected fix needs install.sh's add-back
+awk to decode a `$'...'` word, and its Python half alone makes the shell report print the folder in clear, so lane B
+builds `_shown_arg`'s ANSI-C word only in a push beside lane RB's decode, once the row is gone, and otherwise both lanes
+record C3918 not built with that measured reason. C3862, C3805, C3865, C3893 and C3906 decode no listed name (each reads
+a raw value install.sh holds, or the Python side alone), so none is held; no lane writes an equivalent decode another
+way, and a refused command is never re-run or reworded.
+(249) Step 2's NEXT names the step that clears its stop, and whose it is, on every route a first sync or a config step
+ends on, read from a line the run really prints under install.sh (lanes B and RB; turn C3824 with C3911, C3907, C3905).
+Under AGENTSYNC_NO_NEXT_HINT=1, cli._cmd_sync prints a land-gate hold's step on one line under loop.HELD_STEP_PREFIX
+(`held step: `, none of the prefixes the prompt hands out), the step alone with no WAITING ON YOU or note line, hints
+left off (so no refused-heartbeat NEXT) and a cycle failure silent as rulings 222 and 223 keep it; install.sh:15626
+reads `^held step: the land gate blocked this sync's commit (`, the old NEXT form kept as an older build's fallback, and
+show_first_sync's failure branch filters `^held step: `, so the screen keeps one NEXT, install.sh's (C3824 over C3911's
+NEXT-and-filter; makes worse True for a plain NEXT under the hint and for unsetting the hint). A real-sync test
+(real_env and the wheel, two blocked pages) asserts one_next and a step 2 NEXT naming the chmod 600 and checkout groups
+and ending in the re-run, the c3227 stub test gains one_next and keeps one old-form case, and no BLOCKING line is re-cut
+by sed (ruling 239). A first sync with a `  BLOCKING CYCLE ` line ends `the first sync failed (the BLOCKING CYCLE line
+above: <message>): fixing it is the person's, not a step for the agent, so show them the error and go on to the report;
+once it is fixed, the next run is: ...`, never relaying the sync's closing `run ~/.local/bin/agentsync sync`, the bare
+words kept for an exit 1 with no such line, and loop._failed_cycle_words takes the same owner clause (C3907, makes worse
+True for relaying). A config that is a link leading to no readable file, or a path under a file, sets CONFIG_LINK_BROKEN
+by test operators, never stat's text, and config_failed gives C2728's form in link words for any non-zero exit, readlink
+unchanged (C3905). Lane B lands HELD_STEP_PREFIX and the owner clause first and sends lane RB both; install.sh's
+comments at 1912 and 15615 (C3911, C3816) and §16.302's C3713 paragraph and its 2026-11-28 line take their dated lines
+in lane RB's commit.
+(250) The land gate's stored block keeps every finding status points to, status re-reads the ones it names before it
+gives a fix, and sync --json's next covers every repair (lane B, with lane RA's report read; C3852, C3859, C3840, C3897
+with C3839, C3896, C3900, C3816, C3843). LandGateBlock.of and `_kept_findings` drop the LAND_GATE_KEPT slice, so ## Land
+gate block lists every BLOCKING line with its fix and status's `and N more` points at lines that are there, ruling 239's
+bound giving way by a dated line (C3852); loop._gate_findings and LandGateBlock.of order fixable findings first, stable,
+and the step ends on the sync whenever a finding past LAND_GATE_SHOWN has a command, LAND_GATE_NO_FIX only when every
+fixable one is shown (C3859); `_land_gate_held` builds the HeldStep's commands from lints.fix_groups over every finding
+in commands of at most 200 pages, `sync=every` kept, the text NEXT, STATE.md, status and install.sh's re-run byte for
+byte (C3840, makes worse True for dropping the sync). last_land_gate_step re-checks the findings it names (the first
+LAND_GATE_SHOWN) by kind, FRONTMATTER through `_lint_one_page` with its hand-edit words from one lints function that a
+new rebuilt_finding shares (so a block an older build stored reads `checkout HEAD --`, C3839), SYMLINK only while it is
+a link, every other code as stored, the rest kept as stored under `and N more`; it recomputes fixable from the open
+ones, ends on the sync with none open (past the shown ones only if each has a command), and its head says how many are
+fixed since (C3897). `_lint_one_page`'s `cannot read` warning goes and `_first_token_hit`'s stays (C3900). setup_report
+files a last_run.land_gate FAIL as the person's only when its own read-only read of the block, through lane B's
+re-check, holds only command-less SYMLINK or NO_COMMITTED_COPY hand-edit findings, any other staying unexpected (C3896,
+lane RA; makes worse True for keying on a missing command). loop.land_gate_step and `_land_gate_words` go, their callers
+and docstring history moved to land_gate_held, test_deploy_pack.py's three callers in lane B's commit, a new dated line
+saying so (C3816); the mixed-repair test re-locks its page before it runs the reported chmod (C3843).
+(251) The agentsync report scores a run, fills Items and words the Loop line only from what it read, and a held or
+designed stop is never a failure with Items none (lane RA, with lane RB's log fields; C3802, C3803 with C3826, C3884,
+C3836, C3863 with C3885). `_failed_at` skips a status or doctor row install.sh did not stop on, keyed on install_log's
+new `_HELD_STATUS_NOTES` (land-gate-held, tcc-pending), its and `_retry_line`'s docstrings and CONTRACTS:9546 amended
+(C3802). `_sign_in_stop_item` keys on `_LIST_STOPS.get(stopped)` having words, so an `unreadable` stop gets its item,
+its turns line and the guide's parenthesis, and install.sh's step1_stop_facts shim stays as it is, its S1_NOTE turning
+on the sign-in FAIL bucketing (C3803 with C3826). compute_outcome scores an attempt with no install run whose last
+list-only run ended rc 0 done with `addable=0` and no synced folder `stopped at step 1`, worded by its cut and rename
+marks, with an installer-side item and the expected-turns line on the same key; a log without the field stays failed
+(C3884, after lane RB logs addable=, more= and renamable=). The state folder's history clause is given only when the
+last run's config step failed, else STATE_NOT_ON_DISK's disk-only words, the warn out of fails (C3836). The C3202 branch
+keys on rule 1's docs-missing opener as well, exported as loop.DOCS_MISSING_OPENER with rule 1's text byte for byte, so
+a failed --no-folder run with no docs repo reads NO_FOLDER_UNFINISHED_NEXT and status keeps its words (C3863 with C3885,
+C3863's over C3885's status step; makes worse True for a status NEXT naming install.sh).
+(252) The shell report scores a run by compute_outcome's own predicate, field for field, and the two reports' copies of
+one sentence stay true whatever step 6 did (lane RB, with lane RA's rows; C3831 with C3850 and C3860, C3832 with C3806,
+C3807, C3851, C3835 with C3861 and C3810, C3906). fallback_outcome_line splits attempt_install_failure's line on each
+tab by parameter expansion, never `read` with IFS set to a tab, so an empty rc reads `has no end line after its failed
+<step> step` (C3831 with C3850 and C3860); fallback_issue_link sends an install-run line with no stated version down the
+Outcome path, `${n:+...}` leaving out the title's version, prompt_version and its field (C3832 with C3806);
+attempt_install_failure leaves the report step out, as InstallRun.failed_step does (C3807); a run whose config step was
+created, whose first sync was skipped no-sources and which ended rc 2 with no failed step, with a step 1 deviation
+stamped after its start, scores `stopped at step 1` in NO_FOLDER_UNANSWERED's words and fills the link's Outcome with
+STOPPED_FORM_OPTION (C3851). setup_report._STATUS_NOTE_WORDS['land-gate-held'] and both STOPPED_STEP_WORDS rows read `it
+had no stopping [FAIL] line: the land gate's and the last cycle's are ones a sync clears, so they did not stop the first
+sync (the first-sync row says whether it ran)`, in one lane RB commit with the prefix pin moved, an exact-sentence
+rewrite of 422c355's wording for an older installed build, and no logic that reads step 6 (C3835 with C3861 and C3810;
+makes worse True for `its only stopping [FAIL] lines` beside a TCC_PENDING line). install.sh's configured-id loop ports
+the W6 alias, a nested home folder's slug id taking its folder's placeholder and an id the shell cannot slugify exactly
+left numbered (C3906). The parity tests assert the computed reason as a prefix of Python's, the issue link and the Send
+it line equal, in C and en_US.UTF-8.
+(253) An environment value step 2 refuses, or a log it cannot write, is named by the variable's name, never its value,
+where step 2 prints and in both reports (lanes RA and RB; C3894, C3899, C3908). Under --report-only, install.sh records
+why step 2 refuses AGENTSYNC_CONFIG (`names another account's home, which step 2 refuses` for a `~` value, `is a
+relative path, which step 2 refuses` otherwise), passes it to setup-report in an env var beside AGENTSYNC_REPORT_RUN,
+and its (missing) branch prints `- loads: not checked (<reason>)`; setup_report's _Run takes it, so Configuration, the
+Summary's NEXT and the Doctor and Status lines say not checked, and a plain missing config stays `pending` (C3894).
+compute_outcome's no-install-run reason, both shell outcome heads, friction_error_step, fallback_issue_link's regex and
+the older-build matchers name the refusal only from each report's own read of AGENTSYNC_CONFIG, the refusal still
+writing nothing (ruling 177) and every other no-install-run case saying only what was read, the C2824 paragraph amended
+(C3899, makes worse True for keying on the step 2 error). The main run prints one `note:` line after its config line
+when its start line reached no log the report reads, by the reports' three reasons, exit status, NEXT and stderr
+unchanged, CONTRACTS:5221 and ruling 240's FIFO paragraph amended (C3908). Lane RB lands C3894's env var first and sends
+lane RA its name; lane RA lands C3899's Python reason first and sends lane RB its words.
+(254) Each log has one verdict in install.sh, read, absent, refused, not a regular file or unread with its why, and both
+reports print it in _unread_why's words in the section, the Summary and the outcome (lanes RB and RA; C3801 with C3833,
+C3864, C3804 with C3830, C3898 with C3889, C3808). setup_log_read is true only for a readable regular file and a new
+setup_log_unread gives `Permission denied` or `it is a link to a file that is not there`; fallback_install_line and the
+Installer section say `could not be read: <why>`, `is empty.` only when awk read the file and counted 0 lines, and an
+existing log not read scores `unknown (computed: install log not read; ...)` as compute_outcome's install_unread branch
+does, a missing log still `no install run` (C3801 with C3833, C3833's verdict over C3801's two arms, and C3864's two
+shell branches). `_Run` reads an install.log behind a dangling link or a link through a file as not read (C3864).
+friction_text reads an earlier report back only when nothing is at the friction path and it is not refused, filtering
+`No friction log at`, `No friction log found at` and `Could not read the friction log at` (C3804 with C3830, makes worse
+True for fence-only recovery); one friction_unread_why gives the section and the Summary the same why, M15's `has no
+step line` kept for an absent log or one read with no step line, a later run left outside the attempt (C3898 with C3889,
+makes worse True for C3889's half a); `_build_report` gives every OSError on the friction log _unread_why's words, a
+parser bug keeping its message (C3808). §16.301's shell-twin and C3617 paragraphs take dated lines.
+(255) Step 1's list ends in words true of the Mac it lists, and step 2's refusal of a typed path says what step 1 would
+mark (lane RB, with lane RA's report key and lane D's guide; C3858 with C3887, C3892, C3827). An uncut list with no
+addable row and no synced folder ends `no folder to add is listed: every folder in the list above is marked` with its
+held, vtail, ctail and kept tails, exit 0 and the listed-N note, C3694's synced branch unchanged, the else's `choose the
+folders to sync` byte for byte for a cut list or an unmarked or rename-marked row, and LIST_NEXT offers no add on an
+uncut list with nothing to add; the synced=0 note logs addable=, more= and renamable= for lane RA's C3884 (C3858 with
+C3887). --list-folders' gone and ungone loops test a missing folder's ancestors up to CloudStorage with `[ -r ] && [ -x
+]`, count a refused one in refused=N, never in gone=, missing or signed out, and give it a clause that holds neither `on
+disk` nor `signed in`, so a CloudStorage at mode 0 no longer reaches the exit-3 sign-in branch (C3892). The three
+bare-path refusals in source_local_marks open `step 1 would mark this folder <mark>: ...`, that opening registered in
+report_cuts.REFUSED_HEADS and regenerated into CUT_REFUSED_HEADS, HELD_NEXT, KEPT_NEXT and the contains NEXT byte for
+byte, docs/deploy/README.md:82-84 naming a path inside a held, inside a synced or holding a synced folder, with dated
+lines beside ruling 235 and §16.302 (C3827, over ruling 235's marked-row words for a typed path). Lane D takes C3892's
+exits into docs/deploy/README.md:43-46 and README.md:1241, outside the prompt block.
+(256) A purge cuts every spelling a run has written of a purged name, and a page a live output row owns is never left
+off disk and out of HEAD (data integrity: lane B; C3812 with C3837, C3912). governance._Scrubber registers, through one
+`_rel_spellings` helper, the raw name, its shown form, repr's body and the whitespace-collapsed forms of both, so
+STATE.md, the state_md_lines meta, run_sources and `_scrub_logs` lose a name ruling 232's `!r` escaped, lines written
+before ruling 232 still cut (C3812 with C3837). Cycle._unsaid_deletions also takes a page a current non-tombstone output
+row of a live item owns, which HEAD does not hold and which is not on disk, found each run from the failed runs'
+recorded non-DELETED change paths and, in RECONCILE, from every live row; `_rebuild_moved_pages` rebuilds it from the
+converter cache with the existing WARNING, its .files/ sidecars too, and an ADDED change when no carried row names it,
+so the subject never reads 0a over an A; on a cache miss the page stays absent, the item turns MAYBE_CHANGED and a
+WARNING says the next sync converts it again, never `restored from the last commit` (C3912).
+(257) A run's record says once what landed, what it restored and why git failed, and the words for a file the sync could
+not read stay true of the page that is there (lane B, with lane RA's pins; C3813, C3841, C3815, C3910, C3915, C3854 with
+C3842). Cycle._commit clears run_restores up to this run (a new manifest.clear_run_restores) right after it keeps the
+landed sha and before set_tree_sha and tag_published (C3813); when commit_cycle raises, `_landed_after_raise` takes HEAD
+as the landed sha if it moved from the pre-commit HEAD to this run's trailer, never raising, so `landed, then the cycle
+failed` holds (C3841). The put-back WARNINGs give git's reason through `_failure_words`, never `str(exc)` (C3815), and a
+cycle that failed at git logs one ERROR in the BLOCKING CYCLE line's words with the traceback at DEBUG, any other
+exception keeping log.exception (C3910). write_heartbeat seeds a source with no prior entry from the manifest's count of
+unlisted passes before this run, never from the damaged file (C3915). STATE.md's legend reads: an `error:` line under a
+source that names a file means this sync could not read or convert it: a page under its name, if any, is from an earlier
+sync (cite it as of then, never as current) or a stub that says why, and with none no sync has read it yet; unreadable
+this run, not absent; the error line's format unchanged, nothing deleted or stubbed on a failed fetch, CONTRACTS:51623,
+:51638 and :11821 by dated lines and test_setup_report.py:29080-29082 in lane B's commit (C3854 with C3842).
+(258) Every part of a message and every member of a package reaches the page and the cache key as it is, and each
+changed emitter moves once, its pages read again once (data integrity: lane E; C3818, C3848, C3821, C3846, C3847 with
+C3822, C3820, C3823). `_held_leaves` returns early only for the header-field report types in a new `_FIELD_BLOCKS`, so
+attachments inside message/global, news, external-body, global-headers and partial keep their rows and a read receipt
+gains none (C3818, makes worse True for delivery-status alone); `_body_walk` leaves out of an unpicked multipart
+alternative child only the leaves it would render, so a related CSS and a calendar keep their rows (C3846); the class
+and `_attachments` docstrings and their §15 copy say so in the same commit (C3823). `_Balancer` closes an open li, dt or
+dd when the next of its group starts, walking down only to the current list, table, div or item (C3820, makes worse True
+for p, td, th or tr or an unbounded close). `_Msg.text` runs `_replace_controls` after the whitespace collapse, its NUL
+deleted first, msg's own emitter at 1.0.5 and its floor unmoved (C3847 with C3822). `_ooxml_hash` falls back to
+`bytes@1` for a package with a repeated member name, so both orders key apart (C3848). eml's _EMITTER_VERSION moves
+once, to 1.1.7, teams' once, to 1.0.5, msg's composed versions following, and eml's re-read floor rises to 1.1.7, so
+pages from 1.1.5 and 1.1.6 are read again once, never a stub (C3821, and the lead's call on C3846's floor); the
+msg-olefile pins in tests/test_cycle.py and test_deploy_pack.py:1580 move in lane E's commit, and §16.304 and ruling 242
+take dated lines.
+(259) A guide, contract or workflow sentence says what the code and the measurements now say, by a dated line beside
+another round's words (lane D; rulings 186 and 244 stand; C3825, C3829, C3849, C3868). setup-feedback.md's first-sync
+Summary row lists seven parts, C3721's `; N not opened: its error line is in install.out` last, its pin at
+test_deploy_pack.py:13407, the drift test reading the code's clause and a dated line beside the C1266 record moving in
+one commit (C3825, makes worse True for the guide alone). setup-feedback.md:1326-1328 says a mirror/ page is no longer a
+chmod case, a sync making the first 2000 entries below mirror/ owner-only and status naming the sync, CONTRACTS:9438
+takes a dated line and doctor.py:4656's comment moves in lane D's commit (C3829). §16.26's and §16.42's converter and
+suffix counts take dated lines naming the recording converter's configuration (OCR, a media helper and [convert]
+recordings), pinned in this round's `_ROUND_50_D_PARAGRAPH_AMENDS` after lane D's round 49 entry, the first sentence of
+B77 untouched (C3849). CLAUDE.md:146-147, ci.yml:129 and COMMON.md:3534 record round 49's three-part times (redaction
+25:27 to 32:33, installer 28:20 to 36:46, rest 33:33 to 41:00, the slowest on 422c355de), `timeout-minutes: 125` kept,
+test_claude_md_gives_cis_time_and_its_limit moved and the C3672 paragraph answered by a dated line; the plan's table is
+the lead's (C3868).
+(260) The setup prompt goes to v47 in lane D's one commit, as ruling 245 took it to v46 (lane D, after lane RA sends
+C3894's Configuration words and lanes B and RB land ruling 249's halves; C3853, C3857 and C3894's prompt half). Step 2
+and step 3 give the gate's repairs one rule in the same words: run each command the NEXT gives that you have not run yet
+this session (in step 2 or step 3), as written, once; then the same install.sh command again (in step 3, the sync again)
+only if every command it gave was new and it does not say "this finding has no fix for the agent"; if it gave no
+command, a command you already ran, or those words, run nothing more after the new ones: show me the BLOCKING lines, log
+it and go to step 3's report (in step 3, as a step 3 error); a page made readable that then shows its hand edit still
+gets its checkout as a new command, and the state-file chmod rules take the same mixed case, the new chmods first, then
+the report if any one is a repeat (C3853). Step 1's last clause reads `then these two go on to step 3's report, not to
+step 2 (with an "already synced on this Mac:" line, the first exception's step 2 with no --source-local still runs)`
+(C3857). The Finish's `loads: not checked` parenthetical adds `or when step 2 refused AGENTSYNC_CONFIG` (C3894). The
+same commit moves the version line and digest, `prompt v47` in --log-start, SETUP_PROMPT_COMPAT,
+setup_report.PROMPT_VERSION with its docstring list, the issue form, setup-feedback.md's version lines and the old-copy
+refusal list (v46 joins), a new K row, every pin (test_the_v46_runs_each_gate_command_once_keyed_on_the_command_c3656's
+phrases, the step 1 sentence at test_deploy_pack.py:1795-1803), behavior tests for each new branch that fail on v46,
+§16.310's dated lines and one beside ruling 245; CUT_OFF_TOLD stays. Round 51 rehearses v47 with v46's block (2739cdb2f)
+as scenario C's first old copy.
+
+Clusters: the report (C3867's comment and NO_LIVE_HELD_WHY docstring saying `since v45`, no pin moved; lane RA); the CLI
+(C3886's fetch WARNING held back by cli._printed when its line is in the report's errors, the LaunchAgent's err.log
+keeping it, makes worse True for a lowered level or a reformatted line; C3817's install.log read gated on `live`, not
+config.sources, read at most once, makes worse True for the config.sources gate; C3919's `, R refused` printed only
+above 0, `0 failed` and the `refused without a read` tail kept, the pinned outputs and §16.63 G35's dated line in one
+commit, makes worse True for rewording the tail; C3814's typed inbox shown in the PermissionError arm only once the
+listing answered and the root itself refuses, a timed-out read excluded, makes worse True for keying on
+INBOX_ENTRY_UNREAD alone; lane B). Lead: round 51's kit (C3917's namecount.sh token grow stopped at `_`, with
+kit-test.sh's names-r41 rows and a value-segment negative case), the brief (C3869's ruling order as a landing rule, a
+joint land or a cherry-pick build named in the note; C3901's provider-folder expectation scoped as
+docs/deploy/README.md:43-46 scopes it; C3902's clause that the recorder is not exercised in a live rehearsal; C3903's
+cited reads through kit/run.sh, each bare command's own UTC time; C3879's LAUNCH line putting the Workflow call in a
+later message than its launch read's result, with the harvest's check), the harvest (C3874's scan of each lane's
+subagents/agent-*.jsonl, 20 glob losses recorded as C2885 regressions and the reviewer subagents' /tmp writes as conduct
+notes; C3870's one conduct note, makes worse True for recording four slips; C3873's one slip of 38 turn ends; C3880's
+measured rest parts for lanes E and RA and the late-start setup_report test watched beside C2890's and C804's), and the
+record (dated lines in round29/lead-notes.md for C3870, C3871, C3872 and C3879, no earlier line edited, times from date
+-u; C3875's kept-branch list in each lane note, tip sha and state, in round 51's COMMON copy or remove-worktrees.sh's
+header; the plan's ci table takes 422c355de for C3868; Codex-only review until backlog 8ed9dae0fbc0's allow rule, Gemini
+not run for a twelfth round, C3876; decision c0777e12a523 answered and backlog 86e78c37979b named in every close).
+Earlier rounds are in COMMON5.md to COMMON48.md.
 
 Some sit in two lanes: the lane that owns the primary file builds it, and the other cites the sha. In
 `scripts/install.sh` and its tests (test_install_oneshot.py, test_install_help.py, test_install_bounds.py,
 test_install_next_line.py, test_install_list.py, test_install_json.py, test_install_signals.py) and test_launcher.py's
-install.sh pins, lane RB owns everything this round, the other lanes' install.sh halves included (C3701's step 2
-reachability check and NEXT, C3713's gate step read from sync's own output, ruling 238's exemption of lane B's
-last_run.cycle), except SETUP_PROMPT_COMPAT's line and the version pins, which lane D's v46 commit moves, DRAFT_ADD_FROM
-and its pins, which move in lane B's C3722 commit byte for byte with loop.py, and the 30-minute timeout note, which
-moves in lane E's C3653 commit. In `setup_report.py`, `report_cuts.py`, `install_log.py`, `tests/test_setup_report.py`
-and `tests/test_report_redaction.py`, lane RA owns everything, the other lanes' report halves included, except the shell
-halves and both-reports rows lane RB's items need (ruling 233's rows and folder_spellings' rounds 36-39 sibling, C3603's
-group's, C3609's, C3668's and C3707's), the land-gate-held note words and C3684's list-stop words, which move with the
-install.sh lines their tests hold them to, and C3676's xfail reason, all in lane RB's commits; C3649's regression test
-and C3721's Summary count in lane B's commits, one cycle-to-report test feeding both; and PROMPT_VERSION, its docstring
-list and setup_report.py's v45 mentions, which lane D's v46 commit moves. `cli.py`, `cycle.py` and `publish.py` outside
-lane E's parts, `loop.py`, `gitops.py`, `paths.py`, `config.py` (but its max_page_bytes comment), `manifest.py`,
-`model.py`, `lints.py` but lane E's rule, `ops/doctor.py` but lane E's parts, `governance.py` and ops/lock.py are lane
-B's, except cli.py's setup-report line, which moves in lane RA's C3617 commit, and test_loop.py's report assertions for
-C3658, in lane RA's; cycle._kept_inbox_typed is lane B's, built with C3690 and the _ENTRY_KINDS row both move, and lane
-E's C3692 alarm reads it. Lane E owns convert/ and arm_local.py, the convert loggers' `%r` name heads included (ruling
-232). policy.py's with_banner docstring moves in lane D's C3654 commit, word for word with its §15 stub. Only lane D
-touches docs/deploy, the README and .github, each line written once from the lanes' final words, except a doc line a
-test holds to a lane's own words, which moves in that lane's commit (C3628's setup-feedback.md lines and
-test_deploy_pack.py:6238 with lane RA's constant, C3663's command pins with lane B's, C3676's pin at
-test_deploy_pack.py:906 with lane RB's); only lane D touches the README prompt block, its version and its digest (ruling
-245). Who sends first: lane RA lands C3703 and sends lane RB its sha before lane RB's C3707 parity tests; lane B sends
-lane RB the last_run.cycle check's name before ruling 238's filter and C3713's step form before lane RB's NEXT change,
-sends lane RA the last_run.cycle name for its Doctor buckets and the quoted fetch form (ruling 232), lands C3690 before
-lane E's C3692, and sends lane D C3713's gate words and C3721's words and lands them before v46; lane RB lands ruling
-238 before lane D's v46 and sends lane D ruling 235's guide words; lane RA sends lane D ruling 241's and 243's words;
-lane E sends lane D its final words. A CONTRACTS line that quotes words a lane changes, and a test that pins them, move
-in that lane's own commit as a dated line (ruling 186), and lane D cites the sha. COMMON.md's rulings 217 to 231 stay as
-written; rulings 232 to 245 amend them, each by its CONTRACTS dated line, and lane D adds dated lines beside ruling 219
-(ruling 234), ruling 221 (ruling 235's refusal), ruling 223 (ruling 239's every-finding step and ruling 245's
-command-keyed stop), ruling 224 (C3631 with C3661), ruling 226 (C3697), ruling 229 (C3619's re-read floor) and ruling
-231 (ruling 245). The lead reserves §16.301 to §16.305 on origin/main before any lane starts: RA §16.301, RB §16.302, B
-§16.303, E §16.304, D §16.305. Lanes land with plain `scripts/ship-land.sh`, the repo's default lock; no lane names a
-lock of its own, and no lane runs git fetch, pull or remote update, in the operator checkout or any worktree (C2486,
-C2874): trunk reads go through round49/tools/trunk.sh. docs/plans and the kit are the lead's.
+install.sh pins, lane RB owns everything this round, the other lanes' install.sh halves included (ruling 249's held-step
+read and screen filter and C3907's owner branch, the comments at 1912 and 15615 for C3911 and C3816, C3862's and C3865's
+shell halves, C3884's list-note fields, C3894's refusal reason and (missing) branch, C3864's two dangling-link
+branches), except SETUP_PROMPT_COMPAT's line and the version pins, which lane D's v47 commit moves, and C3918's add-back
+decode, held with C3474 under ruling 248. In `setup_report.py`, `report_cuts.py`, `install_log.py`,
+`tests/test_setup_report.py` and `tests/test_report_redaction.py`, lane RA owns everything, the other lanes' report
+halves included (C3899's compute_outcome reason, C3896's read of the block), except the shell halves and both-reports
+rows lane RB's items need (C3805's and C3809's rows, ruling 252's parity rows, C3906's, the shell rows of C3862 and
+C3865), the land-gate-held words (ruling 252) and C3827's REFUSED_HEADS opening, which move with the install.sh lines
+their tests hold them to, all in lane RB's commits; test_setup_report.py:29080-29082's legend pins, in lane B's C3854
+commit; and PROMPT_VERSION with its docstring list, which lane D's v47 commit moves. `cli.py`, `cycle.py` and
+`publish.py` outside lane E's parts, `loop.py`, `gitops.py`, `paths.py`, `config.py` (but its max_page_bytes comment),
+`manifest.py`, `model.py`, `lints.py` but lane E's rule, `ops/doctor.py` but lane E's parts, `governance.py` and
+ops/lock.py are lane B's, except loop.DOCS_MISSING_OPENER, which moves in lane RA's C3863 commit with rule 1's text byte
+for byte, and doctor.py:4656's comment, in lane D's C3829 commit. Lane E owns convert/ and arm_local.py, the convert
+loggers' `%r` heads for lane RA's C3819 included, and the msg-olefile pins in tests/test_cycle.py (C3847). Only lane D
+touches docs/deploy, the README and .github, and scripts/tenant-probes.sh with tests/test_tenant_probes.py for C3856,
+each line written once from the lanes' final words, except a doc line a test holds to a lane's own words, which moves in
+that lane's commit (test_deploy_pack.py's land_gate_step callers in lane B's C3816 commit, :1580's floor pin in lane E's
+C3821 commit, setup-feedback.md:102 and :16544 with lane RB's C3906, :1501 and :1541 with lane RB's C3827); only lane D
+touches the README prompt block, its version and its digest (ruling 260). Who sends first: lane RA lands C3862's and
+C3865's Python halves and C3899's Python reason and sends lane RB their shas and words before lane RB's shell halves and
+parity rows; lane RB lands C3884's note fields with C3858 and C3887 and C3894's env var and sends lane RA their names;
+lane B lands loop.HELD_STEP_PREFIX and C3907's owner clause and sends lane RB both, and sends lane RA C3897's re-check
+helper for C3896; lane E's `%r` producers and lane RA's old-form cut land in either order; lane RA sends lane D C3894's
+words, and lanes B and RB land ruling 249 before lane D's v47. A CONTRACTS line that quotes words a lane changes, and a
+test that pins them, move in that lane's own commit as a dated line (ruling 186), and lane D cites the sha. COMMON.md's
+rulings 232 to 245 stay as written; rulings 246 to 260 amend them, each by its CONTRACTS dated line, and lane D adds
+dated lines beside ruling 235 (C3827's typed-path opening), ruling 239 (C3852's every-finding block and C3840's
+every-repair next), ruling 242 (the 1.1.7 floor and emitters, from lane E's words) and ruling 245 (ruling 260). The lead
+reserves §16.306 to §16.310 on origin/main before any lane starts: RA §16.306, RB §16.307, B §16.308, E §16.309, D
+§16.310. Lanes land with plain `scripts/ship-land.sh`, the repo's default lock; no lane names a lock of its own, and no
+lane runs git fetch, pull or remote update, in the operator checkout or any worktree (C2486, C2874): trunk reads go
+through round50/tools/trunk.sh. docs/plans and the kit are the lead's.
 
 Where the item says "a fix makes things worse? True": first look for a fix that does not (the verifier's
 corrected fix often is one). Build it if you find one. Otherwise record the measured reason in your note, and
 that item is done as not-built. "Cosmetic" or "small" is not a reason.
 
 Scope (frozen): every item id your lane lists is built (a test that fails without it) or carries a measured
-reason a build makes things worse; CONTRACTS text in your lane's reserved section (§16.301 to §16.305); gate green;
+reason a build makes things worse; CONTRACTS text in your lane's reserved section (§16.306 to §16.310); gate green;
 landed through `scripts/ship-land.sh`; CI read back green.
 
-Prompt text: C3629, C3630, C3656, C3665 and C3721 need prompt words, so the prompt goes to v46 in lane D's one commit
-(ruling 245): v45's page-keyed stop sent the agent to the report between a page's chmod 600 and its hand edit's
-checkout, two valid repairs of one page (turn C3656), its rule after a no-folder NEXT asked nothing with no unmarked row
-left, against step 1's `(N more)` and rename branches (C3629), its `never start step 3's sync loop` still held after a
-folder I named later this session (C3630), its all-held step 1 went to the report without telling what the list's NEXT
-names of a mirrored folder with no [[source]] block or of a step 2 blocker (C3665), and it said nothing of an error line
-that names a file agentsync could not open (C3721). One item not marked needs words as well: C3713's gate step now names
-every blocking page, so step 2's and step 3's `of one page` words become C3656's command-keyed rule. C3611, C3625,
-C3641, C3662 and C3711 need none: ruling 238 lets install.sh's re-run run the first sync, so step 2's `then the same
-install.sh command again` becomes true as written. C3626, C3664 and C3683 need none: ruling 235's refusal makes
-install.sh's held clause and HELD_INSIDE_TAIL true as written, their words and the cut rows unchanged, the prompt shows
-that clause in its own words, and it already never passes an inside-held row. C3663 (the checkout reads HEAD, its owner
-mark unchanged), C3722 (loop's `if they choose one later` kept), C3684 and C3694 (the prompt goes by the list's rows and
-its sign-in words, both unchanged) change no words the prompt quotes. v46 quotes lane B's gate step and C3721's words,
-so lane B sends lane D its words and lands them, lane RB lands ruling 238's filter, and lane D's v46 commit lands after
-both. Round 50 rehearses the prompt the operator will paste: v46, with v45's block (4e8a33f53) as scenario C's first old
-copy. Every marked item needs its words. No other lane edits the README setup prompt block, its version or its digest; a
-lane whose fix changes words the prompt quotes sends lane D those words first, and lane D's prompt commit lands after
-them. If another fix seems to need new prompt words, message the lead before you build it.
+Prompt text: C3853 and C3857 need prompt words, so the prompt goes to v47 in lane D's one commit (ruling 260): v46's
+step 2 and step 3 land-gate rules gave contrary stops when a repair list mixes a command already run with a new one
+(C3853), and step 1's last clause sent an agent on a Mac that already syncs folders, with every row marked, to the
+report against the first exception's step 2 with no --source-local, so the update and the first sync could be skipped
+(C3857). One item not marked takes words as well: C3894's report now says `loads: not checked (<reason>)` when step 2
+refuses AGENTSYNC_CONFIG, so the Finish's parenthetical, which lists when those words appear, names that case. The turns
+C3824 and C3911 need none: ruling 249 puts the gate step into install.sh's own step 2 NEXT, which v46's step 2 rule ("If
+the NEXT: line says the land gate blocked a commit") already keys on, so that rule becomes true as written. C3858 and
+C3887 need none: v46 goes by the marks, and its no-unmarked-row rule already matches the new `no folder to add is
+listed` ending. C3863 and C3885 need none: ruling 251 keys the report's Loop line on rule 1's opener and leaves status's
+words byte for byte. C3907 and C3905 (their owner words meet v46's "not a step for you" rule), C3892 (step 2 then stops
+on the [FAIL] the prompt already shows), C3827 (HELD_NEXT, KEPT_NEXT and the contains NEXT byte for byte), C3810 with
+C3835 and C3861, C3884 and C3919 change no words the prompt quotes. Lane D's v47 commit lands after lane RA sends
+C3894's words and lanes B and RB land ruling 249, whose install.sh NEXT the new step 2 rule is played against. Round 51
+rehearses the prompt the operator will paste: v47, with v46's block (2739cdb2f) as scenario C's first old copy. Every
+marked item needs its words. No other lane edits the README setup prompt block, its version or its digest; a lane whose
+fix changes words the prompt quotes sends lane D those words first, and lane D's prompt commit lands after them. If
+another fix seems to need new prompt words, message the lead before you build it.
 
 Bare commands: every runnable command the code prints names `~/.local/bin/agentsync`, never a bare `agentsync`
 (round 4's Q49).
 
-Dated lines: a dated line in any section other than your item's own (§16.301 to §16.305) begins "Amended <date>, §16.NN
+Dated lines: a dated line in any section other than your item's own (§16.306 to §16.310) begins "Amended <date>, §16.NN
 C<n>". A line that records another round's change reads "Amended <date>, §16.NN C<n> (by §16.NN <item>)"; never stamp
-another round's item id as if it were yours (round 5 F85). Round 48's ids are C3401 to C3550; round 49's are C3601 to
-C3726. The dated-line scans read a line of any date since round 19's W71.
+another round's item id as if it were yours (round 5 F85). Round 49's ids are C3601 to C3726; round 50's are C3801 to
+C3919. The dated-line scans read a line of any date since round 19's W71.
 
 Field compatibility: install.sh runs Python through the INSTALLED agentsync, which on a field Mac is older than
 the checkout (round 7 H7: a new import broke step 1 on every Mac set up before round 6). A new name that install.sh's
@@ -3404,12 +3615,12 @@ including possessive "§A's X" targets, and fails unless the target paragraph ha
 
 Dated-line completeness (round 12 lane D): every dated line from §16.92 on must be claimed in its section or
 pinned by a test; after a rebase, claim or pin each one you added. The pin tables in tests/test_deploy_pack.py take
-round 49's rows the same way. A quote in a §16 paragraph counts as a dated line only with a real date, a numeric home
+round 50's rows the same way. A quote in a §16 paragraph counts as a dated line only with a real date, a numeric home
 of §16.92 or later and no `C<n>` template, and test_every_dated_line_from_round_11_on_is_held_by_a_test then calls it
 loose unless it is claimed or pinned: quote the form with `C<n>` or `<date>`, as each section's "A dated line this
 round writes reads" sentence does, or pin it (round 35 C982).
 
-Scratch (round 16 U111): write logs, scratch files and probes under `~/.cache/agentsync-bring-back/b13/round49/
+Scratch (round 16 U111): write logs, scratch files and probes under `~/.cache/agentsync-bring-back/b13/round50/
 scratch-<lane>/`, not in /tmp. The land lock is the repo's own, in its git directory. To damage a manifest for a test or probe, write the
 junk with `python3 -I`, not `dd` (`Bash(dd:*)` is denied).
 
@@ -3490,7 +3701,7 @@ it is missing. Run a lint and the commit it guards as one `&&` chain, never `;`,
 check x | tail -3 && git commit` reads tail's exit, not ruff's (round 33). A new def, test or helper, placed before a
 decorated test goes above that test's decorators (round 33, bb9286d52).
 
-Landing (round 49): land with `scripts/ship-land.sh`, typed exactly so (no env prefix,
+Landing (round 50): land with `scripts/ship-land.sh`, typed exactly so (no env prefix,
 no `bash` in front, its own command). It takes the repo's one land lock (`/Users/chrisren/Development/agent-context-sync/.git/land.lock`, shared with the CLI conventions wave's lands), fetches, reads trunk's CI once without waiting (a run
 already ended red stops it there, exit 6, before the gate), rebases onto origin/main, runs `scripts/gate.sh`,
 waits out and checks trunk's CI, pushes `HEAD:main` with no permission prompt (never forced; a refused push is rebased
@@ -3533,188 +3744,156 @@ note and the owner messaged; never for exit 9: a run that lost its hosted runner
 --failed`) and waited for, never landed past (round 31 C569). The lane that landed a test that is red on CI
 owns its fix until main is green, even after other lanes land on top. CI took 18 to 125 minutes a run while the suite ran as one job (the slowest, 124:28, in round 48), and a run can wait over an hour for a macOS runner first (63:27 in round 31); its limit is 125 (W80, round 21 Y68, round 22 Z67, round 23 A74, round 24 B98, round 25 D83, round 28 I99, round 29 C207, round 30 C372, round 31 C571, round 32 C662, round 35 C985, round 37 C1290, round 38 C1460, round 40 C1866, round 45 C2878, round 46 C3060, round 47 C3286), and since round 49 the suite runs as three jobs at once, each with that limit, so a run takes about as long as its slowest part (C3672).
 
-Makes things worse: 36 round 49 items carry "a fix makes things worse? True" (C3603, C3605, C3609, C3610, C3611, C3613,
-C3614, C3615, C3620, C3625, C3638, C3640, C3647, C3649, C3650, C3653, C3657, C3662, C3669, C3671, C3672, C3674, C3678,
-C3680, C3682, C3689, C3693, C3695, C3697, C3703, C3707, C3708, C3709, C3711, C3722, C3726). For each, a corrected fix
-does not, and the rulings and clusters adopt it (C3603: the redactor's cut-only --source-local read stays ungated while
-the fact readers name the refusal, where gating line 3713 too printed `the person picked Zephyrquill Plans to sync`
-whole, a privacy regression; C3605: the comment keeps its order claim and adds the completed-none condition, where
-rewording it to the new order made the inbox-only arm read as dead code whose deletion would bring back ruling 163's
-`run agentsync sync` NEXT; C3609: escq never makes up a `?` for a lone ASCII space and the alias runs only for a name
-with an edge space, where sending ASCII names through the alias block cut `did you see Wombat Ledger?` to `<folder-2>`
-in the shell report alone, a new divergence on ordinary prose; C3610: readers read nothing but a regular file and
-writers skip only a FIFO, so /dev/null still takes an append, where guarding friction_append and log_at alone let a
-usage error run on into the shell report and hang there; C3611: blocking_fails, its TCC pattern and the closing status
-stay as they are and a separate stopping filter computes DOCTOR_BLOCKS, where dropping the line inside blocking_fails
-logged a false tcc-pending note, printed a false Click Allow and broke the TCC pattern test; C3613: the checkout
-restores only the matched specs through --pathspec-from-file and commit_cycle's refusal names no blanket restore, where
-a folder pathspec or `git checkout HEAD -- mirror` reverted carried and counted rewrites the manifest still records;
-C3614: cycle_failed means the cycle raised and the landed sha is kept apart, so a commit that landed before its tag
-failed reads `landed, then the cycle failed` with its own NEXT, where letting cycle_failed see the commit gave the
-loop's step under a BLOCKING CYCLE line, round 48's C3409 symptom; C3615: the dead field goes and carried_failed_runs
-stays, the run line counting each page once, where reading the field to split the page count by cause counted a page
-twice, the C3445 regression; C3620: only the unpicked text forms of an alternative that rendered are skipped and
-text/calendar keeps its row, where dropping every non-body text leaf inside an alternative lost the meeting-invite row
-ruling 229 is for; C3625: built as ruling 238's step-5 filter, which keeps blocking_fails, the tcc-pending note,
-action_once and the closing status's exit 1, where its own edit inside blocking_fails logged a false tcc-pending note
-and printed a false Click Allow, and exempting the closing status hid a still-blocked commit behind exit 0 (C3662);
-C3638: serves are counted and worded as serves, the cache index's estimate a clause of its own, with no schema change,
-where tracking each key's last serve needed the served_run migration lead call 12 refused, which every older installed
-build refuses; C3640: the record is still deleted where the gate passes and only its words change when a later run
-failed before the gate, where clearing it after an unblocked retry kept a FAIL claiming no sync had passed the gate
-after one had, sending the agent back to a chmod already done; C3647: `_leaves` and `_payload_bytes` stay and only the
-attachment walk carries the attachment boundary, where a terminal, serialized multipart blinded `_refuse_protected` to a
-nested S/MIME part and replaced each file's digest with the MIME text's; C3649: the cycle passes served only for a key
-it did not store this run, with no schema change and no new ConversionResult field, where tracking the entry's creation
-run apart needed a manifest column older builds refuse; C3650: the serve count reads every run record and the index
-estimate is its own clause, with no schema change, where recording each key's last serve needed the migration lead call
-12 refused; C3653: the seed keeps its own 1200 s clock and resolve and build keep the full 20 minutes, where reserving
-resolve's time inside the 20 minutes stopped a fetch that a fast enough proxy now finishes on the second run; C3657: the
-body walk reports the leaves it rendered and left out and the attachment walk lists every other leaf, `_leaves` kept,
-where one serialized row per multipart attachment blinded `_refuse_protected` and lost each file's hash; C3662: only
-step 5's decision changes and the closing status keeps counting a standing land-gate FAIL, where exempting it there too
-let a run whose first sync was skipped for a busy lock exit 0 over a still-blocked commit, the defect C3531 fixed;
-C3669: `_alias_escaped` registers the safe_text spelling fuzzy under the folder's own number, the breaks kept out of the
-separators, where splitting a name at its breaks on the name side alone printed the raw `Kestrel<brk>Plans` row in
-clear; C3671: the failure record is cleared by any run that ends without that failure and last_run.cycle does not block
-install, where clearing it only on a commit left a stale FAIL after a healthy no-change sync and the new check stopped
-install.sh's first sync; C3672: the test job becomes a three-part matrix of jobs balanced by measured time with a
-collect-only union check, where two steps in one job kept the one 125-minute clock at about 124 minutes and the
-report-and-installer split ran about 84/16; C3674: recycle-check reads the round its prompt names and refuses only when
-a sibling round's KIT-DONE marker exists, where comparing against the newest lead-standing.txt could select a kit no
-check had passed; C3678: tests are added per caller and add-source's added-then-refused order is kept, where an
-add-source precheck exited 2, put step 2 back on the generic NEXT C3236 and C3466 removed and broke the contract
-install.sh and the report read; C3680: the four slips are recorded with no new rule text and the sanctioned FIFO rm -f
-is left off, where copying the slots' mktemp scratch rule into lane briefs moved land logs out of
-round<n>/scratch-<lane>/, where the harvest reads them; C3682: a word-named folder is left whole only inside
-install.sh's own phrases written out in full, the whole-word cut kept everywhere else, where cutting folder values only
-in path-shaped positions printed `my leaves folder` in clear; C3689: only the folder inside the state line is escaped
-and the words print raw, where escaping nothing printed the state's folder raw, a CR, an escape sequence or U+2028
-included, splitting the line in the report; C3693: only the clause's words change and the count keeps leaving out a
-folder inside a configured source, where counting it as configured made a false redaction claim and turned on the
-agent-name clause; C3695: the brief's sentence follows the fixture and the no-unmarked case gets its own ALLMARKED
-probe, where adding a Documents source to scenario B broke its expected marks, its cross-round comparison and the only
-role coverage of the ask-only branch; C3697: the docs say a second inbox on a link resolves at load and no code changes,
-where keeping the typed path made the arm skip on every pass a source that syncs in full today; C3703: the LF or CR
-reading is registered through `add(..., of=)` under the folder's number, never a raw LF-as-nothing alias or LF in the
-separators, where that alias cut `## Setup report` to `## <folder-1> report` and LF in the separators let a match span
-two lines; C3707: the shell reads every TOML string form tomllib accepts and the agentsync report reads an LF escape as
-a blank, each report's numbering of a refused `~name` path or id unchanged, where renumbering those undid C2071's
-shared-number rule and made new mismatches; C3708: the installed copy's direct_url.json is read first, then
-.agentsync-install-source, then today's order, where install.log's last run named a checkout whose install failed before
-it replaced the copy; C3709: the shell scores only a last install run that ended non-zero or has no end line, never from
-friction error lines or an rc 0 run, where reading the logged step 2 error printed a false `Failed at step 2` for a
-retried attempt the agentsync report scores worked with help; C3711: built as ruling 238's step-5 filter over
-blocking_fails, never a re-lint in status, where re-linting the one stored finding read [ok] with a second page still
-blocked and widening blocking_fails logged a false tcc-pending note; C3722: the single-quoted placeholder carries the
-fill-in rule in words and DRAFT_ADD_FROM matches it byte for byte, where single quotes alone broke a name holding an
-apostrophe for the person, who never sees the prompt's rule; C3726: the HOMES form drops the scenario label and skips
-trash and logs, and waitscan skips its own output and matches STATE.md's prefixed copies, where the waitscan half as
-worded traded a loud false count for a silent miss of STATE.md's WAITING copies): read its "Verifier" part before you
-build.
-Dated lines: every round 49 dated line reads 2026-11-28, its heading's date (lane D's round 25 test).
+Makes things worse: 22 round 50 items carry "a fix makes things worse? True" (C3810, C3814, C3817, C3818, C3820, C3825,
+C3830, C3834, C3840, C3845, C3856, C3862, C3863, C3870, C3886, C3889, C3896, C3899, C3907, C3911, C3918, C3919). For
+each but C3918, a corrected fix does not, and the rulings and clusters adopt it; C3918's needs the decode ruling 248
+holds, so neither of its halves lands before it (C3810: the land-gate-held words say status had no stopping [FAIL] line
+and leave whether the sync ran to the first-sync row, where saying the land gate's were its only stopping [FAIL] lines
+was false beside a TCC_PENDING line, the tested tcc-pending case; C3814: the typed inbox is shown only after the listing
+answered, a timed-out read excluded, where keying on INBOX_ENTRY_UNREAD alone matched `unread: timed out` for every
+inbox source; C3817: install.log is read only when no live non-inbox source exists, the set both no-folder helpers key
+on, where gating on config.sources brought the skill rule back on a Mac whose only folder is paused; C3818: only the
+header-field report types are skipped, where returning only for message/delivery-status gave every read receipt and
+feedback report an empty, mislabelled `unnamed-1 (text/plain)` row; C3820: the implied close covers li, dt and dd and
+stops at the current list, table, div or item, where closing across containers lost a nested list, moved a cell's text
+out of its table and turned td rows into a pipe table; C3825: the guide, its pin at test_deploy_pack.py:13407, the drift
+test and a dated line beside C1266 move in one commit, where the guide alone turned the gate red and left the C1266
+record stale; C3830: the earlier report is read back only when nothing is at the friction path, its read-error lines
+filtered, where recovering only `~~~text`-fenced lines lost an unfenced earlier log and H41's `~~~<source-1>` opener;
+C3834: the cut stays and only its docstrings and a pin of the trade-off change, where keeping a current-form detail
+printed `Zephyr` from an old `'Q3'` line (test_an_old_fetch_name_that_opens_with_a_quoted_word_is_cut_whole_c3634);
+C3840: next covers every repair in commands of at most 200 pages and keeps the closing sync, the text byte for byte,
+where dropping the sync stalled install.sh's step 2 re-run or left a JSON caller no structured next step; C3845: no code
+change, the docstrings state the trade-off and a test pins `fetch of <path> failed: denied`, where a pass that
+recognized the current form first leaked an old-format name's words; C3856: the transcript row stays with each address
+cut to its domain before the 160-character cut, where building the row from status's fields dropped a failed login's
+AADSTS reason; C3862: the shell's reading takes fuzzy_flag's own answer for an f caller and passes any other flag as it
+is, where reusing the caller's f cut `home` and `HOME` for Ho<brk>Me in the shell alone; C3863: the report keys its
+C3202 branch on rule 1's opener and status keeps its words, where a status NEXT naming install.sh's --no-folder re-run
+broke ruling 213 and sent the agent into a re-run that fails the same way when the config step's fix is the person's;
+C3870: one dated correction line and no new rule text, the branch delete recorded as the `git branch -d` it was, where
+recording four slips put a forced delete that never ran into the record and counted the guard's own `retry the same
+command` as a slip; C3886: the fetch WARNING is held back by `_printed` when its line is in the report's errors, the
+LaunchAgent's err.log keeping it, where lowering its level emptied the setup report's Recent errors and reformatting it
+doubled the error lines v46 tells the agent to show; C3889: only the Summary's not-read words change and a later run
+stays outside the attempt, where counting a person's later change of mind as a turn read every C3630 session `worked
+with help` against v46's rule that folder answers are not logged; C3896: a command-less block is the person's only when
+the report's own read holds only SYMLINK or NO_COMMITTED_COPY hand-edit findings, where keying on a missing command
+labelled a pipeline token leak, a tracked cache and a bad mirror path the person's; C3899: the refusal reason comes only
+from each report's own read of AGENTSYNC_CONFIG, the refusal still writing nothing and the issue link's regex moved with
+the words, where keying on no install run plus a step 2 error read --no-folder with --source-local, a bad --limit and
+the other early refusals as an AGENTSYNC_CONFIG refusal; C3907: the owner words come only with a BLOCKING CYCLE line and
+the sync's closing `run agentsync sync` is never relayed, the bare words kept for an exit 1 without one, where relaying
+the sync's NEXT sent the agent to step 3's sync, so no step 2 run ended 0 and the report kept Failed at step 2; C3911:
+the held step rides its own `held step: ` line, which install.sh reads and keeps off the screen with hints left off,
+where printing the sync's NEXT under the hint put two contrary NEXT lines on the screen and broke one_next; C3918: held
+under ruling 248 so neither half lands alone, the shell's add-back awk decoding the `$'...'` word in the same push,
+where the Python half alone cut the shell's registration at the first space and printed the folder in clear; C3919: only
+`, 0 refused` drops, `0 failed` and the `refused without a read` tail kept word for word, where rewording the tail broke
+setup_report._UNREAD_RE, an older report's count and H32's sum): read its "Verifier" part before you build.
+Dated lines: every round 50 dated line reads 2026-11-29, its heading's date (lane D's round 25 test).
 
-Regressions: round 49 found 6 turns and 52 wrongs. That is the finders' count; the verifiers' headers class the same 6
-turns (C3611, C3625, C3656, C3700, C3701, C3711) and 49 wrongs (61 small: C3653, C3663, C3665 and C3682 down to small,
-C3707 up to wrong). 22 items are data integrity, 13 of them privacy (C3601, C3633, C3720, C3704, C3634, C3646, C3669,
-C3703, C3602, C3637, C3668, C3670, C3707; C3613, C3626, C3635, C3639, C3655, C3657, C3664, C3683 and C3701 the others),
-and the turns and wrongs share six root causes. A fix to one writer reached only some of its readers again, and a report
-still read a name from one spelling: C3537's relabelled `first sync: error:` lines passed the agentsync report's cut, a
-fetch warning's name split on `: ` and a line-break name stayed in clear (C3601, C3633, C3720, C3704, C3634, C3646,
-C3669, C3703; ruling 232), ruling 220's edge rule dropped round 47's spellings from the shell's aliases and the shell
-lost a `~/` folder's mode and a triple-quoted path (C3602, C3637, C3668, C3670, C3707; ruling 233), the agentsync
-report's whole-word cut ate install.sh's own `leaves` (C3682; ruling 232), and the shell report read the logs the
-agentsync report refuses (C3603, C3635, C3706; ruling 240). A stop's own fix could not reach the step that clears it:
-ruling 223's stored block made status FAIL last_run.land_gate, which install.sh's step 5 still counted as blocking, so
-the re-run v45 names never synced (turns C3611, C3625, C3711, C3641, C3662; ruling 238), and v45's page-keyed stop sent
-the agent to the report between a page's chmod and its checkout, while its all-held step 1 skipped the list's notices
-(turn C3656, C3665; ruling 245). A run's cause was stored in part and read back from prose: the saved block kept one
-finding in collection order, a failed retry left status pointing at lines that were gone, a sync that failed past the
-gate left status at exit 0, a commit that landed read as failed, a git failure named its cut argv, and the JSON next
-re-parsed backticks (C3643, C3640, C3671, C3642, C3705, C3612, C3644; ruling 239); and ruling 224's put-back worked on
-the wrong copy: its argv overflowed, a staged deletion overwrote a regenerated page, a blocked run's update was lost and
-the advised checkout read the index (C3613, C3639, C3655, C3663; ruling 236). A held folder or a person's entry was
-reached by a path no test took: a bare full path added a folder inside a paused source live (C3683, C3664, C3626; ruling
-235), and init crashed on an unsearchable config folder and a file above the docs path, a mode-000 inbox read as live, a
-looping second inbox got two owners, step 2 escaped the inbox state's words, and a FIFO log hung the shell report and
-install.sh (turns C3701 and C3700, C3702, C3690, C3651, C3658, C3689, C3667; rulings 237 and 240). One fact was judged
-two ways: the outcome and the expected-turns line disagreed, and the all-held choice was sent back to a question v45
-skips (C3636, C3666; ruling 241). A converter or a count dropped what it was given: eml lost a multipart attachment and
-kept NUL in its headers, pages from before C3532 and C3533 were never read again, and cache serves counted same-run
-reuse and mixed events with entries (C3647, C3657, C3618, C3648, C3619, C3649, C3638, C3650; rulings 242 and 243), while
-the speech seed could spend SwiftPM's whole build time (C3653), ci's test job ran 124:28 of its 125 minutes with the
-split rule unbuilt (C3672), and the lead's Yours: line missed the operator step that gates C3474 (C3673). A fix that
-runs in an older installed build is not a fix: test the shell's cut over an older render. A word another reader greps
-for is a contract: when you change a printed phrase, grep install.sh, both reports, status, doctor and the guides for
-it, and test the reader against the writer's own constant, never a copy. Before you land a new stop, exit code, wait or
-person-owned fix, follow its words on a Mac in the state it is meant for AND test it on one where it must not fire. A
-test marked timing is skipped above a load of 4 per core: run any one you change with AGENTSYNC_TIMING=1 before you
-land. scripts/gate.sh re-runs a part's 1 to 20 failed tests once alone and convicts only on a second failure, so read a
-red land's log: a test that failed alone is yours or trunk's, never load. A background ship-land can end while its lane
-believes it is queued: while you wait on the lock, check with ps that your ship-land still runs. A test that sends
-SIGHUP or SIGINT to a child makes the child take that signal's default first, because a pytest started under nohup
-passes SIGHUP on ignored and one started with `&` passes SIGINT on ignored (C869 for two tests; b781e539 for C956 and
-C961). A new signal test must do the same, so a detached gate passes it (round 36 C1054). Send the words another lane
-waits on first, pre-gate with --affected and land once; two lanes that share a chain may land jointly under one gate,
-the shared commit with one owner. A whole-tree test one lane owns can turn another lane's gate red: ruling 68's phrase
-scan reads install.sh's literals too, so a lane that prints a new clause adds it to both phrase lists in that commit and
-runs the scan before it lands. A citation of an off-trunk sha fails test_a_cited_commit_is_on_the_trunk: cite only what
-is on origin/main. A hook asks before any command holding the word "restore" and before `git push --delete`: leave the
-word out of -k filters, and never push a share branch you would have to delete. If the classifier refuses a command, do
-not reword it: message the lead. A trunk run that lost its hosted runner is rerun, never landed past (ship-land exit 9,
-round 31 C569); pass --allow-red-trunk only after reading a red run's log and finding no test failed. A fresh worktree
-needs `npm ci` before ship-land. The line numbers in the specs are 9092300a0's; the CLI conventions wave has closed (its
-last land 63deb83d, its queue empty), so trunk moves only by the lanes' lands: find a function by name and rebase on
-each land. A ruling for both reports lands both halves in one run, proven by one shared table both read: two halves
-ported by hand drift, so generate the second copy from the first, hold it byte for byte to its source, and run one
-property test over both reports. A shared table protects only the values it holds: every argument form a report parses
-(the = form, nested paths, names with blanks, echoes) must be a row in it and a case in its one property test. A rule
-keyed to where a path lives (under CloudStorage or not) leaks every path outside that place: the rule of a head applies
-to any path, and a test case outside the expected place proves it. A record ends only where its writer ends it: a reader
-of another program's output splits on the byte that program ends a record with (LF, or NUL under -z) and tests its
-prefix on bytes, never with str.splitlines() or strip(), a writer escapes or quotes every line break inside a record,
-and a test puts CR, VT, FF, 0x1C to 0x1E, U+0085, U+2028 and U+2029 inside one record and expects one record back. A
-test proves its fix only if it fails without it: before you land, run each new or changed test once with the fix's
-source hunk reverted in a scratch copy of your branch, see it fail for the reason it names, and say so in your note; a
-test that builds its expected value with the code under test, matches a substring, or changes a second input beside the
-one it tests passes either way (C2446, C2448, C2453, C2514). A fix has twins, and the twin left behind is the next
-round's wrong: the code that renders a value and the code that costs, cuts, quotes or renders it again (_code and
-_code_steps, the replan's put-back and the zero-byte pass's, install.sh's NEXT and the report's Loop line, the live
-render and the older-render rewrite, an unforced run and a forced one). Before you land, grep for every function and
-phrase you changed, name each twin in your note on a line that opens `Twins named:` (or `Twins named (<rule>):`),
-listing each changed function or phrase with its twin and the test that feeds both, or `Twins named: none, <reason>`
-(for example "docs-only items" or "no second renderer: grepped <names>") (round 45 C2887), and add one test that feeds
-both twins the same input and asserts the same answer (round 44: C2601, C2639, C2645, C2652, C2703). A choice the person
-makes is honored on every route its run can end on: when a flag records an answer (--no-folder), list every NEXT, exit
-code and report line that run can end on (the skill-missing and the rule-2 routes, a created and an existing config, a
-status [FAIL] and a timeout), and add one test per route with the flag set, asserting the answer where the run ended
-clean and never where it failed (round 45: C2909, C2910, C2945). A function that starts to raise changes every caller's
-contract: when you make a function raise a new error, list its callers in every lane (`git grep -n '<name>(' src`), and
-for each add a test that feeds it the input that now raises and asserts the caller still keeps its own promise (the
-report stays redacted, write_skill never raises, a config error names its file and exits 78); and a fallback that
-catches a broad exception where names are at stake fails closed (private only, no issue link), never open (round 46:
-C3099, C3033, C3037, C3110, C3038, C3039). Every reader of a path the person, the config or a link supplies is tested
-with each kind of entry it can meet: a folder, a file, a link to a folder, a link to a file, a dangling link, a link to
-itself, a two-link loop, a link through a file, a FIFO and a folder this account cannot search, as one parametrized test
-under a timeout, each row asserting that the reader returns, raises nothing it does not raise for a folder, and names
-the entry in the words every other reader of it gives (round 47: C3210, C3284, C3307, C3312, C3238, C3239, C3245). A run
-ends in one cause, stored once and read by every output: when a run can end in a new state (blocked by the land gate,
-failed after it), record it with the run as data (a counts key or a meta row, never a phrase in its output and never a
-schema change an older installed build refuses), and add one test that ends a run in that state and in each sibling
-state (blocked, failed after the gate, committed, unchanged) and asserts that the text NEXT and run line, sync --json's
-outcome and next, STATE.md's Next, status's NEXT and exit code, install.sh step 2's NEXT, the next commit's carried note
-and the report's Loop line all name the same cause (round 48: C3409, C3410, C3416, C3444, C3446, C3447, C3455, C3465,
-C3531). A check that FAILs until a later step runs must never stop that step: when you add or change a FAIL whose fix
-ends in a sync or a re-run, list every reader that stops on a FAIL (install.sh's step 5 and its closing status,
-cli._blocks_install, status's exit code, the prompt's stop rules), tie each reader's exemption to the check's own name
-by one test that builds the line with doctor.format_results, and add one test that puts a Mac in the blocked state,
-follows the fix's own words to the end, and asserts the clearing step ran and the check reads [ok] (round 49: C3611,
-C3625, C3641, C3656, C3662, C3711).
+Regressions: round 50 found 2 turns and 38 wrongs. That is the verifiers' count; the finders' tally gives the same 2
+turns and 44 wrongs (55 small; C3834, C3839, C3840, C3845, C3856, C3857, C3859 and C3886 down to small, C3809 and C3865
+up to wrong). 14 items are data integrity, 8 of them privacy (C3862, C3865, C3893, C3819 and C3844 in lane RA; C3809 and
+C3805 in lane RB; C3856 in lane D; C3812, C3837 and C3912 in lane B and C3818, C3821 and C3848 in lane E the others),
+and the turns and wrongs share six root causes. A reader parsed a line its own environment hides, and a test fed it a
+stub the real program never prints there: install.sh's step 2 read the gate step from a NEXT line its own
+AGENTSYNC_NO_NEXT_HINT=1 suppresses, so v46's step 2 land-gate rule never fired in a real install, and step 2's NEXT
+named no owner after a broken config link (turns C3824 and C3911, C3905; ruling 249). A fix to one writer reached only
+some of its readers again: ruling 232's `!r` names slipped past the purge's scrubber, five convert lines kept a name
+unquoted, a break-split folder's readings stayed in clear in both reports, install.sh's head cut ran after a word cut, a
+dropped source's id was known to no cut, and the shell's proxy-hosts read was gated tighter than its twin (C3812, C3837,
+C3819, C3844, C3862, C3865, C3893, C3809; rulings 246, 247 and 256). The shell twin of a round 49 fix copied its tests,
+not its predicate: a mode-000 install.log read as empty, an earlier report's read error came back as the friction log, a
+tab split shifted an empty exit code into the step's slot, the issue link dropped an Outcome with no stated version, and
+the folder-question stop and the held note were scored and worded unlike the agentsync report (C3801, C3833, C3804,
+C3830, C3831, C3850, C3860, C3832, C3851, C3835, C3861; rulings 252 and 254). A report claimed a cause it did not read:
+a held status was named as the failed step, an unreadable or all-held step 1 stop failed with Items none, a missing
+state folder was blamed on step 2, a failed none's Loop line relayed status's add-source, and a refused AGENTSYNC_CONFIG
+read `loads: pending` (C3802, C3803, C3884, C3836, C3863, C3885, C3894; rulings 251 and 253). A stored record or a list
+said less than it pointed to: the land gate's block kept 20 findings while status sent the agent to all of them, an
+all-held list still said choose a folder, and an unreadable provider folder read as gone (C3852, C3858, C3892; rulings
+250 and 255). A cycle or a converter dropped what it owned: a hand-edited page with no committed copy was never put
+back, restores were named again after a landed commit, a failed HEAD lookup lost the landed sha, a failed fetch's older
+page was called absent, attachments inside message/global and a related CSS lost their rows, msg's compound fields kept
+control characters, and an OOXML package with a repeated member shared a cache key (C3912, C3813, C3841, C3854, C3818,
+C3846, C3847, C3848; rulings 256, 257 and 258). A fix that runs in an older installed build is not a fix: test the
+shell's cut over an older render. A word another reader greps for is a contract: when you change a printed phrase, grep
+install.sh, both reports, status, doctor and the guides for it, and test the reader against the writer's own constant,
+never a copy. Before you land a new stop, exit code, wait or person-owned fix, follow its words on a Mac in the state it
+is meant for AND test it on one where it must not fire. A test marked timing is skipped above a load of 4 per core: run
+any one you change with AGENTSYNC_TIMING=1 before you land. scripts/gate.sh re-runs a part's 1 to 20 failed tests once
+alone and convicts only on a second failure, so read a red land's log: a test that failed alone is yours or trunk's,
+never load. A background ship-land can end while its lane believes it is queued: while you wait on the lock, check with
+ps that your ship-land still runs. A test that sends SIGHUP or SIGINT to a child makes the child take that signal's
+default first, because a pytest started under nohup passes SIGHUP on ignored and one started with `&` passes SIGINT on
+ignored (C869 for two tests; b781e539 for C956 and C961). A new signal test must do the same, so a detached gate passes
+it (round 36 C1054). Send the words another lane waits on first, pre-gate with --affected and land once; two lanes that
+share a chain may land jointly under one gate, the shared commit with one owner. A whole-tree test one lane owns can
+turn another lane's gate red: ruling 68's phrase scan reads install.sh's literals too, so a lane that prints a new
+clause adds it to both phrase lists in that commit and runs the scan before it lands. A citation of an off-trunk sha
+fails test_a_cited_commit_is_on_the_trunk: cite only what is on origin/main. A hook asks before any command holding the
+word "restore" and before `git push --delete`: leave the word out of -k filters, and never push a share branch you would
+have to delete. If the classifier refuses a command, do not reword it: message the lead. A trunk run that lost its
+hosted runner is rerun, never landed past (ship-land exit 9, round 31 C569); pass --allow-red-trunk only after reading a
+red run's log and finding no test failed. A fresh worktree needs `npm ci` before ship-land. The line numbers in the
+specs are 422c355de's; the CLI conventions wave has closed (its last land 63deb83d, its queue empty), so trunk moves
+only by the lanes' lands: find a function by name and rebase on each land. A ruling for both reports lands both halves
+in one run, proven by one shared table both read: two halves ported by hand drift, so generate the second copy from the
+first, hold it byte for byte to its source, and run one property test over both reports. A shared table protects only
+the values it holds: every argument form a report parses (the = form, nested paths, names with blanks, echoes) must be a
+row in it and a case in its one property test. A rule keyed to where a path lives (under CloudStorage or not) leaks
+every path outside that place: the rule of a head applies to any path, and a test case outside the expected place proves
+it. A record ends only where its writer ends it: a reader of another program's output splits on the byte that program
+ends a record with (LF, or NUL under -z) and tests its prefix on bytes, never with str.splitlines() or strip(), a writer
+escapes or quotes every line break inside a record, and a test puts CR, VT, FF, 0x1C to 0x1E, U+0085, U+2028 and U+2029
+inside one record and expects one record back. A test proves its fix only if it fails without it: before you land, run
+each new or changed test once with the fix's source hunk reverted in a scratch copy of your branch, see it fail for the
+reason it names, and say so in your note; a test that builds its expected value with the code under test, matches a
+substring, or changes a second input beside the one it tests passes either way (C2446, C2448, C2453, C2514). A fix has
+twins, and the twin left behind is the next round's wrong: the code that renders a value and the code that costs, cuts,
+quotes or renders it again (_code and _code_steps, the replan's put-back and the zero-byte pass's, install.sh's NEXT and
+the report's Loop line, the live render and the older-render rewrite, an unforced run and a forced one). Before you
+land, grep for every function and phrase you changed, name each twin in your note on a line that opens `Twins named:`
+(or `Twins named (<rule>):`), listing each changed function or phrase with its twin and the test that feeds both, or
+`Twins named: none, <reason>` (for example "docs-only items" or "no second renderer: grepped <names>") (round 45 C2887),
+and add one test that feeds both twins the same input and asserts the same answer (round 44: C2601, C2639, C2645, C2652,
+C2703). A choice the person makes is honored on every route its run can end on: when a flag records an answer
+(--no-folder), list every NEXT, exit code and report line that run can end on (the skill-missing and the rule-2 routes,
+a created and an existing config, a status [FAIL] and a timeout), and add one test per route with the flag set,
+asserting the answer where the run ended clean and never where it failed (round 45: C2909, C2910, C2945). A function
+that starts to raise changes every caller's contract: when you make a function raise a new error, list its callers in
+every lane (`git grep -n '<name>(' src`), and for each add a test that feeds it the input that now raises and asserts
+the caller still keeps its own promise (the report stays redacted, write_skill never raises, a config error names its
+file and exits 78); and a fallback that catches a broad exception where names are at stake fails closed (private only,
+no issue link), never open (round 46: C3099, C3033, C3037, C3110, C3038, C3039). Every reader of a path the person, the
+config or a link supplies is tested with each kind of entry it can meet: a folder, a file, a link to a folder, a link to
+a file, a dangling link, a link to itself, a two-link loop, a link through a file, a FIFO and a folder this account
+cannot search, as one parametrized test under a timeout, each row asserting that the reader returns, raises nothing it
+does not raise for a folder, and names the entry in the words every other reader of it gives (round 47: C3210, C3284,
+C3307, C3312, C3238, C3239, C3245). A run ends in one cause, stored once and read by every output: when a run can end in
+a new state (blocked by the land gate, failed after it), record it with the run as data (a counts key or a meta row,
+never a phrase in its output and never a schema change an older installed build refuses), and add one test that ends a
+run in that state and in each sibling state (blocked, failed after the gate, committed, unchanged) and asserts that the
+text NEXT and run line, sync --json's outcome and next, STATE.md's Next, status's NEXT and exit code, install.sh step
+2's NEXT, the next commit's carried note and the report's Loop line all name the same cause (round 48: C3409, C3410,
+C3416, C3444, C3446, C3447, C3455, C3465, C3531). A check that FAILs until a later step runs must never stop that step:
+when you add or change a FAIL whose fix ends in a sync or a re-run, list every reader that stops on a FAIL (install.sh's
+step 5 and its closing status, cli._blocks_install, status's exit code, the prompt's stop rules), tie each reader's
+exemption to the check's own name by one test that builds the line with doctor.format_results, and add one test that
+puts a Mac in the blocked state, follows the fix's own words to the end, and asserts the clearing step ran and the check
+reads [ok] (round 49: C3611, C3625, C3641, C3656, C3662, C3711). A reader of another program's output is tested on that
+program's real output under the reader's own environment: when install.sh or a report parses a line a command prints,
+add one test that runs the real command, no stub, with every variable the reader exports for it
+(AGENTSYNC_NO_NEXT_HINT=1 among them), and asserts the reader finds the line and the screen keeps one NEXT; a stub's
+line is kept only beside a test that shows the real command prints it under the same environment (round 50: C3824,
+C3911).
 
 Lane peers (round 20 Y80): once all five lanes are live, the lead messages every lane the five session ids. Send a
 seam note straight to the lane that owns the file, and copy the lead only when it changes another lane's scope.
 
-Result note: `~/.cache/agentsync-bring-back/b13/lanes/r49-<lane>.md`. It carries a section headed exactly `For later
+Result note: `~/.cache/agentsync-bring-back/b13/lanes/r50-<lane>.md`. It carries a section headed exactly `For later
 lanes and the rehearsal`, after its Items and Corrections, which says `none` when the lane has nothing for a later lane
 or the rehearsal; a word for one lane, lane D included, goes inside that section, never under a heading of its own
 (C2215). Only a Landed or CI read-back section, written after the land, may follow it (C2465). An item under Items

@@ -52114,3 +52114,23 @@ line and `docs/lanes/COMMON.md` one beside ruling 231. Tests:
 `test_the_v46_says_a_file_agentsync_could_not_open_is_the_persons_c3721`,
 `test_v46_takes_dated_lines_beside_ruling_231_and_under_the_v45_paragraph`,
 `test_the_prompt_text_changes_only_with_its_version`, `test_readme_prompt_compat_matches_the_installer`.
+
+### 16.306 Round 50: the report: a configured, dropped or logged name cut in every spelling it can take, a run scored and its Items and Loop line filled only from what it read, a refused AGENTSYNC_CONFIG named by the variable, and each log's verdict in one set of words (2026-11-29, wave B13 round 50 lane RA)
+
+Reserved for round 50 lane RA of B13 (`docs/plans/bring-back-ocr.md`, "B13 round 50").
+
+### 16.307 Round 50: the installer: the shell report reads every cut-only file its twin reads and scores a run by compute_outcome's own predicate, step 2's NEXT names the step that clears its stop and whose it is, step 1's list ends in words true of the Mac, each log has one verdict, and C2060 still waits on the operator's settings step (2026-11-29, wave B13 round 50 lane RB)
+
+Reserved for round 50 lane RB of B13.
+
+### 16.308 Round 50: a purge cuts every spelling a run has written, a page a live row owns never left off disk and out of HEAD, the land gate's stored block keeps every finding status names, a held step on a line of its own, and a run's record says once what landed, what it restored and why git failed (2026-11-29, wave B13 round 50 lane B)
+
+Reserved for round 50 lane B of B13.
+
+### 16.309 Round 50: the converters: every part of a message and every member of a package reaches the page and the cache key as it is, no control character in msg's compound fields, and pages from eml's 1.1.5 and 1.1.6 read again once (eml's emitter 1.1.7, teams' 1.0.5) (2026-11-29, wave B13 round 50 lane E)
+
+Reserved for round 50 lane E of B13.
+
+### 16.310 Round 50: the prompt goes to v47 (the gate's repairs in one rule for step 2 and step 3, step 1's already-synced exception, a refused AGENTSYNC_CONFIG in the Finish), the tenant-probes transcript cut to each address's domain, dated lines, the guides and ci's three-part times (2026-11-29, wave B13 round 50 lane D)
+
+Reserved for round 50 lane D of B13.

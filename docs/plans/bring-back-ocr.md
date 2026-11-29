@@ -5292,6 +5292,165 @@ queued-interrupt tests under ruling 117, and round 49's record (C3681's dated co
 lead reads trunk with `round50/tools/poll.sh` and `trunk.sh`, never a fetch in the operator checkout (C2874). The stop
 rule names Codex and Gemini: a clean round without Gemini goes to the operator before the loop closes.
 
+### B13 round 50: v46 rehearsal, cross-lane review, harvest, Codex beside Claude; Gemini not run (2026-11-29)
+
+Run `wf_ac91dd85-d6e` on `422c355de` (BASE `f02a564a1`), codex-only, 137 agents, with 0 errors. 120 raw findings from 16
+finders, 120 after dedupe, 101 confirmed (2 turns, 44 wrongs and 55 small by the finders' classes, which the run's tally
+gives; the verifiers' headers class the same 2 turns, 38 wrongs and 61 small, C3834, C3839, C3840, C3845, C3856, C3857,
+C3859 and C3886 down to small and C3809 and C3865 up to wrong), 19 refuted (C3811, C3828, C3838, C3855, C3877, C3878,
+C3881, C3882, C3883, C3888, C3890, C3891, C3895, C3904, C3909, C3913, C3914, C3916, C3920, the round's ids no lane
+holds); 22 of the confirmed carry "a fix makes things worse? True" (C3810, C3814, C3817, C3818, C3820, C3825, C3830,
+C3834, C3840, C3845, C3856, C3862, C3863, C3870, C3886, C3889, C3896, C3899, C3907, C3911, C3918, C3919), 21 of them
+with a corrected fix that does not, adopted; C3918 has none without the operator's settings migration 0100 (or an
+encode-only ruling, unmeasured), so ruling 248 holds both its halves. Three items take a sibling's fix in place of their
+own: C3911 as C3824's `held step: ` line (80), C3834 as C3845's docstring-only fix (75) and C3885 as C3863's report-only
+fix (70). Its verify slots ran at effort xhigh on the default agent under class B `5d7b313c5073`. All six rehearsal
+scenarios (a to f) passed on v46 at `422c355de`. The stop rule is not met (2 turns and 44 wrongs by the finders' count;
+2 turns and 38 wrongs by the verifiers', which the brief's regressions paragraph opens on). The turns are C3824 and
+C3911: install.sh's step 2 read the land gate's step from a NEXT line its own AGENTSYNC_NO_NEXT_HINT=1 suppresses, so
+v46's step 2 land-gate rule never fired in a real install, while a stub test fed it a line the real sync never prints
+there. Two marked items need prompt words (C3853 and C3857), and one not marked takes words as well (C3894, whose report
+now says `loads: not checked (<reason>)` when step 2 refuses AGENTSYNC_CONFIG, 60; the zero-risk alternative leaves the
+Finish's parenthetical as it is, since the rule keys on the words alone), so the prompt goes to v47 (95), with C3853's
+state-file chmod clause (65). C3824 and C3911 need none once ruling 249 puts the gate step into install.sh's own NEXT
+(80), C3858 and C3887 none (85), and C3863 and C3885 none (75). 14 items are data integrity, 8 of them privacy (C3862,
+C3893, C3819, C3844 and C3865 in lane RA; C3809 and C3805 in lane RB; C3856 in lane D; the other six C3812, C3837 and
+C3912 in lane B and C3818, C3821 and C3848 in lane E), and the turns and wrongs share six root causes: a reader parsed a
+line its own environment hides, tested only on a stub (ruling 249); a fix to one writer reached only some of its readers
+again (rulings 246, 247 and 256); the shell twin of a round 49 fix copied its tests, not its predicate (rulings 252 and
+254); a report claimed a cause it did not read (rulings 251 and 253); a stored record or a list said less than it
+pointed to (rulings 250 and 255); and a cycle or a converter dropped what it owned (rulings 256, 257 and 258). Codex
+gave 40 opinions, 0 disputed. Gemini did not run (the allow rule for `~/.claude/scripts/agy-review.sh` is the
+operator's, backlog `8ed9dae0fbc0`, now a twelfth round without it). The lead's triage (`round50/triage.md`) placed
+every item once and was checked against the specs and the tree: 101 ids each once against `round50/items/`, every id
+outside lane L under a ruling or a cluster, 22 makes-worse clauses, and the kept lessons byte-equal to
+`round49/regressions.txt`. Lane order uses the classifications' classes, which match the headers but for C3865 (classed
+small, its header wrong); it sits first in lane RA's privacy group either way. The triage made these changes from the
+brief's candidate list: C3864 is not merged with C3898, since it is install.log behind a dangling link, a different log
+and fix, both under ruling 254 (80), and C3898 merges with C3889 instead, the classification's duplicate (85); C3874 is
+not merged with C3902 and C3903, all three lane L's (75); C3897 with C3839 (one re-check and one lints wording function,
+built in one commit, 70) and C3852 with C3859 (70) are related but not merged; and C3819 moves from lane E to lane RA
+with C3844, lane E building the `%r` producers in its own commit (75), C3835 from lane RA to lane RB with C3861 and
+C3810, as ruling 238's note words moved (85), and C3885 from lane B to lane RA with C3863 (70).
+
+Lead rulings for round 50 (in `lanes/COMMON49.md`, mirrored in `docs/lanes/COMMON.md`): (246) the agentsync report cuts
+a configured, dropped or logged name in every spelling it can take, a value split by any line break, a dropped source's
+id and the convert lines' old unquoted names among them, and keeps its own fixed words and reasons whole; (247) the
+shell report reads every cut-only file its twin reads, leaves uncut only install.sh's own phrases written out in full
+and takes the Python halves' spellings, and the tenant-probes report keeps no account address; (248) C2060 still waits
+only on the operator's settings step, ruling 234 standing as written, and C3918's `$'...'` decode is held with C3474, so
+no install.sh decode of an escaped name lands before migration 0100 is live; (249) step 2's NEXT names the step that
+clears its stop, and whose it is, read from a line the run really prints under install.sh: a land-gate hold's step on
+its own `held step: ` line under AGENTSYNC_NO_NEXT_HINT=1, a BLOCKING CYCLE line's owner clause and a broken config
+link's own words; (250) the land gate's stored block keeps every finding status points to, status re-checks the ones it
+names before it gives a fix, and sync --json's next covers every repair, ruling 239's bound giving way by a dated line;
+(251) the agentsync report scores a run, fills Items and words the Loop line only from what it read, a held or designed
+stop never a failure with Items none; (252) the shell report scores a run by compute_outcome's own predicate, field for
+field, and the land-gate-held sentence stays true whatever step 6 did; (253) an environment value step 2 refuses, or a
+log it cannot write, is named by the variable's name, never its value, where step 2 prints and in both reports; (254)
+each log has one verdict in install.sh, and both reports print it in _unread_why's words in the section, the Summary and
+the outcome; (255) step 1's list ends in words true of the Mac it lists, an unreadable provider folder counted as
+refused, never gone, and step 2's refusal of a typed path says what step 1 would mark; (256) a purge cuts every spelling
+a run has written of a purged name, and a page a live output row owns is never left off disk and out of HEAD; (257) a
+run's record says once what landed, what it restored and why git failed, and STATE.md's words for a file the sync could
+not read stay true of the page that is there; (258) every part of a message and every member of a package reaches the
+page and the cache key as it is, eml's emitter moving once to 1.1.7 and teams' to 1.0.5, eml's re-read floor at 1.1.7,
+so pages from 1.1.5 and 1.1.6 are read again once; (259) a guide, contract or workflow sentence says what the code and
+the measurements now say, by a dated line beside another round's words, rulings 186 and 244 standing, round 49's
+three-part ci times recorded; (260) the setup prompt goes to v47 in lane D's one commit, after lane RA sends C3894's
+words and lanes B and RB land ruling 249's halves, as ruling 245 took it to v46. Every round 50 dated line reads
+2026-11-29, this section's heading's date. The triage's 17 calls, each drafted one way so nothing waits (convictions 60
+to 80), are filed as one class B packet with their courses kept: decision a0fdc5ce2bd3. Call 1 takes C3824's `held step: `
+line over C3911's NEXT and grep -v (80); call 2 lands lane B's half first, the screen showing one extra line that is not
+a NEXT until lane RB's lands (70); call 3 takes C3852's every-finding block (65; the alternative keeps the bound and
+makes the clauses true); call 4 re-checks only the findings status names, sharing C3839's wording function (70); call 5
+has C3896 read the block through lane B's re-check (70); call 6 takes C3863's report-only fix over C3885's status step
+(70); call 7 C3803's key without C3826's step1_stop_facts shim (65); call 8 one set of land-gate-held words, with an
+exact-sentence rewrite of 422c355's for an older installed build (75); call 9 lands C3899's Python half first in lane
+RA, since compute_outcome is also C3884's and C3894's (70); call 10 takes C3833's per-log verdict over C3801's two arms
+(70); call 11 C3845 over C3834 (75); call 12 builds C3819 with C3844 in lane RA (75); call 13 holds C3918 (70; an
+encode-only alternative, install.sh registering the configured value's own `$'...'` spelling as ruling 233 did, would
+let it build now, unmeasured); call 14 takes C3827's typed-path opening over ruling 235's marked-row words for a typed
+path (65; the alternative widens only the guide); call 15 moves eml to 1.1.7 once and teams to 1.0.5, with the re-read
+floor at 1.1.7, the lead's call on C3846's floor (60; the alternative 1.1.6 heals only C3821's pages); call 16 takes
+C3894's (60) and C3853's (65) optional prompt clauses; and call 17 keeps round 49's lessons word for word, the specs'
+base sha changed from the `006e48a6f` that `round49/regressions.txt` reads (the landed COMMON.md read `9092300a0`) to
+`422c355de`, which this round's specs cite, with one new lesson on testing a reader against the real program's output
+under the reader's own environment (75). The lead's call 18, in the same packet, keeps lanes RB (27) and B (25) whole:
+their best splits share install.sh and its tests, so there is no §16.311 (75 and 70, as round 49's call 16 kept them
+whole at 28 and 26). Once every course is on origin/main, the packet is marked with `cc-decide action`, so its expiry
+fires nothing, and its evidence cites a sha only once `git merge-base --is-ancestor` puts it on origin/main (C2494).
+
+C3474 (C2060's shell half, round 48's) is still carried into lane RB, now under ruling 248, and not counted in the 101.
+Round 49's lane RB read backlog `86e78c37979b` listed blocked before every land (at its start and right before each of
+its eight scripts/ship-land.sh calls, each read logged in a pair with the call after it) and recorded C3474 not built.
+Decision `c0777e12a523` was answered Allow on 2026-11-28, and the port still waits only on the operator running the
+staged claude-infrastructure settings migration 0100 (backlog `86e78c37979b`), which holds the classifier allowance the
+port needs. Lane RB reads `cc-backlog list --blocked` for `86e78c37979b` at start and in its own Bash call right before
+every scripts/ship-land.sh call (a retry, a re-run after a red gate and a successor's first call included), never while
+a call runs, and logs each read with the start of the call after it as a pair, the pair before the call that landed
+marked (C3675's rule). Only once the row is gone does it port round 41's install.sh edit at C2667's three porting points
+(`round44/items/C2667.md`), and only then does lane B build C3918's `_shown_arg` ANSI-C word, in a push beside lane RB's
+decode; otherwise the strict xfail and its reason stay, lane RB records C3474 not built, and lanes B and RB record C3918
+not built with that measured reason. No other round 50 item needs install.sh to decode an escaped listed name: C3862's
+shell half reads a raw configured value, C3805 adds a phrase-end check, C3865 reorders the head cut, C3893 is
+Python-only and C3906 slugifies a raw path, so none is held (80); C3918's shell half is a `$'...'` decode and its Python
+half alone prints the folder in clear in the shell report, so it is held (70).
+
+Convergence: confirmed 126, 116, then 101; turns 2, 6, then 2; wrongs 47, 49, then 38 (the verifiers' counts in rounds
+48 to 50; this round the finders' are 2 turns and 44 wrongs).
+
+Lanes (`--account auto`, CONTRACTS §16.306 to §16.310, plain `scripts/ship-land.sh`, scratch under `round50/`): RA 20
+(ruling 246's cuts, C3862's and C3865's Python halves landed first and their shas sent to lane RB, C3819 with C3844's
+old-form cut beside lane E's `%r` producers, C3893, C3866, and C3845 over C3834; ruling 251's scoring and Loop line,
+C3884 after lane RB's list-note fields and C3863 with C3885 and loop.DOCS_MISSING_OPENER; ruling 253's Python halves,
+C3899's reason landed first and C3894's Configuration words sent to lane D; ruling 254's C3864 and C3808; C3896's read
+through lane B's re-check; the report cluster, C3867), RB 27 (ruling 247's shell cuts, C3809, C3805 and the shell halves
+of C3862 and C3865 after lane RA's shas; ruling 252's outcome, issue link and land-gate-held words and C3906's alias;
+ruling 253's env var, landed first and its name sent to lane RA, C3899's shell heads and C3908's note; ruling 254's log
+verdicts; ruling 255's list ending, refused provider folders and typed-path opening; ruling 249's install.sh halves
+after lane B's prefix and owner clause, with C3905 and C3907; C3474 only once backlog `86e78c37979b` is gone), B 25 (the
+data integrity first, ruling 256's scrubber spellings and the page a live row owns; ruling 249's held step and owner
+clause, landed first and sent to lane RB; ruling 250's stored block, re-check and every-repair next, the re-check helper
+sent to lane RA; ruling 257's run record, C3813, C3841, C3815, C3910, C3915 and C3854 with C3842; C3918, held with C3474
+under ruling 248; the CLI clusters, C3886, C3817, C3919 and C3814), E 8 (ruling 258's message parts, package members,
+control characters, emitters and re-read floor, eml to 1.1.7 and teams to 1.0.5, and the convert loggers' `%r` heads for
+lane RA's C3819), D 7 (the v47 commit after lane RA's C3894 words and ruling 249's land; C3856's tenant-probes cut;
+ruling 259's dated lines and guides, C3825, C3829, C3849 and C3868's three-part times) and L 14, each id once (101).
+Builds after merges: RA 16, RB 18 (plus C3474, gated), B 22 (C3918 among them, held), E 7, D 7. Lanes RB (27) and B (25)
+stay whole: RB has no split with disjoint files, its best split, RB1 the shell report (C3809, C3805, C3801, C3833,
+C3804, C3830, C3831, C3850, C3860, C3832, C3806, C3835, C3861, C3810, C3851, C3898, C3889, C3807, C3906) and RB2 steps 1
+and 2 (C3858, C3887, C3892, C3905, C3827, C3899, C3907, C3908), both writing install.sh, test_install_oneshot.py and
+test_report_redaction.py (75), as round 49 ran it at 28; and B at 25 (22 builds) stays whole (70), so the lead reserves
+no §16.311 and round 51's sections start at §16.311. Lanes E, D and L are small. Halves built by another lane, ids kept
+where classified: ruling 249's held-step read and screen filter, C3907's owner branch, the install.sh comments for C3911
+and C3816, C3862's and C3865's shell halves, C3884's list-note fields, C3894's refusal reason and (missing) branch and
+C3864's two dangling-link branches in lane RB's commits; the both-reports rows lane RB's items need, the land-gate-held
+words and C3827's REFUSED_HEADS opening in lane RB's; test_setup_report.py:29080-29082's legend pins in lane B's C3854
+commit; loop.DOCS_MISSING_OPENER in lane RA's C3863 commit; the convert loggers' `%r` heads for C3819 in lane E's;
+doctor.py:4656's comment in lane D's C3829 commit; test_deploy_pack.py's land_gate_step callers in lane B's C3816 commit
+and its :1580 floor pin in lane E's C3821 commit; and C3894's prompt half and PROMPT_VERSION in lane D's v47. The
+corrected fixes the triage judged could still make things worse need no one, each with its zero-risk alternative in the
+triage: C3852's dropped slice (65; the alternative keeps the bound and makes the clauses true), the 1.1.7 re-read floor
+(60; the alternative 1.1.6 heals only C3821's pages), C3912's RECONCILE sweep (65), C3897's re-check (70, bounded to the
+20 findings status names) and C3827's reversal of ruling 235's marked-row words for a typed path (65; the alternative
+widens only the guide). The lead holds 14: round 51's kit (C3917's namecount.sh token grow stopped at `_`, with
+kit-test.sh's names-r41 rows and a value-segment negative case), the brief (C3869's ruling order as a landing rule, a
+joint land or a cherry-pick build named in the note; C3901's provider-folder expectation scoped as
+docs/deploy/README.md:43-46 scopes it; C3902's clause that the recorder is not exercised in a live rehearsal; C3903's
+cited reads through kit/run.sh, each bare command's own UTC time; C3879's LAUNCH line putting the Workflow call in a
+later message than its launch read's result, with the harvest's check), the harvest (C3874's scan of each lane's
+subagents/agent-*.jsonl, 20 glob losses recorded as C2885 regressions and the reviewer subagents' /tmp writes as conduct
+notes; C3870's one conduct note, makes worse True for recording four slips; C3873's one slip of 38 turn ends; C3880's
+measured rest parts for lanes E and RA and the late-start setup_report test watched beside C2890's and C804's), and the
+record (dated lines in `round29/lead-notes.md` for C3870, C3871, C3872 and C3879, no earlier line edited, times from
+date -u; C3875's kept-branch list in each lane note, tip sha and state, in round 51's COMMON copy or
+remove-worktrees.sh's header; C3868's ci table line, taking `422c355de`, and C3821's Amended line in this plan;
+Codex-only review until backlog `8ed9dae0fbc0`'s allow rule, Gemini not run for a twelfth round, C3876; decision
+`c0777e12a523` answered and backlogs `86e78c37979b` and `8ed9dae0fbc0` named in every close). The specs cite
+`422c355de`'s line numbers, and the kept lessons in `docs/lanes/COMMON.md` now say so. Round 51 rehearses v47, with
+v46's block (`2739cdb2f`) as scenario C's first old copy.
+
 ## Outlook and the stop rule for prompt versions (2026-10-09; operator ruled 2026-10-10: build everything, see B13)
 
 The operator, 2026-10-09: "we will do the prompt back and forth as many times as we need, but hoping that it can be
