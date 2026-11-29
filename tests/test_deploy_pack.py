@@ -1491,6 +1491,43 @@ def test_the_guide_takes_lane_ras_and_lane_bs_round_49_report_words_c3636_c3666_
     assert "answers for runs of an older build, by the bytes alone" not in page
 
 
+def test_the_install_guides_take_lane_rbs_round_49_words_c3664_c3684() -> None:
+    """B13 round 49, lane RB's words in the install guides (rulings 235 and 237): a bare --source-local path
+    inside a held folder now takes its marked row's refusal, exit 2 (a5725d296, C3664 over C3683), and a
+    provider folder or ~/Library/CloudStorage this account cannot read has its own exit 3 naming read access
+    as the person's fix (3a52becda, C3684), while the guides said a held folder is left as it is by any path
+    and named only a sign-in or nothing synced for exit 3. Each held to install.sh's own words."""
+    script = " ".join((ROOT / "scripts/install.sh").read_text(encoding="utf-8").split())
+    assert 'source_local_refused "$(list_name "$f")" "this is a row step 1 marked $pm: ' in script
+    assert "each exit 2" in script
+    fails_open = "It fails open: no tool, no config, a name the installed build lacks, a timeout or a config"
+    assert fails_open in script
+    unread = (
+        "cannot be read by this account (Permission denied: its owner or permissions refuse it; not a sign-in"
+    )
+    assert unread in script
+    deploy = " ".join(_page("docs/deploy/README.md").split())
+    assert (
+        "none is read, `--source-local` leaves each as it is, a full path given for a folder inside a held "
+        "one is refused like its marked row (exit 2, `sources.toml` unchanged; the check fails open, adding "
+        "the folder as before, when the installed build lacks it, it times out or the config cannot be "
+        "loaded), and setting a folder live is the person's own edit of `sources.toml` (B13 round 47 C3332, "
+        "round 48 C3506, round 49 C3664, lane RB's a5725d296)."
+    ) in deploy
+    assert (
+        "and its `NEXT:` line says which; on a Mac that syncs no folder yet it exits 3 too when none is "
+        "listed because a provider folder (or `~/Library/CloudStorage` itself) cannot be read by this "
+        "account, Permission denied, its `NEXT:` naming read access as the person's fix, never a sign-in: "
+        "B13 round 49 C3684, lane RB's 3a52becda), then pass"
+    ) in deploy
+    readme = " ".join(_page("README.md").split())
+    assert (
+        "On a Mac that syncs no folder yet it exits 3 too when none is listed because a provider folder, or"
+        " `~/Library/CloudStorage` itself, cannot be read by this account (Permission denied: its `NEXT:`"
+        " names read access as the person's fix, never a sign-in; B13 round 49 C3684, lane RB's 3a52becda)."
+    ) in readme
+
+
 def test_rulings_223_and_229_take_round_49s_dated_lines_c3713_c3619() -> None:
     """B13 round 49 (rulings 239 and 242, lane D's COMMON.md lines): ruling 223 said the gate's step named the
     first blocking finding and ruling 229 moved eml once, to 1.1.5, with no re-read; lane B's bfae956e5

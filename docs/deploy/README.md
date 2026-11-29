@@ -40,8 +40,11 @@ admin. A coding agent can run every step below for you: paste the block in the t
 
 Get the code, pick the folders to sync (`install.sh --list-folders` prints the OneDrive and SharePoint folders this
 Mac syncs, one full path per line; it exits 3 when there are none, or when a folder this Mac already syncs under
-`~/Library/CloudStorage` is missing because its app is signed out, and 4 when macOS denied this terminal access,
-and its `NEXT:` line says which), then pass one `--source-local` per folder:
+`~/Library/CloudStorage` is missing because its app is signed out, and 4 when macOS denied this terminal access, and
+its `NEXT:` line says which; on a Mac that syncs no folder yet it exits 3 too when none is listed because a provider
+folder (or `~/Library/CloudStorage` itself) cannot be read by this account, Permission denied, its `NEXT:` naming
+read access as the person's fix, never a sign-in: B13 round 49 C3684, lane RB's 3a52becda), then pass one
+`--source-local` per folder:
 
 ```sh
 git clone https://github.com/renchris/agent-context-sync.git ~/src/agent-context-sync
@@ -70,45 +73,45 @@ go on to the report; ...` in place of the `no folder ... yet` lines; a `--no-fol
 ends exit 1 on that failure's own `NEXT:`, whose re-run keeps `--no-folder`. It builds no launcher and installs no LaunchAgent. Every
 work session then starts with `~/.local/bin/agentsync sync` and does what its `NEXT:` line says.
 
-On a Mac that is already set up nothing has to be chosen again. `--list-folders` starts with
-`already synced on this Mac: N folders` (`1 folder` for one) and writes `[synced]` before each folder `sources.toml` already syncs,
-and `install.sh` with no `--source-local` keeps every source, updates agentsync and runs status and a sync.
-A sync reads everything under a synced folder, so a listed folder inside one has `[inside a synced folder]`
-before it, and one that holds one has `[contains a synced folder]`; a folder with one of these three marks would be
-read twice. `[paused]` or `[retired]` before a folder marks one `sources.toml` holds but does not sync, and
-`[inside a paused folder]` or `[inside a retired folder]` one inside such a folder: none is read, `--source-local`
-leaves each as it is, and setting a folder live is the person's own edit of `sources.toml` (B13 round 47 C3332,
-round 48 C3506). These can show with no `already synced on this Mac:` line, which counts live folders only. Add
+On a Mac that is already set up nothing has to be chosen again. `--list-folders` starts with `already synced on this
+Mac: N folders` (`1 folder` for one) and writes `[synced]` before each folder `sources.toml` already syncs, and
+`install.sh` with no `--source-local` keeps every source, updates agentsync and runs status and a sync. A sync reads
+everything under a synced folder, so a listed folder inside one has `[inside a synced folder]` before it, and one that
+holds one has `[contains a synced folder]`; a folder with one of these three marks would be read twice. `[paused]` or
+`[retired]` before a folder marks one `sources.toml` holds but does not sync, and `[inside a paused folder]` or `[inside
+a retired folder]` one inside such a folder: none is read, `--source-local` leaves each as it is, a full path given for
+a folder inside a held one is refused like its marked row (exit 2, `sources.toml` unchanged; the check fails open,
+adding the folder as before, when the installed build lacks it, it times out or the config cannot be loaded), and
+setting a folder live is the person's own edit of `sources.toml` (B13 round 47 C3332, round 48 C3506, round 49 C3664,
+lane RB's a5725d296). These can show with no `already synced on this Mac:` line, which counts live folders only. Add
 only an unmarked folder. A synced folder the list does not reach (deeper than two levels, or outside
-`~/Library/CloudStorage`) is printed first with the same mark. Three marks open a row before any of those, for
-another reason than a double read. A row that opens with
-`[name holds a hidden or control character: rename it to sync it]` names a folder whose name holds a hidden or
-control character, shown escaped (a newline as `\n`, a tab as `\t`, a carriage return as `\r`, and any other control
-character, a line or paragraph separator, an invisible bidi or zero-width character, or a blank at the start or end
-of a part of its path (an ASCII space too, as `\040`) as a backslash and three octal digits for each of its bytes, DEL
-as `\177`; a name holding the record separator, 0x1E, shows it as `\n` too), so the row is not the folder's own name; one that opens with
-`[name reads as another folder there: rename one of them to sync it]` is a plain name that reads as such a folder's
-escaped form in the same parent. `--source-local` refuses a row pasted as shown, and refuses a folder while the other
-folder that reads as it is there (a lone folder whose name holds such a character is added by its real path): rename
-the folder (for the second mark, it or the other one) in its sync app, then run `install.sh --list-folders` again, not
-the whole of step 1. A row that opens with `[name holds a hidden or control character]` and then `[synced]` or
-`[inside a synced folder]` is such a folder already kept, and one that opens with it and then `[paused]`, `[retired]`,
-`[inside a paused folder]` or `[inside a retired folder]` is such a folder sources.toml holds, or one inside it, and not
-synced: nothing to rename and nothing to paste. When no synced
-folder under
-`~/Library/CloudStorage` is missing, such a Mac gets that line and exit 0 even when nothing else can be listed (for
-example, OneDrive signed out and only a folder outside `~/Library/CloudStorage` synced). When a synced folder under
-`~/Library/CloudStorage` is missing and its app is signed out (its provider folder, such as `OneDrive-Contoso`, is
-gone with no other folder of that app beside it, or is there and empty), it gets the line, the `[synced]` lines and
-exit 3, logged `note=not-signed-in apps=<app> missing=M synced=N`. Its `NEXT:` asks for that app's sign-in and a
-re-run, and says the `[synced]` folders are kept. Since v20, step 1 of the one-prompt setup waits for that sign-in
-instead of going on to a step 2 that would fail. Since v21, an agent that cannot ask (an unattended tool, or a
-question that comes back unanswered) does not wait there and logs nothing for it: it goes to step 3's report. A
-folder missing while its app is signed in (renamed, moved or deleted there, not synced on this Mac, or under another
-account's provider folder) keeps exit 0: the `NEXT:` names it, and step 2's status names its fix. So does a folder
-in a SharePoint library that is not synced on this Mac (`OneDrive-SharedLibraries-Contoso` gone, or there and empty,
-beside `OneDrive-Contoso`): its `NEXT:` says to sync the library with Sync on its SharePoint page, never to sign in.
-It gets the line and the marks even when the list ends on a click (exit 4), which comes before the missing check.
+`~/Library/CloudStorage`) is printed first with the same mark. Three marks open a row before any of those, for another
+reason than a double read. A row that opens with `[name holds a hidden or control character: rename it to sync it]`
+names a folder whose name holds a hidden or control character, shown escaped (a newline as `\n`, a tab as `\t`, a
+carriage return as `\r`, and any other control character, a line or paragraph separator, an invisible bidi or zero-width
+character, or a blank at the start or end of a part of its path (an ASCII space too, as `\040`) as a backslash and three
+octal digits for each of its bytes, DEL as `\177`; a name holding the record separator, 0x1E, shows it as `\n` too), so
+the row is not the folder's own name; one that opens with `[name reads as another folder there: rename one of them to
+sync it]` is a plain name that reads as such a folder's escaped form in the same parent. `--source-local` refuses a row
+pasted as shown, and refuses a folder while the other folder that reads as it is there (a lone folder whose name holds
+such a character is added by its real path): rename the folder (for the second mark, it or the other one) in its sync
+app, then run `install.sh --list-folders` again, not the whole of step 1. A row that opens with `[name holds a hidden or
+control character]` and then `[synced]` or `[inside a synced folder]` is such a folder already kept, and one that opens
+with it and then `[paused]`, `[retired]`, `[inside a paused folder]` or `[inside a retired folder]` is such a folder
+sources.toml holds, or one inside it, and not synced: nothing to rename and nothing to paste. When no synced folder
+under `~/Library/CloudStorage` is missing, such a Mac gets that line and exit 0 even when nothing else can be listed
+(for example, OneDrive signed out and only a folder outside `~/Library/CloudStorage` synced). When a synced folder under
+`~/Library/CloudStorage` is missing and its app is signed out (its provider folder, such as `OneDrive-Contoso`, is gone
+with no other folder of that app beside it, or is there and empty), it gets the line, the `[synced]` lines and exit 3,
+logged `note=not-signed-in apps=<app> missing=M synced=N`. Its `NEXT:` asks for that app's sign-in and a re-run, and
+says the `[synced]` folders are kept. Since v20, step 1 of the one-prompt setup waits for that sign-in instead of going
+on to a step 2 that would fail. Since v21, an agent that cannot ask (an unattended tool, or a question that comes back
+unanswered) does not wait there and logs nothing for it: it goes to step 3's report. A folder missing while its app is
+signed in (renamed, moved or deleted there, not synced on this Mac, or under another account's provider folder) keeps
+exit 0: the `NEXT:` names it, and step 2's status names its fix. So does a folder in a SharePoint library that is not
+synced on this Mac (`OneDrive-SharedLibraries-Contoso` gone, or there and empty, beside `OneDrive-Contoso`): its `NEXT:`
+says to sync the library with Sync on its SharePoint page, never to sign in. It gets the line and the marks even when
+the list ends on a click (exit 4), which comes before the missing check.
 
 ### Optional: background sync (the operator's choice)
 
