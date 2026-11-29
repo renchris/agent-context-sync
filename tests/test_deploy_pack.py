@@ -1566,7 +1566,15 @@ def test_c3450s_words_reach_the_manifest_stub_and_the_run_record_c3660() -> None
     again = s28.index("| `converted_again` | of those,")
     row = s28.index(f"| `cache_served` | **{marker}** conversions served from the converter cache")
     assert again < row < s28.index("| `reread`, `reread_kept` |")
-    assert "the internal `cache_recorded` is never written |" in s28[row : row + 600]
+    assert "the internal `cache_recorded` is never written. **Amended" in s28[row : row + 600]
+    # lane RA's C3638 with C3650 (ruling 243): the report's use of the key, a dated line in the same cell
+    serves = (
+        "**Amended 2026-11-28, §16.305 C3660 (by §16.301 C3638 with C3650):** the setup report's"
+        " converter-cache line sums it from every run record as serves, in the runs they were in (`<X> in the"
+        " newest run`), never as entries a run used last; the cache index speaks, as an estimate in its own"
+        " clause, only for runs whose record lacks the key (ruling 243) |"
+    )
+    assert s28.index(serves) < s28.index("| `reread`, `reread_kept` |") and s28.index(serves) > row
 
 
 def test_a_second_inbox_on_a_link_resolves_at_load_and_takes_no_symlink_alarm_c3697(tmp_path: Path) -> None:
@@ -11000,10 +11008,16 @@ _ROUND_49_D_PARAGRAPH_AMENDS = (
     ("15", "`record_cache` takes the keywords `served: bool = False`", "§16.305 C3660 (by §16.297 C3450)"),
     ("16.28", "other key that would be 0 is left out.", "§16.305 C3660 (by §16.297 C3450)"),
     ("16.28", "| `converted_again` | of those, when that row's", "§16.305 C3660 (by §16.297 C3450)"),
+    (
+        "16.28",
+        "| `converted_again` | of those, when that row's",
+        "§16.305 C3660 (by §16.301 C3638 with C3650)",
+    ),
 )
 """Round 49 lane D's dated lines no one claim holds alone: C3631's (with C3661) beside each of C3536's four
 lines, the repair bounded to the first ``_OWN_WALK`` entries below ``mirror/`` (ruling 244); C3660's three in
-C3450's words, at §15's manifest stub, §16.28's 0-key sentence and its run-record table (ruling 243)."""
+C3450's words, at §15's manifest stub, §16.28's 0-key sentence and its run-record table (ruling 243), and a
+fourth in that table's ``cache_served`` cell for lane RA's serve words (C3638 with C3650, ruling 243)."""
 _ROUND_48_B_PARAGRAPH_AMENDS = (
     ("15", "Amended 2026-11-27, §16.297 C3534: `commit_cycle` takes a keyword `accounted`", "§16.297 C3534"),
     ("16.29", "`mirror/` and `.git` are still not walked: the publisher writes pages 0600", "§16.297 C3536"),
