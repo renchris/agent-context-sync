@@ -51310,7 +51310,8 @@ folder]` the held refusal with HELD_NEXT, `[inside a synced folder]` `already sy
 synced folder]` the read-twice refusal, exit 2, sources.toml byte for byte unchanged, a provider link, `~/`, another
 case and a relative path resolved as the list resolves them. The held folder itself keeps C3433's `already
 configured` route. It fails open: no tool, no config, a name the installed build lacks, a timeout, a config it
-cannot load or rows that do not line up accept the folders as before. The held clause, HELD_INSIDE_TAIL and both
+cannot load or rows that do not line up accept the folders as before, and a dry run, which runs no interpreter,
+skips it. The held clause, HELD_INSIDE_TAIL and both
 cut rows keep their words (C3626 over its rewording; ruling 221 stands). Test:
 `tests/test_install_list.py::test_a_folder_inside_a_held_one_is_refused_by_its_plain_path_c3664_c3683`.
 

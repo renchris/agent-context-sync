@@ -13492,11 +13492,12 @@ fi
 # with sources.toml byte for byte unchanged. A provider link and `~/` resolve as the list resolves them
 # (canonical_source_root). The held or synced folder itself keeps add-source's `already configured` route (C3433).
 # It fails open: no tool, no config, a name the installed build lacks, a timeout or a config it cannot load, or
-# rows that do not line up with the folders given, and every folder goes on as before.
+# rows that do not line up with the folders given, and every folder goes on as before; a dry run runs no
+# interpreter, so it skips the check too.
 source_local_marks() {
 	local py tmp rows row f pm n i=0
 	local -a got=()
-	[ "${#FOLDERS[@]}" -gt 0 ] && [ -f "$CONFIG" ] || return 0
+	[ "$DRY_RUN" -eq 0 ] && [ "${#FOLDERS[@]}" -gt 0 ] && [ -f "$CONFIG" ] || return 0
 	py="$(tool_python)"
 	[ -n "$py" ] || return 0
 	tmp="$(tmp_make)" || return 0
@@ -15617,14 +15618,16 @@ else
 		BLOCKED_STEPS="" BLOCKED_HEAD=""
 		if LC_ALL=C grep -qF ' · commit none (blocked by the land gate)' "$SYNC_OUT" 2>/dev/null; then
 			BLOCKED_STEPS="$(LC_ALL=C sed -n "s/^NEXT: the land gate blocked this sync's commit (//p" "$SYNC_OUT" 2>/dev/null | LC_ALL=C head -n 1)" || BLOCKED_STEPS=""
-			case "$BLOCKED_STEPS" in *"): "*) BLOCKED_HEAD="${BLOCKED_STEPS%%"): "*}" BLOCKED_STEPS="${BLOCKED_STEPS#*"): "}" ;; *) BLOCKED_STEPS="" ;; esac
+			case "$BLOCKED_STEPS" in *"): "*) BLOCKED_HEAD="(${BLOCKED_STEPS%%"): "*})" BLOCKED_STEPS="${BLOCKED_STEPS#*"): "}" ;; *) BLOCKED_STEPS="" ;; esac
 		fi
 		if [ -n "$BLOCKED_STEPS" ]; then
 			case "$BLOCKED_STEPS" in
 			*"; then run \`"*" sync\`")
-				NEXT_MSG="fix what the first sync printed above ($(rc_meaning "$SYNC_RC")): the land gate blocked its commit ($BLOCKED_HEAD): ${BLOCKED_STEPS%"; then run \`"*}; then re-run: $SELF$RERUN_ARGS"
+				NEXT_MSG="fix what the first sync printed above ($(rc_meaning "$SYNC_RC")): the land gate blocked its commit $BLOCKED_HEAD: ${BLOCKED_STEPS%"; then run \`"*}; then re-run: $SELF$RERUN_ARGS"
 				;;
-			*) NEXT_MSG="fix what the first sync printed above ($(rc_meaning "$SYNC_RC")): the land gate blocked its commit ($BLOCKED_HEAD): $BLOCKED_STEPS" ;;
+			*)
+				NEXT_MSG="fix what the first sync printed above ($(rc_meaning "$SYNC_RC")): the land gate blocked its commit $BLOCKED_HEAD: $BLOCKED_STEPS"
+				;;
 			esac
 		else
 			NEXT_MSG="fix what the first sync printed above ($(rc_meaning "$SYNC_RC")), then re-run: $SELF$RERUN_ARGS"
