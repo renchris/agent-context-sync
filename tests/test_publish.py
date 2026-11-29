@@ -2262,7 +2262,8 @@ def test_state_md_next_is_the_blocking_finding_that_held_the_commit(env: Env) ->
     env.pub.write_state(dataclasses.replace(report(findings=(failed,)), cycle_failed=True), [status("src")])
     assert _state_next_block(env.text("_sync/STATE.md"))[0] == (
         "NEXT: this sync failed before its commit landed (the BLOCKING CYCLE line under ## Lint findings): "
-        "cycle failed: database is locked; once that is fixed, run `~/.local/bin/agentsync sync`"
+        "cycle failed: database is locked; fixing it is the person's, not a step for the agent; once that is "
+        "fixed, run `~/.local/bin/agentsync sync`"
     )
 
 

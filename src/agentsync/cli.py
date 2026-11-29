@@ -11,7 +11,8 @@ Every subcommand accepts ``--config PATH`` (default ~/agent-context/sources.toml
 ``sync`` without ``--mode`` ends with the loop's ``NEXT:`` line and any ``WAITING ON YOU:`` lines
 (:mod:`agentsync.loop`); ``status``, the single read-only check, starts with them (KISS K08a; ``doctor``
 and ``policy show`` are hidden aliases of it). ``AGENTSYNC_NO_NEXT_HINT=1`` (scripts/install.sh sets it) drops
-them from both.
+them from both; a sync the land gate held then prints its step alone on one ``held step: `` line
+(``loop.HELD_STEP_PREFIX``) for install.sh to read (B13 round 50 C3824 with C3911, ruling 249).
 ``AGENTSYNC_CONFIG`` is the one public environment variable ``--help`` documents.
 ``AGENTSYNC_REPORT_TIME_LIMIT`` is the install.sh-and-report interface variable the README prompt has the
 person set (B13 round 37 C1263).
@@ -1886,7 +1887,8 @@ def _cmd_add_source(args: argparse.Namespace) -> int:
 
 def _cmd_sync(args: argparse.Namespace) -> int:
     """One cycle; without ``--mode`` (an agent's or a person's run, never a LaunchAgent's) the report ends
-    with the loop's NEXT and WAITING ON YOU lines, unless :data:`NO_NEXT_HINT_ENV` is 1 (KISS K01)."""
+    with the loop's NEXT and WAITING ON YOU lines, unless :data:`NO_NEXT_HINT_ENV` is 1 (KISS K01), when a
+    sync the land gate held ends with its step alone under ``loop.HELD_STEP_PREFIX`` (ruling 249)."""
     config = _config(args)
     # round 28's hold record out of heartbeat.json first, before any guard or the manifest's open: a lost
     # manifest's sync still carries it, and its fix moves heartbeat.json aside (B13 round 30 C351; ruling 34)
@@ -1928,6 +1930,18 @@ def _cmd_sync(args: argparse.Namespace) -> int:
     elif hints and not clio.json_mode():
         for line in loop.next_lines(config, fixes=_unavailable_steps(config, report)):
             _out(line)
+    elif (
+        mode is None
+        and not clio.json_mode()
+        and held is not None
+        and report.land_gate_blocked
+        and not report.commit_sha
+    ):
+        # the hint is off (install.sh): the land gate's step alone, on a line of its own that install.sh's
+        # step 2 reads into its NEXT and keeps off the screen; no WAITING ON YOU or note line, hints left off
+        # (so no refused-heartbeat NEXT), and a cycle failure stays silent as rulings 222 and 223 keep it (B13
+        # round 50 C3824 with C3911, ruling 249)
+        _out(loop.HELD_STEP_PREFIX + held)
     _sync_document(config, report)
     return report.exit_code
 

@@ -123,6 +123,14 @@ installer's own NEXT: is the only instruction in its output; ``ops.doctor`` word
 NEXT_PREFIX = "NEXT: "
 WAIT_PREFIX = "WAITING ON YOU: "
 NOTE_PREFIX = "note: "
+HELD_STEP_PREFIX = "held step: "
+"""The one line a sync prints under ``AGENTSYNC_NO_NEXT_HINT=1`` (install.sh's first sync) when the land gate
+held its commit: the held step alone, for install.sh's step 2 to read into its own NEXT and keep off the
+screen, so the screen keeps one NEXT; none of the prefixes the setup prompt hands out (B13 round 50 C3824
+with C3911, ruling 249: the step rode a NEXT line that env suppresses, so step 2 never named the gate)."""
+CYCLE_OWNER_CLAUSE = "fixing it is the person's, not a step for the agent"
+"""Who fixes a failed cycle's error, said in :func:`failed_cycle_step` as install.sh's step 2 says it after a
+``BLOCKING CYCLE`` line (B13 round 50 C3907, ruling 249)."""
 BIN = skill.AGENTSYNC_BIN
 INSTALL_SH = skill.INSTALL_SH
 """Where the README's setup prompt clones the checkout; ``--list-folders`` lists the candidate folders."""
@@ -339,7 +347,10 @@ def _failed_cycle_words(message: str, *, where: str, landed: str | None, whose: 
         if landed is None
         else f"{whose}'s commit {landed[:12]} landed, then the sync failed"
     )
-    return f"{what} (the BLOCKING CYCLE line {where}): {message}; once that is fixed, run `{BIN} sync`"
+    return (
+        f"{what} (the BLOCKING CYCLE line {where}): {message}; {CYCLE_OWNER_CLAUSE}; once that is fixed, "
+        f"run `{BIN} sync`"
+    )
 
 
 def last_failed_cycle_step(config: Config, failure: CycleFailure) -> str:

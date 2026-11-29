@@ -596,7 +596,8 @@ def test_a_sync_that_fails_after_the_land_gate_passed_never_says_the_gate_blocke
     # loop's (which read as if the sync had landed)
     step = (
         "this sync failed before its commit landed (the BLOCKING CYCLE line above): cycle failed: git commit "
-        "failed (128): fatal: database is locked; once that is fixed, run `~/.local/bin/agentsync sync`"
+        "failed (128): fatal: database is locked; fixing it is the person's, not a step for the agent; once "
+        "that is fixed, run `~/.local/bin/agentsync sync`"
     )
     assert [x for x in out.splitlines() if x.startswith(loop.NEXT_PREFIX)] == [loop.NEXT_PREFIX + step]
     state = (initialised.docs_repo / "_sync" / "STATE.md").read_text(encoding="utf-8")
@@ -674,7 +675,7 @@ def test_a_commit_that_landed_before_the_cycle_failed_is_named_with_its_own_step
     assert f"BLOCKING CYCLE -: {why}" in out, out
     want = (
         f"this sync's commit {head[:12]} landed, then the sync failed (the BLOCKING CYCLE line above): "
-        f"{why}; once that is fixed, run `~/.local/bin/agentsync sync`"
+        f"{why}; {loop.CYCLE_OWNER_CLAUSE}; once that is fixed, run `~/.local/bin/agentsync sync`"
     )
     assert [x for x in out.splitlines() if x.startswith(loop.NEXT_PREFIX)] == [loop.NEXT_PREFIX + want]
     state = (repo / "_sync" / "STATE.md").read_text(encoding="utf-8").splitlines()
@@ -810,9 +811,10 @@ def test_every_output_names_one_cause_for_each_way_a_sync_ends_c3671(
         "blocked": "the land gate blocked this sync's commit (1 blocking finding, the BLOCKING lines "
         "above): ",
         "failed": f"this sync failed before its commit landed (the BLOCKING CYCLE line above): {_LOCKED}; "
-        f"once that is fixed, {_SYNC}",
+        f"{loop.CYCLE_OWNER_CLAUSE}; once that is fixed, {_SYNC}",
         "landed": f"this sync's commit {head} landed, then the sync failed (the BLOCKING CYCLE line above): "
-        f"cycle failed: git tag failed (128): {tagged}; once that is fixed, {_SYNC}",
+        f"cycle failed: git tag failed (128): {tagged}; {loop.CYCLE_OWNER_CLAUSE}; once that is fixed, "
+        f"{_SYNC}",
     }.get(end)
     assert rc == (cli.EXIT_OK if held is None else cli.EXIT_FAILED), out
     run_line = next(x for x in out if x.startswith("run "))
@@ -848,7 +850,7 @@ def test_every_output_names_one_cause_for_each_way_a_sync_ends_c3671(
             + " " * (_name_width(lines) - 14)
             + f" — run {run[1]} failed before its commit landed; no sync has ended without failing since"
             + f" (fix: the last sync failed before its commit landed (the BLOCKING CYCLE line under ## Lint "
-            f"findings in {shown}): {_LOCKED}; once that is fixed, {_SYNC})"
+            f"findings in {shown}): {_LOCKED}; {loop.CYCLE_OWNER_CLAUSE}; once that is fixed, {_SYNC})"
         ), row
     else:
         assert row == (
@@ -1123,6 +1125,63 @@ def test_a_blocked_run_names_every_page_and_command_in_every_output_c3713(
         subprocess.run(s["argv"], check=True)
     assert cli.main(["sync", "--config", cfg]) == cli.EXIT_OK
     assert re.search(r" · commit [0-9a-f]{12} · ", capsys.readouterr().out)
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root opens a mode-000 file")
+def test_under_install_sh_a_held_sync_prints_its_step_alone_on_a_held_step_line_c3824(
+    initialised: Config, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """B13 round 50 C3824 with C3911, ruling 249: install.sh runs the first sync under
+    AGENTSYNC_NO_NEXT_HINT=1, which drops the NEXT line that carried the land gate's step, so step 2 never
+    named the gate. The real sync, under that env, prints the step alone on one ``held step: `` line (none of
+    the prefixes the prompt hands out), with no NEXT, WAITING ON YOU or note line; with the hint on it prints
+    no such line, and a cycle failure under the env stays silent."""
+    cfg = str(initialised.config_path)
+    assert cli.main(["sync", "--once", "--config", cfg]) == cli.EXIT_OK
+    repo = initialised.docs_repo
+    locked, edited = _pages(initialised)[:2]
+    locked.write_text(locked.read_text(encoding="utf-8") + "\n", encoding="utf-8")  # dirty, so it is linted
+    edited.write_text(edited.read_text(encoding="utf-8") + "hand edit\n", encoding="utf-8")
+    locked.chmod(0)
+    capsys.readouterr()
+    monkeypatch.setenv(cli.NO_NEXT_HINT_ENV, "1")
+    try:
+        assert cli.main(["sync", "--config", cfg]) == cli.EXIT_FAILED
+        out = capsys.readouterr().out.splitlines()
+        monkeypatch.delenv(cli.NO_NEXT_HINT_ENV)
+        assert cli.main(["sync", "--config", cfg]) == cli.EXIT_FAILED
+        hinted = capsys.readouterr().out.splitlines()
+    finally:
+        locked.chmod(0o600)
+    rel = edited.relative_to(repo).as_posix()
+    chmod = f"chmod 600 {doctor._shell_path(locked)}"
+    checkout = (
+        f"(umask 077 && git --literal-pathspecs -C {doctor._shell_path(repo)} checkout HEAD -- '{rel}')"
+    )
+    step = (
+        "the land gate blocked this sync's commit (2 blocking findings, the BLOCKING lines above): "
+        f"restore the read bit of 1 page with `{chmod}` (the person's or the agent's step; the content is "
+        f"untouched); put back 1 hand-edited page with `{checkout}` (the agent's step: it puts back "
+        "agentsync's own page and discards only the hand edit); then run `~/.local/bin/agentsync sync`"
+    )
+    assert loop.HELD_STEP_PREFIX == "held step: "
+    assert [x for x in out if x.startswith(loop.HELD_STEP_PREFIX)] == [loop.HELD_STEP_PREFIX + step], out
+    prefixes = (loop.NEXT_PREFIX, loop.WAIT_PREFIX, loop.NOTE_PREFIX, "[warn]")
+    assert not [x for x in out if x.startswith(prefixes)], out
+    assert sum(x.startswith("  BLOCKING FRONTMATTER ") for x in out) == 2, out
+    assert not [x for x in hinted if x.startswith(loop.HELD_STEP_PREFIX)], hinted
+    assert [x for x in hinted if x.startswith(loop.NEXT_PREFIX)] == [loop.NEXT_PREFIX + step], hinted
+    subprocess.run(["/bin/sh", "-c", checkout], check=True)
+
+    def refuse(*_a: object, **_k: object) -> None:
+        raise OSError("the commit could not be made")
+
+    monkeypatch.setenv(cli.NO_NEXT_HINT_ENV, "1")
+    monkeypatch.setattr(cycle_mod.gitops, "commit_cycle", refuse)
+    assert cli.main(["sync", "--config", cfg]) != cli.EXIT_OK
+    failed = capsys.readouterr().out.splitlines()
+    assert any("commit none (the cycle failed)" in x for x in failed), failed
+    assert not [x for x in failed if x.startswith((loop.HELD_STEP_PREFIX, *prefixes))], failed
 
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="root opens a mode-000 file")

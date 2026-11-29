@@ -48289,6 +48289,10 @@ Amended 2026-11-28, §16.303 C3643: the kept finding is the first blocking one i
 (Cycle._ordered_findings), the one the sync's NEXT names, and it keeps its command (C3612).
 Amended 2026-11-28, §16.303 C3640: a later run that raised before its gate leaves the block, and STATE.md shows its
 lines under ## Land gate block (run <N>), where status's fix then points.
+Amended 2026-11-29, §16.308 C3907: `loop.failed_cycle_step` adds the owner clause (`loop.CYCLE_OWNER_CLAUSE`) before
+its tail, ``...: <message>; fixing it is the person's, not a step for the agent; once that is fixed, run
+`~/.local/bin/agentsync sync` ``, in the text NEXT, STATE.md's Next, `sync --json`'s next and status's
+`last_run.cycle` fix alike.
 
 **The commit that lands blocked runs' pages counts them and names those runs** (C3228; ruling 212). A run the land
 gate blocks keeps its `run_changes` rows (only a landed commit's `clear_run_changes` deletes them) and its
@@ -49482,6 +49486,10 @@ step, otherwise the loop's. Tests: the C3227 test above (screen and STATE.md),
 `test_state_md_next_is_the_blocking_finding_that_held_the_commit` and the C3447 JSON test.
 Amended 2026-11-28, §16.303 C3642: a failure after the commit landed takes this step's landed form, `this sync's
 commit <sha12> landed, then the sync failed (...)`, never the loop's.
+Amended 2026-11-29, §16.308 C3907: `loop.failed_cycle_step` adds the owner clause (`loop.CYCLE_OWNER_CLAUSE`) before
+its tail, ``...: <message>; fixing it is the person's, not a step for the agent; once that is fixed, run
+`~/.local/bin/agentsync sync` ``, in the text NEXT, STATE.md's Next, `sync --json`'s next and status's
+`last_run.cycle` fix alike.
 
 **A held sync gives one NEXT** (C3446; ruling 223; amends §16.292 C3227). STATE.md took the gate step as rule 1's fix,
 behind the skill and sign-in rules, so a blocked sync gave three NEXTs. `loop.held_lines` puts `held_step`'s step
@@ -51774,6 +51782,10 @@ block aside), `run.commit` the sha, and `_run_doc` keeps the findings. The runs 
 `test_cli.py::test_a_commit_that_landed_before_the_cycle_failed_is_named_with_its_own_step_c3614` (tag_published
 and head_tree_sha raising GitError after a real commit) and
 `test_cli_json.py::test_a_sync_whose_cycle_failed_after_its_commit_landed_is_failed_with_the_commit_c3614`.
+Amended 2026-11-29, §16.308 C3907: `loop.failed_cycle_step` adds the owner clause (`loop.CYCLE_OWNER_CLAUSE`) before
+its tail, ``...: <message>; fixing it is the person's, not a step for the agent; once that is fixed, run
+`~/.local/bin/agentsync sync` ``, in the text NEXT, STATE.md's Next, `sync --json`'s next and status's
+`last_run.cycle` fix alike.
 
 **A git failure names git's own error, never its argv cut mid-way** (C3705; ruling 239). A commit refused by git
 (`.git/refs/heads` read-only) gave a CYCLE finding, NEXT and STATE.md Next of `cycle failed: git commit -q
@@ -51812,6 +51824,10 @@ status's NEXT and exit code and its `last_run.cycle` row),
 `::test_a_kept_cycle_failure_reads_back_only_a_run_and_a_message_c3671`, and the C3227 test (now: status exits 1
 with one `[FAIL] last_run.cycle` and the NEXT `the last_run.cycle check failed: do what the fix on its [FAIL] line
 below says`).
+Amended 2026-11-29, §16.308 C3907: `loop.failed_cycle_step` adds the owner clause (`loop.CYCLE_OWNER_CLAUSE`) before
+its tail, ``...: <message>; fixing it is the person's, not a step for the agent; once that is fixed, run
+`~/.local/bin/agentsync sync` ``, in the text NEXT, STATE.md's Next, `sync --json`'s next and status's
+`last_run.cycle` fix alike.
 
 **Status's kept-block fix names a later failure only for a run that ended failed, and an older row's command is
 rebuilt** (C3640 and C3612 review fixes; ruling 239). `doctor._check_last_run_land_gate` passed any newer runs row
@@ -52157,6 +52173,24 @@ under a second blocked run then moved out),
 `test_a_moved_out_new_page_with_no_cache_copy_is_left_for_the_next_sync_to_convert_c3912`,
 `test_a_reconcile_heals_a_new_page_a_zero_changes_commit_already_lost_c3912` and
 `test_a_moved_out_new_page_whose_source_was_deleted_is_not_brought_back_c3912`.
+
+**Under install.sh a held sync prints its step alone on a line of its own** (C3824 with C3911; ruling 249; makes worse
+True for a plain NEXT under the hint and for unsetting the hint). install.sh runs the first sync under
+`AGENTSYNC_NO_NEXT_HINT=1`, which dropped the NEXT line that carried the land gate's step, so step 2's read found
+nothing and v46's step 2 land-gate rule never fired in a real install. Under that env `cli._cmd_sync` prints a land
+gate hold's step on one line under `loop.HELD_STEP_PREFIX` (`held step: `, none of the prefixes the prompt hands out),
+the step alone with no WAITING ON YOU or note line, hints left off (so no refused-heartbeat NEXT), and a cycle failure
+stays silent as rulings 222 and 223 keep it; with the hint on nothing changes. install.sh's read of that line and its
+screen filter are lane RB's (§16.307). Test:
+`test_under_install_sh_a_held_sync_prints_its_step_alone_on_a_held_step_line_c3824` (the real sync, one mode-000 and
+one hand-edited page, under the env and without it, and a cycle failure under it).
+
+**A failed cycle's step says whose fix it is** (C3907; ruling 249; makes worse True for relaying the sync's NEXT;
+amends §16.292 C3227, §16.297 C3409, §16.303 C3642 and §16.303 C3671). `loop._failed_cycle_words` adds
+`loop.CYCLE_OWNER_CLAUSE`, `fixing it is the person's, not a step for the agent`, before its ``once that is fixed, run
+`~/.local/bin/agentsync sync` `` tail, so the step 3 sync's NEXT, STATE.md's Next and status's `last_run.cycle` fix
+agree with install.sh's step 2 after a BLOCKING CYCLE line (lane RB's half) rather than implying the agent's. Tests:
+the C3409, C3614 and C3671 pins in tests/test_cli.py and tests/test_publish.py, moved.
 
 ### 16.309 Round 50: the converters: every part of a message and every member of a package reaches the page and the cache key as it is, no control character in msg's compound fields, and pages from eml's 1.1.5 and 1.1.6 read again once (eml's emitter 1.1.7, teams' 1.0.5) (2026-11-29, wave B13 round 50 lane E)
 
