@@ -50395,6 +50395,7 @@ The pieces of the JSON document change no behaviour until a caller sets `JSON_RU
   readers keep working. Children inherit fd 8 and 9, so this is only for a run whose children are bounded.
 - `reason_for_list NOTE_WORD`, beside `rc_meaning`, maps the failed branches of `list_folders` to `denied`, `tcc_pending`,
   `not_signed_in` and `no_folders`. It reads the branch's note word, never the rc, and the hyphenated `note=` tokens stay.
+  Amended 2026-11-28, §16.302 C3684: and `unreadable`, a provider folder this account cannot read, its own exit 3.
 
 #### 16.300.14 U-B7: install.sh parser and validation
 
@@ -50540,6 +50541,7 @@ run is one line too, `{"status":"error","reason","message"}`, reason `usage` (ex
 `failed`. JSON is written by `json_str`, `json_step`, `json_error` and `list_rows_json` (one awk over the rows)
 under `LC_ALL=C`, with no jq and no python3; `json_end` writes it last in `on_exit`, to fd 9 or fd 8.
 Amended 2026-11-27, §16.296 C3544: the placeholder reads `--source-local '<folder>'`, single-quoted as step 2 gives it.
+Amended 2026-11-28, §16.302 C3684: a fifth reason, `unreadable`, for a provider folder this account cannot read.
 
 `--json` is read by a pre-scan before the option loop (`JSON_RUN`; a word after `--` is SOURCE), so a usage error
 the loop raises is the one JSON line too; its arm records nothing in `ORIG_ARGS`, so the `--list-folders` guard

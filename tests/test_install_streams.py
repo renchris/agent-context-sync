@@ -197,11 +197,12 @@ def test_json_str_escapes_controls_and_quotes() -> None:
 
 def test_the_registry_covers_every_list_exit() -> None:
     """Every failed exit of list_folders' last branch chain has one reason, read from the branch's note word
-    and never from the rc: list exit 3 is two different reasons, and rc_meaning's 3 is another thing again."""
+    and never from the rc: list exit 3 is three different reasons (B13 round 49 C3684 added `unreadable`), and
+    rc_meaning's 3 is another thing again."""
     body = _function("list_folders")
     chain = body[body.rindex('if [ -n "$denied" ]; then\n\t\trc=4') :]
     exits = re.findall(r'^\s*rc=(\d+)\n(?:.*\n)*?\s*step_end failed "\$rc" "([a-z-]+)', chain, re.M)
-    assert [rc for rc, _ in exits] == ["4", "4", "3", "3", "3"], exits
+    assert [rc for rc, _ in exits] == ["4", "4", "3", "3", "3", "3"], exits
     assert len(re.findall(r"^\s*rc=[1-9]", chain, re.M)) == len(exits), "an exit the scan did not read"
     assert not re.search(r'step_end failed "?[^"$]', chain), "a failed branch with no $rc"
 
@@ -217,5 +218,6 @@ def test_the_registry_covers_every_list_exit() -> None:
         "tcc-pending": "tcc_pending",
         "not-signed-in": "not_signed_in",
         "no-folders": "no_folders",
+        "unreadable": "unreadable",
     }
     assert got[len(branches) :] == ["", "", "", ""], "no reason for a success, and none from an rc"

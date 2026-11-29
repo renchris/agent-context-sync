@@ -196,8 +196,8 @@
 #                           paused or retired, and mark, only on a marked row, its first mark (escaped, kept or
 #                           twin); on exit 3 or 4 stdout is empty and stderr is one JSON line,
 #                           {"status":"action_required","reason","message","next","data":{"folders"}},
-#                           reason denied, tcc_pending, not_signed_in or
-#                           no_folders, and any other error is one JSON line there too. install.out and the setup
+#                           reason denied, tcc_pending, not_signed_in, no_folders or
+#                           unreadable, and any other error is one JSON line there too. install.out and the setup
 #                           log are as they are without it. With an install run, --report-only or --help it is a
 #                           usage error
 #   --log-start AGENT       the setup prompt's friction log (see "Friction log" below): start an attempt;

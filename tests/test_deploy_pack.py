@@ -10961,12 +10961,15 @@ _ROUND_49_RB_PARAGRAPH_AMENDS = (
         "**Status FAILs while the land gate's block of the last sync stands** (C3531 with C3457; ruling 223;",
         "§16.302 C3711",
     ),
+    ("16.300", "`reason_for_list NOTE_WORD`, beside `rc_meaning`, maps the failed branches", "§16.302 C3684"),
+    ("16.300", "`install.sh --list-folders --json` (D15 Option B) writes one document", "§16.302 C3684"),
 )
 """Round 49 lane RB's dated lines no one claim holds alone: C3694's under the `install.sh --list-folders`
 marks section, C3709's at §16.70's H24 outcome bullet (reversed for a failed last install run, ruling 241),
 C3626's at §16.295's C3499 cut-rows paragraph and §16.296's C3506 paragraph (ruling 235 makes `leaves it so
-too` true), C3676's after §16.296's C3474 words (ruling 234), C3713's at §16.291's C3227 paragraph, and
-C3711's at §16.297's C3531 paragraph (install.sh's step 5 no longer stops on that FAIL, ruling 238)."""
+too` true), C3676's after §16.296's C3474 words (ruling 234), C3713's at §16.291's C3227 paragraph,
+C3711's at §16.297's C3531 paragraph (install.sh's step 5 no longer stops on that FAIL, ruling 238), and
+C3684's at §16.300's reason_for_list bullet and its --json paragraph (the `unreadable` reason, ruling 237)."""
 _ROUND_45_RB_PARAGRAPH_AMENDS = (
     (
         "16.116",
