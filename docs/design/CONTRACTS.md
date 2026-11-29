@@ -52036,18 +52036,24 @@ bfae956e5), the later-failure opener (C3640, d68661fb8) and `last_run.cycle`'s d
 9bb348681). No code moves: status's order is the design setup_report and ruling 227 read. Test:
 `tests/test_deploy_pack.py::test_the_guides_loop_rule_reads_a_held_land_gate_as_status_does_c3422`, extended.
 
-**The guides and COMMON.md take the lanes' landed words** (rulings 239, 241, 242 and 243; C3653, C3636, C3666 with
-C3628, C3604 with C3688, C3722, C3638 with C3650, C3713, C3619; `README.md`, `docs/deploy/README.md`,
-`docs/deploy/setup-feedback.md`, `docs/lanes/COMMON.md`, §16.28). Only lane D writes the guides, each line once from a
-lane's final words, citing its landed sha. Both install guides give a first run behind a proxy install.sh's 50 minutes
-(lane E's 373a270bd; the prompt's 20-minute build clause stays true). setup-feedback.md scores the no-live route from
-the run's own record first (lane RA's b6cbb8a3c), gives the held reason only over a config read and listing held
-folders (the review of C3666), reads the completed none's Loop line in install.sh's `--source-local` form (d6328af84)
-with lane B's single-quoted placeholder (3bb310f12), and counts serves in its Repeat conversions row (73054ee92), as
-§16.28's `cache_served` cell now does by a dated line in lane RA's words. COMMON.md's rulings 223 and 229 take dated
-lines for rulings 239 (bfae956e5) and 242 (5bf1520f8). Tests:
+**The guides and COMMON.md take the lanes' landed words** (rulings 234, 235, 237, 238, 239, 241, 242 and 243; C3653,
+C3636, C3666 with C3628, C3604 with C3688, C3722, C3638 with C3650, C3713, C3619, C3664, C3684, C3676; `README.md`,
+`docs/deploy/README.md`, `docs/deploy/setup-feedback.md`, `docs/lanes/COMMON.md`, §16.28). Only lane D writes the
+guides, each line once from a lane's final words, citing its landed sha. Both install guides give a first run behind a
+proxy install.sh's 50 minutes (lane E's 373a270bd; the prompt's 20-minute build clause stays true). setup-feedback.md
+scores the no-live route from the run's own record first (lane RA's b6cbb8a3c), gives the held reason only over a config
+read and listing held folders (the review of C3666), reads the completed none's Loop line in install.sh's
+`--source-local` form (d6328af84) with lane B's single-quoted placeholder (3bb310f12), and counts serves in its Repeat
+conversions row (73054ee92), as §16.28's `cache_served` cell now does by a dated line in lane RA's words; the guide's
+land-gate sentence says install.sh's first sync runs past a land-gate or cycle FAIL (lane RB's 0dd6e065a, ruling 238).
+docs/deploy/README.md says a full path inside a held folder is refused like its marked row (a5725d296), and both install
+guides name the exit 3 of a provider folder this account cannot read (3a52becda). COMMON.md's rulings 219, 221, 223 and
+229 take dated lines for rulings 234 (c577f35e3; C3474 not built), 235 (a5725d296), 239 (bfae956e5) and 242 (5bf1520f8).
+Tests:
 `tests/test_deploy_pack.py::test_both_install_guides_give_a_first_run_behind_a_proxy_install_shs_50_minutes_c3653`,
 `::test_the_guide_takes_lane_ras_and_lane_bs_round_49_report_words_c3636_c3666_c3604_c3722_c3638`,
+`::test_the_install_guides_take_lane_rbs_round_49_words_c3664_c3684`,
+`::test_rulings_219_and_221_take_round_49s_dated_lines_c3676_c3664`,
 `::test_rulings_223_and_229_take_round_49s_dated_lines_c3713_c3619` and
 `::test_c3450s_words_reach_the_manifest_stub_and_the_run_record_c3660`.
 
