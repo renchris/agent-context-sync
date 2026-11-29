@@ -1528,6 +1528,45 @@ def test_the_install_guides_take_lane_rbs_round_49_words_c3664_c3684() -> None:
     ) in readme
 
 
+def test_rulings_219_and_221_take_round_49s_dated_lines_c3676_c3664() -> None:
+    """B13 round 49 (rulings 234 and 235, lane D's COMMON.md lines): ruling 219 said C2060 waits on class C
+    decision c0777e12a523, which the operator answered Allow, so it now waits only on settings migration 0100
+    (lane RB's c577f35e3, C3676; C3474 not built); ruling 221's held clause and kept phrases were false for a
+    bare path inside a held folder until lane RB's a5725d296 (C3664) refused it like its marked row. Each
+    ruling keeps its words and takes a dated line as its last line, held to the xfail reason and
+    install.sh."""
+    redaction = (ROOT / "tests" / "test_report_redaction.py").read_text(encoding="utf-8")
+    assert "awaits 0100 live (c0777e12a523 Allow 2026-11-28)" in redaction
+    script = " ".join((ROOT / "scripts/install.sh").read_text(encoding="utf-8").split())
+    assert 'source_local_refused "$(list_name "$f")" "this is a row step 1 marked $pm: ' in script
+    lanes = " ".join(_page("docs/lanes/COMMON.md").split())
+    for head, kept, line, after in (
+        (
+            "(219) ",
+            "an Allow's port keeps C3526's order.",
+            "(2026-11-28) Ruling 234 amends this one: decision c0777e12a523 was answered Allow at 00:46:12Z "
+            "on 2026-11-28, so C2060 waits only on the operator's settings step, claude-infrastructure "
+            "migration 0100 (backlog 86e78c37979b); lane RB reads the blocked list for that row before "
+            "every land, and while it is listed the strict xfail stays, its reason naming migration 0100 "
+            "(round 49 C3676, lane RB's c577f35e3; C3474 not built; CONTRACTS §16.302).",
+            "(220) ",
+        ),
+        (
+            "(221) ",
+            "the exit-0 clause order unchanged (C3441).",
+            "(2026-11-28) Ruling 235 amends this one: install.sh refuses a bare --source-local path inside "
+            "a held folder, inside a synced one or holding one with exactly its marked row's refusal and "
+            "words, exit 2, sources.toml unchanged (failing open, as ruling 235 says, where its check cannot "
+            "run), so the held clause, HELD_INSIDE_TAIL, "
+            "report_cuts.SOURCE_LOCAL_KEPT and CUT_SOURCE_LOCAL_KEPT are true as written and keep their "
+            "words (round 49 C3664 over C3683 and C3626, lane RB's a5725d296, CONTRACTS §16.302).",
+            "(222) ",
+        ),
+    ):
+        assert lanes.index(head) < lanes.index(kept) < lanes.index(line), head
+        assert lanes.index(line) + len(line) + 1 == lanes.index(after), head
+
+
 def test_rulings_223_and_229_take_round_49s_dated_lines_c3713_c3619() -> None:
     """B13 round 49 (rulings 239 and 242, lane D's COMMON.md lines): ruling 223 said the gate's step named the
     first blocking finding and ruling 229 moved eml once, to 1.1.5, with no re-read; lane B's bfae956e5

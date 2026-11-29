@@ -2888,6 +2888,10 @@ C3426, C3506) and C3526's alias order decode no listed name and are not that cha
 install.sh change another way, and a refused command is never re-run or reworded. The lead adds a dated line to the
 packet's receipt: its scope is every listed name holding a control, bidi or zero-width character or a blank at a part's
 edge, and an Allow's port keeps C3526's order.
+(2026-11-28) Ruling 234 amends this one: decision c0777e12a523 was answered Allow at 00:46:12Z on 2026-11-28, so C2060
+waits only on the operator's settings step, claude-infrastructure migration 0100 (backlog 86e78c37979b); lane RB reads
+the blocked list for that row before every land, and while it is listed the strict xfail stays, its reason naming
+migration 0100 (round 49 C3676, lane RB's c577f35e3; C3474 not built; CONTRACTS §16.302).
 (220) Step 1's list escapes only what a trim or the eye can drop, and every mark it prints says what step 2 does with
 that row (lane RB, with lane E's twin and lane D's v45; turn C3419, C3527, C3426, C3506 data integrity). escd, esc and
 arm_local._LIST_ESCAPED_RE escape a blank, ASCII as `\040` or not, only at a path part's start or end, every blank of
@@ -2910,6 +2914,11 @@ rows through ENVIRON, empty ones skipped, and skips one at a word boundary in qh
 setup_report._quoted_heads_cut by one test in both locales (C3434). The Loop line keeps a held folder's path whole and
 home-relative, cut only by the report's normal pass as the install.out excerpt is (C3504). list_folders adds $heldtail
 in its no-provider, empty, denied, asking and missing branches, the exit-0 clause order unchanged (C3441).
+(2026-11-28) Ruling 235 amends this one: install.sh refuses a bare --source-local path inside a held folder, inside a
+synced one or holding one with exactly its marked row's refusal and words, exit 2, sources.toml unchanged (failing open,
+as ruling 235 says, where its check cannot run), so the held clause, HELD_INSIDE_TAIL, report_cuts.SOURCE_LOCAL_KEPT and
+CUT_SOURCE_LOCAL_KEPT are true as written and keep their words (round 49 C3664 over C3683 and C3626, lane RB's
+a5725d296, CONTRACTS §16.302).
 (222) A sync that failed after the land gate passed reads as failed, never as blocked or landed, in every output and in
 the next commit (lanes B and RB; C3447 with C3416, C3409, C3444, C3455 with C3465). CycleReport gains cycle_failed, set
 where the CYCLE finding is appended, never inferred from a blocking finding (C3416); the run line reads `commit none
