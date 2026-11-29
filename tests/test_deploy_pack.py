@@ -6920,10 +6920,13 @@ def test_the_guides_loop_rule_reads_a_held_land_gate_as_status_does_c3422() -> N
     source = inspect.getsource(loop.next_step)
     skill, signin = "the agentsync-docs skill is missing or out of date:", "sign-in required for"
     assert source.index(skill) < source.index(signin) < source.index("if fixes:")
+    assert source.index("DOCS_NOT_A_FOLDER_STEP") < source.index("DOCS_PARENT_STEP") < source.index(skill)
     names = [name for name, _ in doctor._CHECKS]
     assert names[-3:] == ["last_run.cycle", "last_run.land_gate", "logs"], names
     assert (
-        "[FAIL] line says`, unless an earlier rule-1 step leads, as it does beside any FAIL: the skill's"
+        "[FAIL] line says`, unless an earlier rule-1 step leads, as it does beside any FAIL, among them the "
+        "docs repo's own steps (a docs path that is not a folder, a parent that cannot be made, a repo not "
+        "created yet), the skill's"
         f" `{skill} ...` (a missing or stale skill copy, except after a completed none or a setup run that"
         f" ended on no folder with none live), a Graph `{signin} ...`, the state_dir.manifest FAIL's step"
     ) in page
