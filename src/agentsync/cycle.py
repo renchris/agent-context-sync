@@ -5063,7 +5063,8 @@ class _Cycle:
                 continue
             page = _page_of(rel, lambda p: self.manifest.output_by_path(p) is not None or p in kept)
             (owned if page is not None else unowned).append(rel)
-        owned += [page for page in unheld if not gitops.covered(page, said)]
+        listed = set(owned)
+        owned += [page for page in unheld if page not in listed and not gitops.covered(page, said)]
         return owned, unowned
 
     def _unheld_missing_pages(self) -> list[str]:
@@ -5092,7 +5093,14 @@ class _Cycle:
             missing.add(path)
         if not missing:
             return []
-        return sorted(missing - _head_paths(self.repo, sorted(missing)))
+        # Batched (C3613's argv limit: a RECONCILE over thousands of missing pages), and an unreadable HEAD
+        # takes no page for one HEAD never held, so the HEAD restore runs as before (release candidate
+        # 2026-11-29).
+        try:
+            held = gitops.head_files(self.repo, sorted(missing))
+        except AgentSyncError:
+            return []
+        return sorted(missing - held)
 
     def _put_back_deleted_pages(self) -> None:
         """Put back, just before the land gate, every mirror page (or sidecar) deleted in the worktree that no

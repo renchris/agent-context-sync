@@ -1951,6 +1951,44 @@ def test_a_moved_out_new_page_whose_source_was_deleted_is_not_brought_back_c3912
     assert porcelain(repo) == ""
 
 
+@pytest.mark.parametrize("head", ["argv-limit", "unreadable"])
+def test_a_reconcile_over_hand_deleted_committed_pages_puts_every_one_back_rc1129(
+    sample_config: Config, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, head: str
+) -> None:
+    """Release candidate 2026-11-29 (the C3912 range's verification): a RECONCILE asked HEAD about every
+    missing page in one argv, so past the argv limit (about 6,000 pages) git's error read as "HEAD holds
+    none": no page was put back, two false "has no committed copy" WARNINGs each, and the commit refused. The
+    lookup is batched, and a HEAD that cannot be read takes no page for one HEAD never held: HEAD's copies
+    come back."""
+    repo = sample_config.docs_repo
+    assert run(sample_config).exit_code == 0
+    listed = git(repo, "ls-tree", "-r", "-z", "--name-only", "HEAD", "--", f"mirror/{SID}")
+    pages = [p for p in listed.split("\0") if p.endswith(".md")]
+    assert len(pages) >= 3, pages
+    for gone in pages:
+        (repo / gone).unlink()
+    real = cycle_mod.gitops.run_git
+
+    def limited(repo_: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
+        if args[:4] == ("ls-tree", "-r", "-z", "--name-only") and len(args) - args.index("--") - 1 > 1:
+            raise cycle_mod.GitError(list(args), 127, "[Errno 7] Argument list too long: 'git'")
+        return real(repo_, *args, check=check)
+
+    def unreadable(_repo: Path, _paths: list[str]) -> set[str]:
+        raise cycle_mod.GitError(["ls-tree"], 128, "fatal: unable to read tree")
+
+    if head == "argv-limit":
+        monkeypatch.setattr(cycle_mod.gitops, "_ARGV_SPEC_BYTES", 1)  # one pathspec a batch
+        monkeypatch.setattr(cycle_mod.gitops, "run_git", limited)
+    else:
+        monkeypatch.setattr(cycle_mod.gitops, "head_files", unreadable)
+    with caplog.at_level(logging.WARNING, logger="agentsync"):
+        report = run(sample_config, mode=CycleMode.RECONCILE)
+    assert not any("has no committed copy" in r.getMessage() for r in caplog.records)
+    assert all((repo / p).exists() for p in pages), [p for p in pages if not (repo / p).exists()]
+    assert report.exit_code == 0, report
+
+
 def _blocked_rewrite_then_deleted(sample_config: Config, local_source_dir: Path) -> tuple[str, bytes]:
     """Three runs, a blocked run rewriting ``sample.txt.md``, the hand edit undone, then the page deleted by
     hand: its path and HEAD's (older) bytes."""
