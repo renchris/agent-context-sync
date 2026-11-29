@@ -988,14 +988,18 @@ def test_a_quoted_name_cut_off_at_300_characters_is_cut_to_the_line_end_c3634() 
     """B13 round 49 C3634's review (ruling 232; privacy): cycle.py's ``_one_line`` cuts an error line at 300
     characters, so a long ``%r`` name lost its closing quote, the quoted-value rule passed it by, and the part
     before its first ``: `` printed in clear, indented and under install.sh's label alike. In an own line a
-    quote opened and never closed is cut through to the line's end; a line whose quotes all close is not."""
+    quote opened and never closed is cut through to the line's end; a line whose quotes all close is not.
+    Lane B's ``_one_line`` now keeps a leading quoted name whole (ruling 232), so the open quote is an older
+    installed build's line, built here as that build cut it; today's line is cut whole too."""
     rel = "Zephyr Kestrel: Board Papers/" + "/".join(["Quarterly Reviews FY26"] * 12) + "/minutes.docx"
-    error = cycle._one_line(
-        f"{rel!r}: MaterialiseError: /Users/contoso/{rel}: read failed: Permission denied"
-    )
-    assert error.endswith("…") and error.count("'") == 1, error
+    text = f"{rel!r}: MaterialiseError: /Users/contoso/{rel}: read failed: Permission denied"
+    older = " ".join(text.split())[:299] + "…"  # an older build's _one_line: a plain cut at 300 characters
+    assert older.count("'") == 1, older
+    today = cycle._one_line(text)
+    assert today.startswith(repr(rel)), today  # the name kept whole, its closing quote there
     for head in ("    error: ", "first sync: error: ", "sync: error: "):
-        assert setup_report._scrub_item_paths(head + error) == f"{head}'<path>", head
+        assert setup_report._scrub_item_paths(head + older) == f"{head}'<path>", head
+        assert setup_report._scrub_item_paths(head + today) == f"{head}'<path>'…", head
     fetch = cycle._one_line(f"fetch of {rel!r} failed: timed out")
     assert setup_report._scrub_item_paths(f"{LOG_HEAD}cycle: src-1: {fetch}") == (
         f"{LOG_HEAD}cycle: src-1: fetch of '<path>"
