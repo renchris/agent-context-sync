@@ -1439,6 +1439,58 @@ def test_both_install_guides_give_a_first_run_behind_a_proxy_install_shs_50_minu
         ) in page, rel
 
 
+def test_the_guide_takes_lane_ras_and_lane_bs_round_49_report_words_c3636_c3666_c3604_c3722_c3638() -> None:
+    """B13 round 49, lane RA's and lane B's words in setup-feedback.md (rulings 241 and 243, C3722): the guide
+    keyed the no-live route on today's sources.toml (C3636: the run's own record decides first), gave the held
+    reason for any --source-local run (C3666's review: only when today's config was read and lists held
+    folders), said status's completed-none step can differ from install.sh's form (C3604 with C3688: the Loop
+    line reads install.sh's), quoted add-source double-quoted (C3722), and said the cache line answers by the
+    bytes alone (C3638 with C3650: it counts serves). Each held to the report's or loop's own constant."""
+    from agentsync import loop, setup_report  # noqa: PLC0415
+
+    page = " ".join(_feedback_page().split())
+    assert "_loop_run(last, not_live=not_live)" in inspect.getsource(setup_report.compute_outcome)
+    assert "``next=no-folder``" in inspect.getsource(setup_report._loop_run)
+    assert (
+        "did not end 0 and complete with no live folder: the run's own record decides first (an end line"
+        " carrying `next=no-folder`, or a config step that logged `kept=0 added=0`, where one positive count"
+        " is a live folder), and today's sources.toml, holding no live folder but the inbox, only when that"
+        " record says neither, as the expected-turns line reads it"
+    ) in page
+    assert "while today's sources.toml holds no live folder but the inbox" not in page
+    assert "completed over a sources.toml holding no live folder but the inbox" not in page
+    assert (
+        f"`{setup_report.NO_LIVE_HELD_WHY}` (`setup_report.NO_LIVE_HELD_WHY`) for a run that named"
+        " `--source-local` folders when today's sources.toml was read and lists paused or retired folders"
+        " and each folder it named is one of them"
+    ) in page
+    assert "_every_named_held(last, held_paths)" in inspect.getsource(setup_report.compute_outcome)
+    assert "reads `setup_report.NO_FOLDER_CHOSEN_NEXT` in install.sh's `--source-local` form" in page
+    assert "can differ from the `--source-local` form" not in page
+    placeholder = f"`{loop.BIN} add-source '<folder>'`"
+    assert f"{placeholder} (the full path in single quotes, each ' in it written as '\\'')" in (
+        loop.NO_FOLDER_CHOSEN_LOOP_NEXT
+    )
+    assert (
+        f"naming {placeholder}, the full path in single quotes, each `'` in it written as `'\\''`, and then"
+        " `sync`)"
+    ) in page
+    serves = setup_report.CACHE_SERVES_FROM.split(" (", 1)[0]
+    assert f"`<N> serves {serves} (...); <X> in the newest run (<id>), <Y> in the run before it`" in page
+    assert f"`{setup_report.CACHE_NO_SERVE_COUNT} in the newest run (<id>)`" in page
+    assert "(an earlier build's)" in setup_report.CACHE_ENTRIES_ESTIMATE
+    for clause, held in (
+        (
+            "a run still running, which keeps its serve count when it finishes",
+            setup_report.CACHE_ENTRIES_RUNNING,
+        ),
+        ("a run that stopped before it kept its serve count", setup_report.CACHE_ENTRIES_STOPPED),
+        ("since an uncached Office rejection also moves an entry", setup_report.CACHE_ENTRIES_RUNNING),
+    ):
+        assert clause in held and clause in page, clause
+    assert "answers for runs of an older build, by the bytes alone" not in page
+
+
 def test_rulings_223_and_229_take_round_49s_dated_lines_c3713_c3619() -> None:
     """B13 round 49 (rulings 239 and 242, lane D's COMMON.md lines): ruling 223 said the gate's step named the
     first blocking finding and ruling 229 moved eml once, to 1.1.5, with no re-read; lane B's bfae956e5
