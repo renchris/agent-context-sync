@@ -51435,6 +51435,13 @@ are (makes worse True for changing blocking_fails or the closing status). The no
 `tests/test_install_oneshot.py::test_step_5s_stopping_set_drops_exactly_what_blocks_install_exempts_c3611`,
 `::test_a_status_held_only_by_the_land_gate_runs_the_first_sync_c3641_c3662`.
 
+**The shell report names a friction log it cannot read as not read** (C3617's shell twin; ruling 240; lane RA's
+report half in §16.301). The shell report's friction section said `No friction log at <path>.` for a friction log
+at mode 000 and for a link to a file that is not there. Each now reads `Could not read the friction log at <path>:
+<why>`, the why in setup_report._unread_why's words with no path in it (`Permission denied`, `it is a link to a
+file that is not there`), as a folder and a FIFO already read `not a regular file (not read)`. Test:
+`tests/test_install_oneshot.py::test_the_shell_report_names_a_friction_log_it_cannot_read_not_read_c3617`.
+
 
 ### 16.303 Round 49: a mirror page put back from the copy the run owns, a blocked or failed run stored whole with every finding and its command, git's own error, the person's entries answered in one set of words, and a cache serve counted only across runs (2026-11-28, wave B13 round 49 lane B)
 

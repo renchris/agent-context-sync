@@ -7856,6 +7856,12 @@ fallback_body() {
 		say "Could not read the friction log at $(friction_file): \$AGENTSYNC_FRICTION_LOG $LOG_REFUSED_WHY"
 	elif [ -e "$(friction_file)" ] && [ ! -f "$(friction_file)" ]; then
 		say "Could not read the friction log at $(friction_file): $NOT_A_REGULAR_FILE"
+	elif [ -L "$(friction_file)" ] && [ ! -e "$(friction_file)" ]; then
+		# B13 round 49 ruling 240 (C3617's shell twin): a link to nothing, and a file this account cannot read,
+		# are not "no friction log"; the why in setup_report._unread_why's words, with no path in it
+		say "Could not read the friction log at $(friction_file): it is a link to a file that is not there"
+	elif [ -f "$(friction_file)" ] && [ ! -r "$(friction_file)" ]; then
+		say "Could not read the friction log at $(friction_file): Permission denied"
 	else
 		say "No friction log at $(friction_file)."
 	fi

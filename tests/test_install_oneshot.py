@@ -7749,6 +7749,50 @@ def test_the_shell_report_reads_no_refused_log_and_names_each_one_not_read_c3635
     assert {f: f.stat().st_mode & 0o777 for f in (log, friction)} == {log: 0o644, friction: 0o644}
 
 
+@pytest.mark.parametrize(
+    ("kind", "why"),
+    [
+        ("mode 000", "Permission denied"),
+        ("a dangling link", "it is a link to a file that is not there"),
+        ("a folder", "not a regular file (not read)"),
+        ("a FIFO", "not a regular file (not read)"),
+    ],
+)
+def test_the_shell_report_names_a_friction_log_it_cannot_read_not_read_c3617(
+    env: dict[str, str], tmp_path: Path, kind: str, why: str
+) -> None:
+    """B13 round 49 ruling 240 (C3617's shell twin; lane RA's report half names the same logs not read in
+    setup_report._unread_why's words): the shell report's friction section said `No friction log at` for a
+    friction log at mode 000 and for a link to a file that is not there. Each is `Could not read the friction
+    log at <path>: <why>`, the why with no path in it, as a folder and a FIFO already were (C3700)."""
+    if kind == "mode 000" and os.geteuid() == 0:
+        pytest.skip("root reads a mode 000 file")
+    path = tmp_path / "logs" / "friction.md"
+    path.parent.mkdir()
+    if kind == "mode 000":
+        path.write_text(
+            "Attempt: 2026-11-28T00:00:00Z\nPrompt: v45\nAgent: Contoso Agent\n", encoding="utf-8"
+        )
+        path.chmod(0)
+    elif kind == "a dangling link":
+        path.symlink_to(tmp_path / "logs" / "gone.md")
+    elif kind == "a folder":
+        path.mkdir()
+    else:
+        os.mkfifo(path)
+    try:
+        cp = install_sh({**env, "AGENTSYNC_FRICTION_LOG": str(path)}, "--report-only", timeout=60)
+    finally:
+        if kind == "mode 000":
+            path.chmod(0o600)
+    assert cp.returncode == 0 and "shell fallback" in cp.stdout, cp.stdout + cp.stderr
+    text = report_path(env).read_text(encoding="utf-8")
+    section = text.split("\n## Agent friction log\n", 1)[1].split("\n## ", 1)[0]
+    [said] = [ln for ln in section.splitlines() if ln.strip()]
+    assert said.startswith("Could not read the friction log at ") and said.endswith(f": {why}"), said
+    assert "No friction log at" not in text, section
+
+
 @pytest.mark.parametrize("case", ["setup-log", "install-out", "run", "log-start", "log", "dev-null"])
 def test_no_writer_or_reader_of_a_log_waits_on_a_fifo_c3700_c3610_c3667(
     env: dict[str, str], tmp_path: Path, case: str
