@@ -6698,6 +6698,16 @@ def test_the_guides_loop_rule_reads_a_held_land_gate_as_status_does_c3422() -> N
     assert cycle in inspect.getsource(doctor.cycle_failed_detail)
     assert f"its detail `run <N> {cycle}`" in page
     assert f"its [ok] line `{doctor.CYCLE_CLEAR}` (B13 round 49 C3671, lane B's 9bb348681" in page
+    # ruling 238 (lane RB's 0dd6e065a): install.sh's step 5 drops both FAILs from its stopping set
+    script = (ROOT / "scripts/install.sh").read_text(encoding="utf-8")
+    assert "last_run\\.(land_gate|cycle)" in script
+    assert 'step_end "done" "$DOCTOR_RC" land-gate-held' in script
+    assert (
+        "Neither FAIL stops install.sh's first sync: its step 5 counts `last_run.land_gate` and"
+        " `last_run.cycle` as no stopping FAIL, so a status holding only those lines logs `land-gate-held`"
+        " and runs the first sync, and the re-run their fixes name syncs (B13 round 49 ruling 238, lane RB's"
+        " 0dd6e065a)."
+    ) in page
 
 
 def test_the_guide_reads_ruling_227s_routes_as_the_report_does_c3423_c3424_c3498() -> None:
