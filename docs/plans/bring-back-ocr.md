@@ -5471,6 +5471,26 @@ candidate, rehearses the upgrade from `4a42af9`, blocks only on a sync blocker, 
 the paste. Why: B13's real defects per round rose rather than fell, and nothing built since 2026-10-10 has reached the
 field Mac (`~/.cache/postmortem-2026-11-29/`).
 
+### Release candidate staged (2026-11-29 to 30)
+
+The release session pinned **`10f84fc32`** (prompt v46, unchanged) as the one candidate for the corporate Mac, and staged
+the paste in `docs/research/release-candidate-2026-11-29.md`. That note holds the block, what to check after, the
+rehearsals and the held list. It waited for quiet: lane B's land 1 and the lead's ruling commit `27222ff38`. One
+verification pass over lane B's range, then rehearsals A–F of the upgrade from `4a42af9`, found three blocker-class
+defects. Each was fixed minimally, gated and landed with CI read back:
+- `dc0d1364e`: a RECONCILE over about 6,000 or more hand-deleted pages put none back.
+- `9569d5648`: the `held step:` and `BLOCKING` lines named pages in the Installer section.
+- `10f84fc32`: doctor's `last_run.land_gate` row named page files in the report. This one predates lane B.
+
+On `10f84fc32`, all six rehearsals pass with no disclosure or data loss. The F1 checks pass too: every suite with its
+switches on, 520 folders under `/bin/bash` 3.2, and the diff pass. The perf budget misses at 100k files, which is the
+machine's load, not a regression. Held, not built: round 50's other 97 findings, including C3824/C3911's install.sh
+half, which lane B left unbuilt (its CLI half landed). Also held: N1, a file name holding `deltatoken=` or
+`skiptoken=` blocks commits; it is in the field build since 2026-09-29 and not something a person names a document.
+The operator's one act is the paste, filed as a needs-human step. After it, record the field result here and put a
+small curation batch in front of the operator. From then on, build only from a real field report, or for privacy or
+data loss (post-mortem recommendation 1).
+
 ## Outlook and the stop rule for prompt versions (2026-10-09; operator ruled 2026-10-10: build everything, see B13)
 
 The operator, 2026-10-09: "we will do the prompt back and forth as many times as we need, but hoping that it can be
