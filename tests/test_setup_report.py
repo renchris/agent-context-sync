@@ -7948,6 +7948,37 @@ def test_a_held_syncs_step_and_finding_lines_name_no_page_in_the_installer_secti
     assert "run 2 · reconcile · commit none (blocked by the land gate)\n" in inst, inst
 
 
+def test_the_land_gates_steps_name_no_page_in_the_doctor_row_or_any_section_rc1129(
+    fake_mac: dict[str, Path], tmp_path: Path
+) -> None:
+    """Release candidate 2026-11-29 (rehearsal B): after the land gate held a sync, doctor's
+    ``last_run.land_gate`` [FAIL] row gives the gate's step, whose commands name each page
+    (``chmod 600 ~/'…/<page>'``); the redaction cut the folders only, so the page names, made from the
+    person's file names, showed in clear in the Doctor section and the Installer tail. Every land-gate step
+    the report shows keeps its head and cuts its steps."""
+    page = "mirror/src-x/Kestrel Ledger/alpha-budget-summary.pdf.md"
+    step = (
+        "the land gate blocked the last sync's commit (2 blocking findings, the BLOCKING lines under ## Lint "
+        "findings in ~/agent-context/docs/_sync/STATE.md): restore the read bit of 1 page with "
+        f"`chmod 600 ~/'agent-context/docs/{page}'`; then run `~/.local/bin/agentsync sync`"
+    )
+    row = (
+        "[FAIL] last_run.land_gate — run 7's commit was blocked by the land gate (2 blocking findings); no "
+        f"sync has passed the gate since (fix: {step})"
+    )
+    (fake_mac["setup"] / "install.out").write_text(_RUN_HEAD + row + "\n", encoding="utf-8")
+    hooks = setup_report.ReportHooks(doctor=lambda config: ["[ok  ] python — fine", row])
+    text, _red = setup_report.build_report(fake_mac["config"], hooks=hooks)
+    for name in ("alpha-budget", "budget-summary", "Kestrel"):
+        assert name not in text, [ln for ln in text.splitlines() if name in ln]
+    cut = (
+        "the land gate blocked the last sync's commit (2 blocking findings, the BLOCKING lines under ## Lint "
+        "findings in ~/agent-context/docs/_sync/STATE.md): <steps cut: they name pages>"
+    )
+    assert cut in section(text, "Doctor"), section(text, "Doctor")
+    assert cut in section(text, "Installer"), section(text, "Installer")
+
+
 def test_a_labelled_sync_error_line_keeps_its_type_and_reason_c3704(
     fake_mac: dict[str, Path], tmp_path: Path
 ) -> None:

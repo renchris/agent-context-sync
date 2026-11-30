@@ -14124,6 +14124,15 @@ def _own_line(line: str) -> bool:
     return _PY_LOG_RE.search(line) is not None or _SYNC_OUT_RE.match(line) is not None
 
 
+_LAND_GATE_STEPS_RE = re.compile(
+    r"(the land gate blocked [^\n]*?\(\d+ blocking findings?, the BLOCKING lines [^\n]*?\)): \S[^\n]*"
+)
+"""The land gate's step (``the land gate blocked <whose> commit (<n> blocking findings, the BLOCKING lines
+<where>): <steps>``), on any line the report shows: the steps name each page in its commands
+(``chmod 600 ~/'…/<page>'``), and the folders were all the redaction cut (rehearsal B, release candidate
+2026-11-29: the doctor's ``last_run.land_gate`` row)."""
+_LAND_GATE_STEPS_CUT = r"\1: <steps cut: they name pages>"
+
 HELD_STEP_PREFIX = "held step: "
 """``loop.HELD_STEP_PREFIX``, the line a held sync prints its step on under install.sh (a test keeps the two
 equal; the report never imports the loop)."""
@@ -21974,6 +21983,7 @@ def _build_report(
     lines = [REPORT_TITLE]
     for title in SECTION_TITLES[:-1]:
         lines += bodies[title]
+    lines = [_LAND_GATE_STEPS_RE.sub(_LAND_GATE_STEPS_CUT, ln) for ln in lines]
     main = _redact_lines(red, lines, [a.said("Agent") for a in (r.friction.attempts if r.friction else ())])
     red.recount(main)
     if red.private_only:  # final only after recount (B13 round 27 P104)
