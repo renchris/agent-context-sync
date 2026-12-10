@@ -11079,6 +11079,59 @@ def test_write_fallback_report_refuses_on_either_failed_reader_c2037(tmp_path: P
     assert (tmp_path / "legend-ran").exists() == (failed == "legend")
 
 
+def test_the_shell_reports_doctor_section_cuts_the_land_gates_steps_as_the_python_report_does(
+    tmp_path: Path,
+) -> None:
+    """Exhaust-improvements 2026-12-10: 10f84fc32 cut the land gate's steps, whose commands name each
+    page (``chmod 600 ~/'.../<page>'``), from the agentsync report only; the shell fallback's Doctor section
+    printed status's ``last_run.land_gate`` row whole. land_gate_steps_cut, run under /bin/bash on lines from
+    the real writer and on edge cases (a docs folder holding a parenthesis, a ``): `` with a blank after it,
+    lines that are not a step), gives exactly setup_report._LAND_GATE_STEPS_RE's output, and the Doctor
+    section reads the doctor log through it."""
+    from agentsync import loop  # noqa: PLC0415
+    from agentsync.model import LintFinding  # noqa: PLC0415
+
+    page = "mirror/src-x/Kestrel Ledger/alpha-budget-summary.pdf.md"
+    unreadable = LintFinding("UNREADABLE", page, "restore the read bit", command=f"chmod 600 ~/'{page}'")
+    edited = LintFinding(
+        "HAND_EDIT", "mirror/src-x/Wombat (1)/notes.md", "put it back", command="git checkout"
+    )
+    steps = [
+        loop.land_gate_step([unreadable]),
+        loop.land_gate_step([unreadable, edited], where=loop.LINT_FINDINGS_BELOW, whose="the last sync's"),
+        loop.land_gate_step([unreadable], where="under ## Lint findings in ~/Docs (work)/_sync/STATE.md"),
+    ]
+    assert all(steps)
+    lines = [
+        *(f"held step: {s}" for s in steps),
+        *(f"[FAIL] last_run.land_gate — run 7's commit was blocked (fix: {s})" for s in steps),
+        "the land gate blocked this sync's commit (1 blocking finding, the BLOCKING lines above):  x): "
+        "y/Kestrel",
+        "[ok  ] python — fine (3.11): nothing to do",
+        "Kestrel Ledger with no step",
+    ]
+    (tmp_path / "in.txt").write_text("\n".join(map(str, lines)) + "\n", encoding="utf-8")
+    cp = subprocess.run(
+        [
+            BASH32,
+            "-c",
+            f"{_install_function('land_gate_steps_cut')}\nland_gate_steps_cut <'{tmp_path}/in.txt'",
+        ],
+        capture_output=True,
+        text=True,
+        env={"PATH": "/usr/bin:/bin", "HOME": str(tmp_path)},
+        check=False,
+        timeout=60,
+    )
+    assert cp.returncode == 0, cp.stderr
+    want = [setup_report._LAND_GATE_STEPS_RE.sub(setup_report._LAND_GATE_STEPS_CUT, str(ln)) for ln in lines]
+    assert cp.stdout.splitlines() == want
+    for ln in cp.stdout.splitlines()[:6]:  # every step line keeps its head and names no page
+        assert ln.endswith(": <steps cut: they name pages>") and "budget" not in ln, ln
+    body = _install_function("fallback_body")
+    assert 'land_gate_steps_cut <"$DOCTOR_LOG"' in body and 'cat "$DOCTOR_LOG"' not in body
+
+
 def test_list_folders_prints_depth_2_and_3_folders_sorted(env: dict[str, str]) -> None:
     cs = _cloud(env)
     for d in (

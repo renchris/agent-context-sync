@@ -7808,6 +7808,29 @@ local_work_counts() {
 	fi
 	printf '%s|%s|%s\n' "$n" "$newest" "$b"
 }
+# The land gate's step names each page in its commands (chmod 600 ~/'.../<page>'): cut after its head, as
+# setup_report._LAND_GATE_STEPS_RE cuts it in the agentsync report. That cut (release candidate 2026-11-29,
+# 10f84fc32) missed this twin: the Doctor section printed status's last_run.land_gate row whole (exhaust
+# 2026-12-10). The head ends at the first "): " after "the BLOCKING lines " with a non-blank after it, as the
+# lazy Python group does: where can name a docs folder holding a parenthesis, which a [^)]* would stop at and
+# then cut nothing. whose never holds one (loop.land_gate_step). LC_ALL=C, as every report stage.
+land_gate_steps_cut() {
+	LC_ALL=C awk -v cut=': <steps cut: they name pages>' '
+		{
+			i = index($0, "the land gate blocked ")
+			if (i && match(substr($0, i), /^the land gate blocked [^(]*\([0-9]+ blocking findings?, the BLOCKING lines /)) {
+				head = i - 1 + RLENGTH
+				tail = substr($0, head + 1)
+				p = 0
+				while ((k = index(substr(tail, p + 1), "): ")) > 0) {
+					p += k
+					if (substr(tail, p + 3, 1) ~ /[^ \t\r\f\v]/) { print substr($0, 1, head + p) cut; next }
+					p += 2
+				}
+			}
+			print
+		}'
+}
 fallback_body() {
 	local rc="$1" why="$2" friction="$3" cs="$HOME/Library/CloudStorage" p v k n l o numbered reach
 	say "# agentsync setup report"
@@ -8058,7 +8081,7 @@ fallback_body() {
 		say "This run's agentsync doctor output:"
 		say ""
 		say "~~~"
-		cat "$DOCTOR_LOG"
+		land_gate_steps_cut <"$DOCTOR_LOG"
 		say "~~~"
 	else
 		say "Not run ($why)."
