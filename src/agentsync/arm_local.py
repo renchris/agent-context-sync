@@ -679,7 +679,9 @@ def _any_of(patterns: Sequence[str]) -> re.Pattern[str] | None:
     """One alternation of the globs' anchored, case-insensitive regexes (one match call per path)."""
     if not patterns:
         return None
-    return re.compile("|".join(f"(?:{_glob_regex(p).pattern})" for p in patterns), re.IGNORECASE)
+    # The flags are _glob_regex's own: re-joining .pattern drops them, and without DOTALL a name holding a
+    # newline slips past an exclude (exhaust 2026-12-10 F6).
+    return re.compile("|".join(f"(?:{_glob_regex(p).pattern})" for p in patterns), re.IGNORECASE | re.DOTALL)
 
 
 def _effective_exclude(cfg: SourceConfig) -> tuple[str, ...]:

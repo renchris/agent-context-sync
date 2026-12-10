@@ -1809,10 +1809,18 @@ def test_compiled_matcher_equals_paths_is_included(
     rels = [
         "README.txt", "b.docx", "a/z.md", "a/deep/y.xlsx", "a/deep/Y.XLSX", "~$b.docx", "x/~$b.docx",
         ".DS_Store", "docs/a.txt", "sub/docs/a.txt", "a.tmp", "._x", "é/ü.md", "Icon\r", "a/b/c/d.md",
-        "bb/x.md",
+        "bb/x.md", "q\n3/~$b.docx", "a/deep\nx/y.md", "docs/n\no/a.txt",
     ]  # fmt: skip
     match = al._file_matcher(include, exclude)
     assert [match(r) for r in rels] == [is_included(r, include, exclude) for r in rels]
+
+
+def test_exclude_spans_a_newline_in_an_earlier_segment() -> None:
+    """A folder name holding a newline must not carry an excluded folder or file past the walk (F6)."""
+    assert al._dir_excluded("Q3\nnotes/Private", ("Private/",))
+    assert not al._file_matcher((), ("Private/",))("Q3\nnotes/Private/x.docx")
+    assert not al._file_matcher((), ("*.key",))("a\nb/x.key")
+    assert al._file_matcher((), ("*.key",))("a\nb/x.docx")
 
 
 # ---------------------------------------------------------------------------------------------------------

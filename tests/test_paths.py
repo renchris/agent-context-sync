@@ -26,6 +26,12 @@ from agentsync.paths import DocsLayout, glob_match, is_cloud_path, is_included, 
         ("qa.xlsx", "q[!0-9].xlsx", True),
         ("sub/Icon\r", "Icon\r", True),  # the macOS custom-icon file: the \r is part of the name
         ("Icon", "Icon\r", False),
+        # a newline in an earlier segment: `**` and the unanchored prefix must still span it (exhaust F6)
+        ("Q3\nnotes/Private/x.docx", "Private/", True),
+        ("Private/a\nb.txt", "Private/**", True),
+        ("a\nb/c.pdf", "**/*.pdf", True),
+        ("a\nb/x.key", "*.key", True),
+        ("a\nb/x.docx", "*.key", False),
     ],
 )
 def test_glob_match(path: str, pattern: str, expected: bool) -> None:

@@ -461,7 +461,10 @@ def _glob_regex(pattern: str) -> re.Pattern[str]:
         i += 1
     body = "".join(out)
     prefix = "" if anchored else "(?:.*/)?"
-    return re.compile(f"^{prefix}{body}$", re.IGNORECASE)
+    # DOTALL: a folder or file name may hold a newline, and without it the `.*` of `**` and of the
+    # unanchored prefix stops there, so `Private/` missed `Q3\nnotes/Private/x.docx` and published it
+    # (exhaust 2026-12-10 F6).
+    return re.compile(f"^{prefix}{body}$", re.IGNORECASE | re.DOTALL)
 
 
 def glob_match(rel_path: str, pattern: str) -> bool:
