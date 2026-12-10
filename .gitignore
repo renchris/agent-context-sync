@@ -7,3 +7,8 @@ probes/bin/
 .pytest_cache/
 __pycache__/
 dist/
+# Shared agent tooling. The global gitignore excludes .claude/; track only commands (the exhaust-improvements
+# adapter). .claude/tmp/ and everything else under .claude/ stay ignored.
+!.claude/
+.claude/*
+!.claude/commands/
